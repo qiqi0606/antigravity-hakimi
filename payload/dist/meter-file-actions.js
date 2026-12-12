@@ -307,6 +307,7 @@ function isRelativeInput(raw) {
   if (/^file:\/\//i.test(s)) return false;
   if (s === '~' || s.startsWith('~/')) return false;
   if (s.startsWith('/')) return false;
+  if (process.platform==='win32' && /^[a-z0-9._+-]+\.[a-z0-9]+:\d+(?::\d+)?$/i.test(s)) return true;
   if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(s)) return false;
   return true;
 }
@@ -322,7 +323,7 @@ function parseFileTarget(rawInput, options = {}) {
   const fsImpl = options.fs || fs;
   const raw = String(rawInput || '').trim();
 
-  if (!raw || raw.length > 2048 || /[\x00-\x1f\x7f]/.test(raw)) {
+  if (!raw || raw.length > (platform==='win32'?32766:2048) || /[\x00-\x1f\x7f]/.test(raw)) {
     return { ok: false, reason: 'invalid_input', localPath: '', line: null, column: null };
   }
 
@@ -346,7 +347,7 @@ function parseFileTarget(rawInput, options = {}) {
       return { ok: false, reason: 'unsupported_protocol', localPath: '', line: null, column: null };
     }
     const host = (parsedUrl.hostname || '').toLowerCase();
-    if (host && host !== 'localhost' && host !== '127.0.0.1') {
+    if (platform !== 'win32' && host && host !== 'localhost' && host !== '127.0.0.1') {
       return { ok: false, reason: 'remote_file_host', localPath: '', line: null, column: null };
     }
     hashAnchor = parseHashLineAnchor(parsedUrl.hash);
@@ -354,8 +355,9 @@ function parseFileTarget(rawInput, options = {}) {
     cleanUrl.hash = '';
     cleanUrl.search = '';
     try {
-      candidate = fileURLToPath(cleanUrl);
+      candidate = platform === 'win32' ? require('./windows-path').fromFileUrl(cleanUrl) : fileURLToPath(cleanUrl);
     } catch {
+      if (platform==='win32') return { ok:false,reason:'invalid_file_uri',localPath:'',line:null,column:null };
       try {
         candidate = decodeURIComponent(cleanUrl.pathname || '');
       } catch {
@@ -363,23 +365,28 @@ function parseFileTarget(rawInput, options = {}) {
       }
     }
   } else {
-    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(candidate) &&
+    if (platform==='win32' && (/^[\\/]{2}[?.][\\/]/.test(candidate) || /^[a-z]:[^\\/]/i.test(candidate))) {
+      return {ok:false,reason:'invalid_input',localPath:'',line:null,column:null};
+    }
+    const bareWindowsLocation=platform==='win32' && /^[a-z0-9._+-]+\.[a-z0-9]+:\d+(?::\d+)?$/i.test(candidate);
+    if (!bareWindowsLocation && /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(candidate) &&
         !((platform === 'win32' || process.platform === 'win32') && /^[a-z]:[\\/]/i.test(candidate))) {
       return { ok: false, reason: 'unsupported_protocol', localPath: '', line: null, column: null };
     }
     const hashIdx = candidate.indexOf('#');
     if (hashIdx >= 0) {
       hashAnchor = parseHashLineAnchor(candidate.slice(hashIdx));
-      candidate = candidate.slice(0, hashIdx);
+      if (platform!=='win32' || hashAnchor.line!==null) candidate = candidate.slice(0, hashIdx);
     }
     const queryIdx = candidate.indexOf('?');
-    if (queryIdx >= 0) {
+    if (queryIdx >= 0 && platform!=='win32') {
       candidate = candidate.slice(0, queryIdx);
     }
     if (/%[0-9a-fA-F]{2}/.test(candidate)) {
       try {
         candidate = decodeURIComponent(candidate);
       } catch {
+        if (platform==='win32') return {ok:false,reason:'invalid_input',localPath:'',line:null,column:null};
         candidate = candidate.replace(/%20/g, ' ');
       }
     }
@@ -389,23 +396,12 @@ function parseFileTarget(rawInput, options = {}) {
     return { ok: false, reason: 'invalid_input', localPath: '', line: null, column: null };
   }
 
-  // Never contact an arbitrary SMB host from a message preview. Allow only
-  // paths under a UNC workspace already selected by the user.
   if (platform === 'win32') {
-    const input = candidate.replace(/\//g, '\\');
-    const root = path.win32.parse(cwd).root;
-    const network = input.startsWith('\\\\') || root.startsWith('\\\\');
-    if (network) {
-      const relative = path.win32.relative(cwd || '.', path.win32.resolve(cwd || '.', input));
-      if (!root.startsWith('\\\\') || /^\\\\[?.]\\/.test(input) ||
-          path.win32.isAbsolute(relative) || /^\.\.(?:\\|$)/.test(relative)) {
-        return { ok: false, reason: 'remote_file_host', localPath: '', line: null, column: null };
-      }
-    }
-    const bare = splitColonLineSuffix(input).pathText.replace(/^[a-z]:\\/i, '');
-    if (bare.includes(':') || /(?:^|\\)(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|\\|$)/i.test(bare)) {
-      return { ok: false, reason: 'invalid_input', localPath: '', line: null, column: null };
-    }
+    const win = require('./windows-path');
+    const split = hashAnchor.line === null ? splitColonLineSuffix(candidate) : {pathText:candidate,...hashAnchor};
+    const localPath = win.target(split.pathText,cwd,homeDir);
+    if (!localPath) return {ok:false,reason:win.network(candidate)?'remote_file_host':'invalid_input',localPath:'',line:null,column:null};
+    return {ok:true,localPath,line:split.line,column:split.column,hadFileProtocol};
   }
   const expandPath = (p) => {
     if (p === '~') return path.resolve(homeDir);

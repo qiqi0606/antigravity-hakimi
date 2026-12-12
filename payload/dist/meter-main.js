@@ -1806,8 +1806,9 @@ async function resolveCwdForFileAction(req = {}, deps = {}, fileActions) {
   const rawInput = typeof req.uri === 'string' && req.uri.trim()
     ? req.uri.trim()
     : (typeof req.path === 'string' ? req.path.trim() : '');
-  const isUnc = process.platform === 'win32' && /^[\\/]{2}/.test(rawInput);
+  const isUnc = process.platform === 'win32' && require('./windows-path').network(rawInput);
   if (!isUnc && (!rawInput || !fileActions.isRelativeInput(rawInput))) {
+    if (process.platform === 'win32') return '';
     return typeof req.cwd === 'string' ? req.cwd.trim() : '';
   }
   try {

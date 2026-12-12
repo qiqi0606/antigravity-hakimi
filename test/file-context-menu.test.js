@@ -361,7 +361,7 @@ function bootRendererForFileMenuTest(options = {}) {
       search: options.search || '',
     },
     navigator: {
-      platform: 'MacIntel',
+      platform: options.platform || 'MacIntel',
       userAgent: 'Mac OS X',
       clipboard: {
         writeText: async (txt) => { copiedTexts.push(txt); },
@@ -643,7 +643,7 @@ test('discoverOpenWithApps & openFileWithApp detect macOS editors/terminals, pas
 test('copyLocalFileToClipboard passes path safely via environment variable to osascript', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hakimi-copy-file-'));
   try {
-    const filePath = path.join(tmpDir, 'quote "test".txt');
+    const filePath = path.join(tmpDir, process.platform === 'win32' ? "quote 'test' & space.txt" : 'quote "test".txt');
     fs.writeFileSync(filePath, 'ok');
     let captured = null;
     const res = await fileActions.copyLocalFileToClipboard(filePath, {
@@ -944,4 +944,31 @@ test('renderer file context menu stays disabled in Remote SSH windows', () => {
   } finally {
     env.cleanup();
   }
+});
+
+test('Windows renderer recognizes native project paths and preserves share names when copying',async()=>{
+  const env=bootRendererForFileMenuTest({platform:'Win32'});
+  const {doc,El,meter,copiedTexts}=env;
+  try {
+    const main=new El('main'),code=new El('code');
+    main.appendChild(code);
+    doc.body.appendChild(main);
+    for(const [raw,name,line] of [['.\\src\\中文 文件.ts:42','中文 文件.ts',42],
+      ['src\\view.js#L4C2','view.js',4],['~\\笔记\\a.txt','a.txt',null],
+      ['D:\\中文 项目\\src\\index.ts:3:4','index.ts',3]]) {
+      code.textContent=raw;
+      const selected=meter.extractFileTargetForTest(code);
+      assert.equal(selected?.displayName,name,raw);
+      assert.equal(selected.line,line);
+    }
+    code.textContent='file://server/share/folder/demo%20file.md#L2';
+    assert.ok(doc.dispatch('contextmenu',{target:code,clientX:100,clientY:110}).defaultPrevented);
+    doc.getElementById('ag-file-context-menu').querySelector('[data-action="copy-path"]').click();
+    await new Promise(setImmediate);
+    assert.equal(copiedTexts.at(-1),'\\\\server\\share\\folder\\demo file.md');
+    for(const raw of ['https://example.invalid/demo','打开 说明.md','git status','file:///C:/x%2fout']) {
+      code.textContent=raw;
+      assert.equal(meter.extractFileTargetForTest(code),null,raw);
+    }
+  } finally {env.cleanup();}
 });

@@ -91,7 +91,10 @@ function uriOrPathToDirectory(raw, options = {}) {
   const fsImpl = options.fs || fs;
 
   let candidate = trimmed;
-  if (/^file:\/\//i.test(candidate)) {
+  if (process.platform === 'win32') {
+    candidate = require('./windows-path').directory(trimmed,homeDir,options.trustedWorkspace === true);
+    if (!candidate) return null;
+  } else if (/^file:\/\//i.test(candidate)) {
     try {
       candidate = fileURLToPath(candidate);
     } catch {
@@ -175,7 +178,7 @@ async function resolveConversationCwd(options = {}) {
   if (cascadeId && UUID_RE.test(cascadeId) && options.bypassCache !== true) {
     const cached = cwdCache.get(cascadeId);
     if (cached && now - cached.ts < CWD_CACHE_TTL_MS) {
-      const stillValid = uriOrPathToDirectory(cached.cwd, { homeDir, fs: fsImpl });
+      const stillValid = uriOrPathToDirectory(cached.cwd, { homeDir, fs: fsImpl, trustedWorkspace:cached.cwdSource === 'workspace' });
       if (stillValid) {
         return { ok: true, cwd: stillValid, cwdSource: cached.cwdSource };
       }
@@ -190,7 +193,7 @@ async function resolveConversationCwd(options = {}) {
       const summary = summaries[cascadeId];
       const candidates = extractWorkspaceCandidatesFromSummary(summary);
       for (const raw of candidates) {
-        const dir = uriOrPathToDirectory(raw, { homeDir, fs: fsImpl });
+        const dir = uriOrPathToDirectory(raw, { homeDir, fs: fsImpl, trustedWorkspace:true });
         if (dir) {
           cwdCache.set(cascadeId, { cwd: dir, cwdSource: 'workspace', ts: now });
           if (cwdCache.size > 64) {

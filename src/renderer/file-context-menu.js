@@ -4,6 +4,7 @@
   // 零全局 MutationObserver，仅通过事件委托监听 contextmenu，严格排除网页链接、
   // 代码块、媒体与编辑器，Remote SSH 窗口自动禁用。
   // =========================================================================
+  const fileMenuWindows = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
   const FILE_MENU_ID = 'ag-file-context-menu';
   const FILE_SUBMENU_ID = 'ag-file-open-with-submenu';
   const FILE_TOAST_ID = 'ag-file-action-toast';
@@ -135,7 +136,14 @@
     let column = null;
     const hadFile = /^file:\/\//i.test(text);
     if (hadFile) {
-      text = text.replace(/^file:\/\/(?:localhost|127\.0\.0\.1)?/i, '');
+      if (fileMenuWindows) {
+        try {
+          const url = new URL(text);
+          if (/%(?:2f|5c)/i.test(url.pathname)) return null;
+          const share = url.hostname && !/^(?:localhost|127\.0\.0\.1)$/i.test(url.hostname);
+          text = (share ? '//' + url.hostname : '') + url.pathname + url.hash;
+        } catch { return null; }
+      } else text = text.replace(/^file:\/\/(?:localhost|127\.0\.0\.1)?/i, '');
     }
 
     const hashIdx = text.indexOf('#');
@@ -148,14 +156,15 @@
         if (Number.isInteger(ln) && ln > 0) line = ln;
         if (Number.isInteger(cl) && cl > 0) column = cl;
       }
-      text = text.slice(0, hashIdx);
+      if (hadFile || !fileMenuWindows || hm) text = text.slice(0, hashIdx);
     }
 
     const qIdx = text.indexOf('?');
+    if (qIdx >= 0 && fileMenuWindows) return null;
     if (qIdx >= 0) text = text.slice(0, qIdx);
 
     if (hadFile || /%[0-9a-fA-F]{2}/.test(text)) {
-      try { text = decodeURIComponent(text); } catch { text = text.replace(/%20/g, ' '); }
+      try { text = decodeURIComponent(text); } catch { if (fileMenuWindows) return null; text = text.replace(/%20/g, ' '); }
     }
 
     if (line === null) {
@@ -171,7 +180,7 @@
       }
     }
 
-    if (/^\/?[a-z]:[\\/]|^\\\\/i.test(text)) text = text.replace(/^\/([a-z]:)/i, '$1').replace(/\\/g, '/');
+    if (fileMenuWindows || /^\/?[a-z]:[\\/]|^\\\\/i.test(text)) text = text.replace(/^\/([a-z]:)/i, '$1').replace(/\\/g, '/');
     const clean = text.replace(/\/+$/, '') || text;
     const parts = clean.split('/').filter(Boolean);
     const displayName = parts.length ? parts[parts.length - 1] : clean;
@@ -188,19 +197,20 @@
 
   function looksLikeAbsoluteLocalPath(raw) {
     const s = String(raw || '').trim();
-    if (!s || s.length > 1024 || /[\r\n\x00]/.test(s)) return false;
-    if (!FILE_ABS_PATH_RE.test(s)) return false;
+    if (!s || s.length > (fileMenuWindows ? 32766 : 1024) || /[\r\n\x00]/.test(s)) return false;
+    if (!FILE_ABS_PATH_RE.test(s) && !(fileMenuWindows && /^~\\/.test(s))) return false;
     if (!/^file:\/\//i.test(s) && /(?:\s-[A-Za-z-]|\s[|&;><])/.test(s)) return false;
     return true;
   }
 
   function looksLikeInlineFilePath(raw) {
     const s = String(raw || '').trim();
-    if (!s || s.length < 3 || s.length > 520 || /[\r\n\x00]/.test(s)) return false;
+    if (!s || s.length < 3 || s.length > (fileMenuWindows ? 32766 : 520) || /[\r\n\x00]/.test(s)) return false;
     if (/^(?:https?|mailto|tel|javascript|data|ws|wss|ftp):/i.test(s)) return false;
     if (looksLikeAbsoluteLocalPath(s)) return true;
     // Reject obvious CLI flags, commands, or prose containing spaces for relative paths
-    if (/\s/.test(s)) return false;
+    const relativeWithSpaces = fileMenuWindows && /^(?:\.{1,2}|[\p{L}\p{N}_.-]+)[\\/][\p{L}\p{M}\p{N}._~\/\\ @+-]+\.[a-z0-9]{1,12}(?::\d+(?::\d+)?)?$/iu.test(s);
+    if (/\s/.test(s) && !relativeWithSpaces) return false;
     if (/^[<>|&$!*?`'"();=]/.test(s) || /^--?[A-Za-z]/.test(s)) return false;
     if (FILE_JS_EXPR_FALSE_POSITIVES.has(s.toLowerCase())) return false;
 
@@ -211,7 +221,7 @@
     // Relative path containing a directory separator, e.g. src/renderer/main.js or ./build-hakimi.sh
     if (clean.includes('/')) {
       if (clean.includes('//') || clean.startsWith('http:') || clean.startsWith('https:')) return false;
-      if (!/^[\p{L}\p{M}\p{N}._~/@+-]+$/u.test(clean)) return false;
+      if (!relativeWithSpaces && !/^[\p{L}\p{M}\p{N}._~/@+-]+$/u.test(clean)) return false;
       const segs = clean.split('/').filter(Boolean);
       if (segs.length < 2) return false;
       const last = segs[segs.length - 1];
@@ -455,6 +465,7 @@
     closeFileContextMenu();
     if (!target) return;
     let copyVal = target.cleanPath || target.rawUri;
+    if (fileMenuWindows) copyVal = copyVal.replace(/\//g, '\\');
     if (target.isRelative && typeof window?.contextMeterAPI?.resolveLocalFile === 'function') {
       try {
         const res = await window.contextMeterAPI.resolveLocalFile(buildFileActionPayload(target));
