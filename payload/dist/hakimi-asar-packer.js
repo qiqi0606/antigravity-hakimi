@@ -103,6 +103,12 @@ const PAYLOAD_FILES = [
   path.join('i18n', 'i18n-runtime.js'),
 ];
 
+// Windows uses the signed host's supported services and original SSH
+// bootstrap. Keep the other platforms' patch helpers out of both Windows
+// installations and the offline update toolset.
+const WINDOWS_PAYLOAD_FILES = Object.freeze(PAYLOAD_FILES.filter(name =>
+  !['meter-cli-unlock.js','meter-region-unlock.js','region-unlock-core.py'].includes(name)));
+
 function replaceUniqueExact(source, search, replacement, label) {
   const parts = source.split(search);
   if (parts.length !== 2) {
@@ -384,7 +390,8 @@ function packHakimiAsar(rawOpts = {}) {
       const sealFile = path.join(workDir,'dist','hakimi-win-tools.json');
       fs.writeFileSync(sealFile,JSON.stringify(rawOpts.windowsToolSeal),{flag:'wx'});
     }
-    for (const rel of PAYLOAD_FILES) {
+    const payloadFiles = rawOpts.windowsProfile === true ? WINDOWS_PAYLOAD_FILES : PAYLOAD_FILES;
+    for (const rel of payloadFiles) {
       const srcFile = path.join(payloadDistDir, rel);
       if (!fs.existsSync(srcFile)) {
         throw new Error(`Missing payload file: ${srcFile}`);
@@ -497,6 +504,7 @@ function packHakimiAsar(rawOpts = {}) {
 
 module.exports = {
   PAYLOAD_FILES,
+  WINDOWS_PAYLOAD_FILES,
   packHakimiAsar,
   verifyHeaderMetadataPreserved,
 };

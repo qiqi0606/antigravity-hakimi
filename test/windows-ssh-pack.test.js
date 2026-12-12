@@ -61,6 +61,14 @@ test('Windows packs keep the host bootstrap byte-for-byte and observe connection
     assert.equal(packed.inspect.sshManagerReady,true);
     assert.equal(packed.inspect.sshBootstrapUntagged,true);
     assert.deepEqual(asar.extractFile(destAsar,script),bootstrap);
+    const entries=new Set(asar.listPackage(destAsar));
+    const {PAYLOAD_FILES,WINDOWS_PAYLOAD_FILES}=require('../payload/dist/hakimi-asar-packer');
+    for (const name of WINDOWS_PAYLOAD_FILES) assert.ok(entries.has('/dist/'+name.split(path.sep).join('/')),name);
+    for (const name of ['meter-region-unlock.js','meter-cli-unlock.js','region-unlock-core.py']) {
+      assert.ok(PAYLOAD_FILES.includes(name));
+      assert.ok(!entries.has('/dist/'+name));
+      assert.ok(!require('../windows/toolset').files.includes('payload/dist/'+name));
+    }
     const injected=asar.extractFile(destAsar,lifecycle).toString('utf8');
     assert.equal(cleanRemoteManagerSource(injected),manager);
     assert.equal(injected.split('.recordRemoteSession(').length,2);

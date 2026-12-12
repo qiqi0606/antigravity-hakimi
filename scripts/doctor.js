@@ -7,9 +7,7 @@ const { execFileSync } = require('child_process');
 
 const asarEngine = require('../payload/dist/asar-engine');
 const modulesConfig = require('../payload/dist/modules-config');
-const regionUnlock = require('../payload/dist/meter-region-unlock');
 const enhance = require('../payload/dist/meter-enhance');
-const cliUnlock = require('../payload/dist/meter-cli-unlock');
 const hakimiCodesign = require('../payload/dist/hakimi-codesign');
 
 function readInfoPlistJson(plistPath) {
@@ -54,6 +52,8 @@ function resolveOfficialAppPath(explicitFrom) {
 }
 
 function runDoctor(options = {}) {
+  const regionUnlock = require('../payload/dist/meter-region-unlock');
+  const cliUnlock = require('../payload/dist/meter-cli-unlock');
   const checks = [];
   const push = (id, level, title, detail, meta = null) => {
     checks.push({ id, level, title, detail, ...(meta ? { meta } : {}) });
