@@ -403,6 +403,7 @@ test('asar-engine and packHakimiAsar preserve file-only unpacked/executable meta
     const srcAsar = path.join(tmp, 'src.asar');
     asarEngine.builtinAsar.createPackageWithOptions(srcTree, srcAsar, {
       unpackDir: '**/chrome-devtools-mcp',
+      executableFiles: process.platform === 'win32' ? new Set(['dist/bin/helper.sh']) : undefined,
     });
 
     // Verify file-only unpacked & executable in srcAsar header + round-trip extractAll
@@ -421,7 +422,11 @@ test('asar-engine and packHakimiAsar preserve file-only unpacked/executable meta
       fs.readFileSync(path.join(extractCheck, 'node_modules', 'chrome-devtools-mcp', 'build', 'index.js'), 'utf8'),
       'console.log("mcp");\n'
     );
-    assert.ok((fs.statSync(path.join(extractCheck, 'dist', 'bin', 'helper.sh')).mode & 0o111) !== 0);
+    if (process.platform === 'win32') {
+      assert.equal(fs.readFileSync(path.join(extractCheck,'dist','bin','helper.sh'),'utf8'),'#!/bin/sh\necho ok\n');
+    } else {
+      assert.ok((fs.statSync(path.join(extractCheck, 'dist', 'bin', 'helper.sh')).mode & 0o111) !== 0);
+    }
 
     // Run full packHakimiAsar pipeline
     const destAsar = path.join(tmp, 'FakeHakimi.app', 'Contents', 'Resources', 'app.asar');

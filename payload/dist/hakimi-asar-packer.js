@@ -398,7 +398,12 @@ function packHakimiAsar(rawOpts = {}) {
 
     // 4. Repack ASAR while dynamically preserving source unpacked entries without duplicating .unpacked
     const unpackedFiles = collectUnpackedFiles(srcAsar);
+    const executableFiles = process.platform === 'win32'
+      ? new Set([...collectAsarEntries(readAsarHeader(srcAsar).header).files]
+        .filter(([,node]) => node.executable).map(([file]) => file))
+      : undefined;
     builtinAsar.createPackageWithOptions(workDir, destAsar, {
+      executableFiles,
       unpack: (rel) => unpackedFiles.has(rel),
       skipUnpackedWrite: true,
     });

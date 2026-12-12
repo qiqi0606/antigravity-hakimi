@@ -453,13 +453,17 @@ const builtinAsar = {
           if (!entry.isFile()) continue;
 
           const stat = fs.statSync(fullPath);
-          const executable = (stat.mode & 0o111) !== 0;
+          // NTFS stat mode does not preserve POSIX execute bits across extraction.
+          const executable = opts.executableFiles instanceof Set
+            ? opts.executableFiles.has(relPosix)
+            : (stat.mode & 0o111) !== 0;
 
           if (isUnpacked(relPosix)) {
             const node = {
               size: stat.size,
               unpacked: true,
             };
+            if (executable && opts.executableFiles instanceof Set) node.executable = true;
             filesMap[entry.name] = node;
             if (copyUnpacked) unpackedQueue.push({ fullPath, relPosix, mode: stat.mode });
             continue;
