@@ -15,6 +15,7 @@ if (process.env.GITHUB_ACTIONS!=='true' || process.platform!=='win32' || process
 const edge=[process.env['ProgramFiles(x86)'],process.env.ProgramFiles].filter(Boolean)
   .map(base=>path.join(base,'Microsoft/Edge/Application/msedge.exe')).find(p=>fs.existsSync(p));
 if (!edge) throw Error('Missing Edge');
+const {samples}=require('./cycle-samples');
 const markup=scene=>`<!doctype html><html lang="zh-CN" data-scene="${scene}"><head><meta charset="utf-8">
 <title>Windows fixture · synthetic counters</title>
 <style>body{margin:0;font:14px Segoe UI;color:#ebebef;background:#222329}
@@ -26,6 +27,7 @@ footer button{width:244px;height:36px}.title{height:40px;display:flex;align-item
 <nav role="navigation"><div>离线夹具 · 额度数据为模拟值</div><div style="flex:1"></div><footer><button>设置</button></footer></nav>
 <button id="trigger" data-testid="model-selector-trigger">Gemini 4 Neon (High)</button>
 <script src="/localization.js"></script><script src="/meter-core.js"></script><script src="/meter-renderer.js"></script>
+<script id="cycle-samples" type="application/json">${JSON.stringify(samples()).replace(/</g,'\\u003c')}</script>
 <script src="/fixture.js"></script></body></html>`;
 let key,result,scene;
 const server=http.createServer((req,res)=>{

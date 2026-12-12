@@ -162,3 +162,28 @@ test('Windows relaunch checks Tokens independently of the first quota toggle or 
     assert.ok(desktopGate(report).missing.includes('tokens'));
   }
 });
+
+test('Hosted Edge quota panels use real cycle summaries over a single synthetic post-anchor call',()=>{
+  const sample=require('../windows/cycle-samples').samples(Date.parse('2026-12-02T12:00:00Z'));
+  for (const [name,pct,limit,level,source] of [
+    ['start',41,50,'warn','observed'],['saved',41,45,'warn','observed'],
+    ['manual',48,45,'danger','calibrated'],['auto',41,45,'warn','observed'],
+    ['single',41,45,'warn','calibrated'],['reset',0,45,'none','calibrated']
+  ]) {
+    const row=sample[name];
+    assert.equal(row.groups.length,1);
+    const group=row.groups[0];
+    assert.equal(group.accountUsedPct,53);
+    assert.equal(group.localPct,pct);
+    assert.equal(group.pctSource,source);
+    assert.equal(group.alertLevel,level);
+    assert.equal(group.warnThresholdPct,limit);
+    assert.equal(group.calibrationDrop,name==='reset'?0:.41);
+    assert.equal(group.canCalibrate,name!=='reset');
+    assert.equal(group.totalTokens,name==='reset'?0:1000);
+    assert.equal(group.weightedTokens,name==='reset'?0:1420);
+    assert.equal(group.callsCount,name==='reset'?0:1);
+  }
+  assert.equal(sample.single.groups[0].referenceWeightedTokens,sample.auto.groups[0].suggestedReferenceWeightedTokens);
+  assert.equal(sample.reset.groups[0].resetReason,'manual_reset');
+});

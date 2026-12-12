@@ -206,12 +206,7 @@
     Object.defineProperty(navigator,'clipboard',{value:Object.freeze({
       writeText:async value=>{copied=value;}
     })});
-    const summary=(localPct,warnThresholdPct=50,source='observed')=>({
-      ready:true,supported:true,accountEmail:email,weights:{input:1,output:4,cacheRead:.1},
-      groups:[{groupKey,displayName:'Gemini Models',window:'weekly',accountUsedPct:53,
-        localPct,warnThresholdPct,pctSource:source,canCalibrate:source==='observed',calibrationDrop:.07,
-        alertLevel:localPct>=warnThresholdPct?'danger':localPct>=.8*warnThresholdPct?'warn':'none'}]
-    });
+    const samples=JSON.parse(document.getElementById('cycle-samples').textContent);
     window.contextMeterAPI={
       getTokenHistory:async()=>null,
       saveSettings:async p=>{
@@ -220,15 +215,15 @@
       },
       saveQuotaCycleConfig:async p=>{
         changes.push(['save',p]);
-        return {ok:true,summary:summary(41,p.groups[groupKey].warnThresholdPct)};
+        return {ok:true,summary:samples.saved};
       },
       calibrateQuotaCycle:async p=>{
         changes.push(['calibrate',p]);
-        return {ok:true,summary:p.clearReference?summary(41,45):summary(p.actualPct??7,45,'calibrated')};
+        return {ok:true,summary:p.clearReference?samples.auto:p.actualPct!==undefined?samples.manual:samples.single};
       },
       resetQuotaCycle:async p=>{
         changes.push(['reset',p]);
-        return {ok:true,summary:summary(0,45)};
+        return {ok:true,summary:samples.reset};
       }
     };
     const scrollToControl=node=>{
@@ -253,10 +248,8 @@
       input.value=String(val);
       for (const type of ['input','change']) input.dispatchEvent(new Event(type,{bubbles:true}));
       return input.value===String(val);
-    };
-    api.applyTokenHistoryPayload({quotaCycleSummary:summary(41),rawPlanStatus:{email,status:'identified',
-      modelQuotaGroups:[{displayName:'Gemini Models',buckets:[{window:'weekly',remainingFraction:.47,
-        resetTime:new Date(Date.now()+86400000).toISOString()},{window:'5h',remainingFraction:.12,
+    api.applyTokenHistoryPayload({quotaCycleSummary:samples.start,
+      rawPlanStatus:{email,status:'identified',modelQuotaGroups:samples.quotaGroups}});
         resetTime:new Date(Date.now()+3600000).toISOString()}]}]}});
     checks.cycleDefaults=await showSettings() && switchIs(false) && !cycle().visible && !snapshot().localShareVisible;
     checks.cycleEnable=clickId('btn-toggle-quota-local-share') && switchIs(true) &&
@@ -296,13 +289,16 @@
     const single=clickControl(top('qc-groups').querySelector('.qc-group-right button:first-child'));
     await settle();
     checks.cycleSingle=single && changes[3]?.[0]==='calibrate' && changes[3][1].groupKey===groupKey &&
-      changes[3][1].actualPct===undefined && !changes[3][1].clearReference && snapshot().localShareText.includes('7%');
+      changes[3][1].actualPct===undefined && !changes[3][1].clearReference &&
+      cycle().summary.groups[0].pctSource==='calibrated' && snapshot().localShareText.includes('41%');
     checks.cycleArm=clickId('btn-qc-reset-all') && changes.length===4 && top('btn-qc-reset-all').classList.contains('is-confirm');
     const reset=clickId('btn-qc-reset-all');
     await settle();
     checks.cycleReset=reset && changes.length===5 && changes[4][0]==='reset' && changes[4][1].groupKey===null &&
       changes.every(([,p])=>p.accountEmail===email) && !top('btn-qc-reset-all').classList.contains('is-confirm') &&
-      snapshot().localShareAlert==='none' && snapshot().localShareText.includes('0%') && clickId('close-tokens');
+      snapshot().localShareAlert==='none' && snapshot().localShareText.includes('0%') &&
+      cycle().summary.groups[0].canCalibrate===false && cycle().summary.groups[0].calibrationDrop===0 &&
+      top('qc-groups').querySelectorAll('.qc-group-right button').length===1 && clickId('close-tokens');
     await settle();
     checks.cycleDisable=await showSettings() && switchIs(true) && clickId('btn-toggle-quota-local-share') &&
       switchIs(false) && localStorage.getItem('ag_quota_local_share_enabled_v1')==='false' &&
