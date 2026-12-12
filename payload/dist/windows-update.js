@@ -1,7 +1,7 @@
 'use strict';
 const path = require('path');
 const records = require('./windows-state');
-const {verifyWorker} = require('./windows-integrity');
+const {verifyWorker,readBuild,buildIdentity} = require('./windows-integrity');
 const {spawn} = require('child_process');
 const read = records.readJson;
 const builder = require('./hakimi-builder');
@@ -16,7 +16,7 @@ function current() {
   if (path.relative(root,path.dirname(dir))) throw Error('非托管版本');
   assertNotOfficialAntigravityApp(dir,'update');
   const state = records.readState(root);
-  const info = read(path.join(dir,'hakimi-build.json'));
+  const info = readBuild(root,path.basename(dir));
   if (info.marker!==state.marker || state.active!==path.basename(dir) || info.id!==state.active) throw Error('当前版本不匹配');
   const seal = require('./hakimi-win-tools.json');
   if (seal.revision!==info.revision || seal.branch!==info.branch || !plan.versionPattern.test(info.version) ||
@@ -27,7 +27,7 @@ function pending({root,info}) {
   try {
     const record = read(path.join(root,'staged.json'));
     if (record.base!==info.id || record.id===info.id || !records.uuid.test(record.id)) return null;
-    const target = read(path.join(root,record.id,'hakimi-build.json'));
+    const target = readBuild(root,record.id);
     if (target.id!==record.id || target.marker!==info.marker || builder.compareSemver(target.version,info.version)<0) return null;
     if (!plan.versionPattern.test(target.version) || plan.samePair(info,target) ||
         (info.revision && (!plan.revisionPattern.test(target.revision) || target.branch!==info.branch))) return null;
@@ -225,7 +225,7 @@ function create({getContext=current,latest=feed.latest,checkSource=builder.check
       if (!dest) throw Error('暂无可用更新');
       installing=true;
       notify();
-      const proc = worker(ctx,'switch.js',[ctx.info.id,dest.id,String(process.pid)],true);
+      const proc = worker(ctx,'switch.js',[ctx.info.id,dest.id,String(process.pid),buildIdentity(ctx.info),buildIdentity(dest)],true);
       await prepared(proc);
       proc.once('error',()=>{installing=false;notify();});
       proc.once('exit',code=>{

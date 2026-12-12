@@ -16,7 +16,7 @@ function separate(a,b) {
     if (!path.isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + path.sep)) throw Error('Overlapping source and installation');
   }
 }
-const {digest,treeDigest,sealTools} = require('../payload/dist/windows-integrity');
+const {digest,treeDigest,sealTools,writeReceipt,receiptPath,readBuild} = require('../payload/dist/windows-integrity');
 function powershell(script, vars) {
   const result = spawnSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),
     ['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; " + script],
@@ -59,13 +59,12 @@ function removeBuild(root,id,state) {
   fs.renameSync(parked,bin);
   guard(dir);
   fs.rmSync(dir,{recursive:true,force:false,maxRetries:3});
+  const record = receiptPath(root,id);
+  if (state.regular(record)) fs.unlinkSync(record);
 }
-function verify(root,id) {
+function verify(root,id,expected) {
   const dir = versionPath(root,id);
-  const meta = path.join(dir,'hakimi-build.json');
-  guard(meta);
-  const info = readJson(meta);
-  if (info.id !== id || info.marker !== marker) throw Error('Foreign installation');
+  const info = readBuild(root,id,expected);
   for (const file of [exe,archive]) {
     const target = path.join(dir,file);
     // The copied executable retains its official filename. Validate its managed
@@ -78,7 +77,12 @@ function verify(root,id) {
   if (info.tree !== treeDigest(dir)) throw Error('Modified installation files');
   return info;
 }
-function stage(root,source,toolRoot=path.resolve(__dirname,'..')) {
+function verifyForActivation(root,id,expected) {
+  const info=verify(root,id,expected);
+  checkVendor(path.join(versionPath(root,id),exe));
+  return info;
+}
+function stage(root,source,toolRoot=path.resolve(__dirname,'..'),expected={}) {
   if (!source || !path.isAbsolute(source)) throw Error('Provide an absolute trusted application directory');
   const src = fs.realpathSync(source);
   separate(src,root);
@@ -112,6 +116,8 @@ function stage(root,source,toolRoot=path.resolve(__dirname,'..')) {
   // Keep the exact verified tooling with its version for updates after the checkout moves.
   const tools = path.join(dir,'hakimi-tools');
   const {revision,branch} = require('./toolset').copyTools(toolRoot,tools);
+  if ((expected.revision && expected.revision!==revision) || (expected.branch && expected.branch!==branch) ||
+      (expected.target && pkg.version!==expected.target)) throw Error('Unexpected source version or revision');
   const seal = sealTools(tools,process.execPath,revision,branch);
   // The running trusted packer treats downloaded modules as data. No program
   // from the staged version runs before the user confirms the switch.
@@ -135,6 +141,7 @@ function stage(root,source,toolRoot=path.resolve(__dirname,'..')) {
   info.tree = treeDigest(dir);
   atomic(path.join(dir,'hakimi-build.json'),info);
   fs.renameSync(dir,destDir);
+  writeReceipt(root,info);
   return verify(root,id);
   } finally {
     if (fs.existsSync(dir) && path.dirname(dir)===root && path.basename(dir)==='.stage-'+id) {
@@ -143,7 +150,7 @@ function stage(root,source,toolRoot=path.resolve(__dirname,'..')) {
     }
   }
 }
-module.exports = { main,shortcut,treeDigest,removeBuild,checkSignature,guard,separate,versionPath,verify,digest,stage };
+module.exports = { main,shortcut,treeDigest,removeBuild,checkSignature,guard,separate,versionPath,verify,verifyForActivation,digest,stage };
 
 function shortcut(root, record,verifyOnly=false) {
   const desktop = powershell("[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); [Environment]::GetFolderPath('DesktopDirectory')",{});
@@ -192,7 +199,7 @@ function main(action,input,options={}) {
   }
   return state.withLock(root,()=>{
     const recovered = state.recover(root,(base,record) => {
-      if (record.active) verify(base,record.active);
+      if (record.active) verifyForActivation(base,record.active);
       shortcut(base,record);
     });
     if (action==='recover') {
@@ -211,7 +218,7 @@ function main(action,input,options={}) {
 function mutate(root,stateFile,action,input,installing,old,options) {
   const next = {...old};
   if (installing) {
-    const info = stage(root,input,options.toolRoot);
+    const info = stage(root,input,options.toolRoot,options);
     const {node, ...summary} = info;
     console.log(JSON.stringify(summary));
     if (action === 'stage') {
@@ -248,7 +255,7 @@ function mutate(root,stateFile,action,input,installing,old,options) {
     next.previous = old.active;
     next.active = null;
   } else throw Error('Expected install, stage, activate, rollback, doctor, recover, icon, remove-version or uninstall');
-  if (next.active) verify(root,next.active);
+  if (next.active) verifyForActivation(root,next.active,options.expectedIdentity);
   if (action === 'activate' && next.active === old.active) return;
   state.commit(root,old,next,shortcut);
   if (old.active!==next.active) {

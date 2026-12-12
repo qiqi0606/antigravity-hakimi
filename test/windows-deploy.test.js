@@ -42,7 +42,20 @@ test('managed copy retains the vendor filename, rejects changed trees and preser
     }
     const data = {marker:'hakimi-windows-x64-v1',id,hashes,tree:treeDigest(dir)};
     fs.writeFileSync(path.join(dir,'hakimi-build.json'), JSON.stringify(data));
-    assert.equal(verify(root,id).id,id);
+    const {writeReceipt,buildIdentity,receiptPath}=require('../payload/dist/windows-integrity');
+    assert.throws(()=>verify(root,id));
+    writeReceipt(root,data);
+    assert.throws(()=>writeReceipt(root,data),/conflict/);
+    assert.equal(verify(root,id,buildIdentity(data)).id,id);
+    assert.throws(()=>verify(root,id,'0'.repeat(64)),/identity/);
+    const manifest=path.join(dir,'hakimi-build.json');
+    const asar=path.join(dir,'resources','app.asar');
+    fs.writeFileSync(asar,'replacement');
+    const replacement={...data,hashes:{...hashes,[path.join('resources','app.asar')]:digest(asar)},tree:treeDigest(dir)};
+    fs.writeFileSync(manifest,JSON.stringify(replacement));
+    assert.throws(()=>verify(root,id),/identity/);
+    fs.writeFileSync(asar,'fixture');
+    fs.writeFileSync(manifest,JSON.stringify(data));
     assert.throws(()=>removeBuild(root,id,{active:id}));
     const extra = path.join(dir,'personal.txt');
     fs.writeFileSync(extra,'keep me');
@@ -51,5 +64,6 @@ test('managed copy retains the vendor filename, rejects changed trees and preser
     fs.unlinkSync(extra);
     removeBuild(root,id,{active:null});
     assert.equal(fs.existsSync(dir),false);
+    assert.equal(fs.existsSync(receiptPath(root,id)),false);
   } finally { fs.rmSync(root,{recursive:true,force:true}); }
 });

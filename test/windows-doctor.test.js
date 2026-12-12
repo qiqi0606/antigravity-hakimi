@@ -61,14 +61,18 @@ test('diagnostics report actual module gaps separately from header and file inte
     builtinAsar.createPackageWithOptions(src,path.join(folder,archive));
   }
   app(dir,'2.39.9',true);
-  app(path.join(env.LOCALAPPDATA,'Programs','Antigravity'),'2.40.0',false);
+  // Build the comparison fixture only in a disposable, non-vendor folder.
+  const officialApp=path.join(homeDir,'readonly-source');
+  app(officialApp,'2.40.0',false);
   const hashes = Object.fromEntries([binary,archive].map(f=>[f,digest(path.join(dir,f))]));
   fs.writeFileSync(path.join(root,'installation.json'),JSON.stringify({marker,active:id}));
-  fs.writeFileSync(path.join(dir,'hakimi-build.json'),JSON.stringify({
+  const build={
     marker,id,version:'2.39.9',hashes,tree:treeDigest(dir),header:computeAsarHeaderSha256(path.join(dir,archive)),
     node:process.execPath,nodeHash:digest(process.execPath),
-  }));
-  const report = run();
+  };
+  fs.writeFileSync(path.join(dir,'hakimi-build.json'),JSON.stringify(build));
+  require('../payload/dist/windows-integrity').writeReceipt(root,build);
+  const report = run({officialApp});
   const level = key => report.checks.find(c=>c.id===key)?.level;
   assert.equal(report.ok,false);
   assert.equal(report.officialApp,'2.40.0');

@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
-const {guard,regular} = require('./windows-state');
+const {guard,regular,readJson,marker,uuid} = require('./windows-state');
 
 function digest(file,algorithm='sha256',encoding='hex') {
   const hash = createHash(algorithm);
@@ -35,6 +35,34 @@ function treeDigest(dir,{excludeBuildMeta=true}={}) {
   return hash.digest('hex');
 }
 
+// A build directory is a candidate, not the source of its own identity. Bind
+// the complete metadata (including tree hash, tool hashes, branch and source
+// revision) to a separate record written from the packer's in-memory result.
+// This detects changes inside a version. It is not a signature against someone
+// with write access to the entire user's installation and its records.
+function receiptPath(root,id) {
+  if (typeof id!=='string' || !uuid.test(id)) throw Error('Invalid build ID');
+  return path.join(root,'.build-'+id+'.json');
+}
+function buildIdentity(info) {
+  return createHash('sha256').update(JSON.stringify(info)).digest('hex');
+}
+function writeReceipt(root,info) {
+  const file=receiptPath(root,info.id);
+  if (info.marker!==marker || regular(file)) throw Error('Build record conflict');
+  const record={marker,id:info.id,sha256:buildIdentity(info)};
+  fs.writeFileSync(file,JSON.stringify(record),{flag:'wx',flush:true});
+}
+function readBuild(root,id,expected) {
+  const stored=readJson(receiptPath(root,id));
+  const info=readJson(path.join(root,id,'hakimi-build.json'));
+  if (stored.marker!==marker || stored.id!==id || info.id!==id || info.marker!==marker ||
+      stored.sha256!==buildIdentity(info) || (expected!==undefined && expected!==stored.sha256)) {
+    throw Error('Build identity changed');
+  }
+  return info;
+}
+
 function sealTools(tools,node,revision,branch) {
   return {schema:1,revision,branch,nodeHash:digest(node),toolsHash:treeDigest(tools,{excludeBuildMeta:false})};
 }
@@ -54,4 +82,4 @@ function verifyWorker(dir,info,seal,script) {
   }
   return {file,node};
 }
-module.exports = {digest,treeDigest,sealTools,verifyWorker};
+module.exports = {digest,treeDigest,sealTools,verifyWorker,receiptPath,buildIdentity,writeReceipt,readBuild};

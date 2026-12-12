@@ -18,7 +18,7 @@ test('stage is tied to the installed build and cannot downgrade the official cli
   const fs = require('node:fs');
   const path = require('node:path');
   const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'hakimi-stage-'));
-  const info = {id:require('node:crypto').randomUUID(),marker:'fixture',version:'2.40.0'};
+  const info = {id:require('node:crypto').randomUUID(),marker:'hakimi-windows-x64-v1',version:'2.40.0'};
   const id = require('node:crypto').randomUUID();
   const stage = path.join(root,id);
   fs.mkdirSync(stage);
@@ -26,10 +26,15 @@ test('stage is tied to the installed build and cannot downgrade the official cli
   const meta = path.join(stage,'hakimi-build.json');
   try {
     fs.writeFileSync(record,JSON.stringify({base:info.id,id}));
-    fs.writeFileSync(meta,JSON.stringify({...info,id,version:'2.39.0'}));
+    const update={...info,id,version:'2.41.0'};
+    fs.writeFileSync(meta,JSON.stringify(update));
     assert.equal(pending({root,info}),null);
-    fs.writeFileSync(meta,JSON.stringify({...info,id,version:'2.41.0'}));
+    require('../payload/dist/windows-integrity').writeReceipt(root,update);
+    assert.equal(pending({root,info:{...info,version:'2.42.0'}}),null);
     assert.equal(pending({root,info}).id,id);
+    fs.writeFileSync(meta,JSON.stringify({...update,version:'2.43.0'}));
+    assert.equal(pending({root,info}),null);
+    fs.writeFileSync(meta,JSON.stringify(update));
     fs.writeFileSync(record,JSON.stringify({base:'other',id}));
     assert.equal(pending({root,info}),null);
   } finally {

@@ -1,7 +1,7 @@
 'use strict';
 const path = require('node:path');
 const {spawn} = require('node:child_process');
-const {main,verify,versionPath,checkSignature} = require('./deploy');
+const {main,verifyForActivation,versionPath} = require('./deploy');
 const {guard,readState,readJson,atomic,marker,uuid,alive} = require('../payload/dist/windows-state');
 const {observe} = require('./observe');
 
@@ -80,9 +80,11 @@ function requestExit() {
   });
 }
 
-async function switchBuild(root,from,to,pid) {
+async function switchBuild(root,from,to,pid,originIdentity,targetIdentity) {
   if (process.platform!=='win32' || !process.connected || !Number.isSafeInteger(pid) || pid<1 ||
-      from===to || !uuid.test(from) || !uuid.test(to)) throw Error('Invalid switch');
+      from===to || !uuid.test(from) || !uuid.test(to) ||
+      ![originIdentity,targetIdentity].every(v=>typeof v==='string' && /^[a-f0-9]{64}$/.test(v))) throw Error('Invalid switch');
+  const expected = id=>id===from ? originIdentity : targetIdentity;
   guard(root);
   const dir = id=>versionPath(root,id);
   const active = ()=>readState(root).active;
@@ -91,6 +93,8 @@ async function switchBuild(root,from,to,pid) {
   });
   const empty = id=>observe(dir(id)).count===0;
   const launch = async id=>{
+    if (active()!==id) throw Error('Active build changed');
+    verifyForActivation(root,id,expected(id));
     const cwd = dir(id);
     const profile = path.join(process.env.LOCALAPPDATA,'HakimiProfile');
     guard(profile);
@@ -110,21 +114,20 @@ async function switchBuild(root,from,to,pid) {
       const pending = readJson(path.join(root,'staged.json'));
       if (active()!==from || pending.base!==from || pending.id!==to || !alive(pid)) throw Error('Changed versions');
       for (const id of [from,to]) {
-        verify(root,id);
-        checkSignature(path.join(dir(id),'Antigravity.exe'));
+        verifyForActivation(root,id,expected(id));
       }
       if (!empty(to)) throw Error('Target in use');
     },
     waitClosed:()=>waitForExit(()=>!alive(pid) && empty(from)),
-    activate:(old,id,staged)=>main('activate',id,{expectedActive:old,expectedStage:staged ? id : null}),
+    activate:(old,id,staged)=>main('activate',id,{expectedActive:old,expectedStage:staged ? id : null,expectedIdentity:expected(id)}),
   });
   save(result);
   return result;
 }
 if (require.main===module) {
   const root=path.join(process.env.LOCALAPPDATA,'HakimiDesktop');
-  const [from,to,pid]=process.argv.slice(2);
-  switchBuild(root,from,to,Number(pid)).then(result=>{
+  const [from,to,pid,origin,target]=process.argv.slice(2);
+  switchBuild(root,from,to,Number(pid),origin,target).then(result=>{
     if (!result.ok) process.exitCode=1;
   },()=>{process.exitCode=1;}).finally(()=>{
     if (process.connected) process.disconnect();

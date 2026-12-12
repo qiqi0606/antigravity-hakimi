@@ -20,7 +20,9 @@ function fixture(t) {
   function stage(ctx,target,onProgress) {
     const id=randomUUID();
     fs.mkdirSync(path.join(root,id));
-    state.atomic(path.join(root,id,'hakimi-build.json'),{...installed,id,version:target.version,revision:target.revision});
+    const build={...installed,id,version:target.version,revision:target.revision};
+    state.atomic(path.join(root,id,'hakimi-build.json'),build);
+    require('../payload/dist/windows-integrity').writeReceipt(root,build);
     state.atomic(path.join(root,'staged.json'),{base:ctx.info.id,id});
     onProgress({phase:'download',bytes:12,total:48,percent:25});
     return {staged:true,code:0};
