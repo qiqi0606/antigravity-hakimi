@@ -84,3 +84,38 @@ test('download validates actual on-disk bytes and caps mismatched sizes before p
   for (const size of [-1,1.1,Number.MAX_SAFE_INTEGER,NaN]) assert.throws(()=>feed.checkAsset({...asset,size}));
   await assert.rejects(feed.latest(async()=>({status:200,truncated:true})));
 });
+
+test('Automatic Windows source-only updates retry a bad cached installer without weakening offline mode',async t=>{
+  const {chooseVerifiedSource}=require('../windows/official');
+  const {root,candidate}=fixture(t);
+  const original=candidate('2.40.0');
+  const previous=promote(root,original.file,original.asset,acceptFixture);
+  const cache=readCache(root);
+  const opts={target:'2.40.0',sha512:original.asset.sha512};
+  const calls=[];
+  const transport={
+    latest:async(_,flags)=>{calls.push(flags);return original.asset;},
+    onPhase:()=>{},signature:acceptFixture,
+  };
+  assert.equal((await chooseVerifiedSource(opts,cache,transport)).kind,'cache');
+  assert.equal(calls.length,0);
+  const badSignature={...transport,signature(){throw Error('signature');}};
+  await assert.rejects(chooseVerifiedSource({...opts,cached:true},cache,badSignature),/signature/);
+  assert.equal(calls.length,0);
+  assert.equal((await chooseVerifiedSource(opts,cache,badSignature)).kind,'download');
+  assert.deepEqual(calls,[{requireDownload:true}]);
+  fs.writeFileSync(previous.file,'damaged');
+  calls.length=0;
+  await assert.rejects(chooseVerifiedSource({...opts,cached:true},cache,transport),/摘要/);
+  assert.equal(calls.length,0);
+  const replacement=await chooseVerifiedSource(opts,cache,transport);
+  assert.equal(replacement.kind,'download');
+  assert.equal(replacement.asset.sha512,opts.sha512);
+  assert.deepEqual(calls,[{requireDownload:true}]);
+  assert.equal(fs.readFileSync(previous.file,'utf8'),'damaged');
+  assert.deepEqual(readCache(root),cache);
+  const wrong=async asset=>chooseVerifiedSource(opts,cache,{...transport,latest:async()=>asset});
+  await assert.rejects(wrong({...original.asset,version:'2.41.0'}),/变化/);
+  await assert.rejects(wrong({...original.asset,sha512:'A'.repeat(86)+'=='}),/变化/);
+  assert.throws(()=>parseOptions(['--cached','--revision','a'.repeat(40),'--branch','windows-parity']),/Conflicting/);
+});

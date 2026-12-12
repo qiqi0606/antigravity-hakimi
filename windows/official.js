@@ -26,7 +26,8 @@ function parseOptions(args) {
     else if (key==='--sha512' && /^[A-Za-z0-9+/]{86}==$/.test(args[i+1])) options.sha512=args[++i];
     else throw Error('Invalid staging parameters');
   }
-  if (options.local && (options.cached || options.sha512) || options.sha512 && !options.target) throw Error('Conflicting sources');
+  if ((options.local && (options.cached || options.sha512)) || (options.sha512 && !options.target) ||
+      (options.cached && options.revision)) throw Error('Conflicting sources');
   if (options.revision || options.branch) require('./toolset').identify(options.revision,options.branch);
   return options;
 }
@@ -79,7 +80,25 @@ async function chooseSource(options,cache,latest=feed.latest) {
   return {asset,kind:'download'};
 }
 
+async function chooseVerifiedSource(options,cache,{latest=feed.latest,signature=checkSignature,onPhase=progress}={}) {
+  const choice=await chooseSource(options,cache,latest);
+  if (choice.kind!=='cache') return choice;
+  onPhase('cache');
+  try {
+    verifyInstaller(choice.file,choice.asset,signature);
+    return choice;
+  } catch (error) {
+    if (options.cached) throw error;
+    // Pin the requested version and any trusted pre-existing digest. A
+    // changed cache must never pick an alternative version or authorize bytes.
+    onPhase('manifest');
+    const sha512=options.sha512 || (!options.target ? choice.asset.sha512 : undefined);
+    return chooseSource({...options,target:choice.asset.version,sha512},null,latest);
+  }
+}
+
 async function acquire(options={}) {
+  if (options.cached && options.revision) throw Error('Conflicting sources');
   if (process.platform!=='win32' || process.arch!=='x64') throw Error('Windows x64 required');
   if (!options.revision) return prepareInstaller(options);
   require('./toolset').identify(options.revision,options.branch);
@@ -106,15 +125,14 @@ async function prepareInstaller(options) {
   guard(cache);
   fs.mkdirSync(cache,{recursive:true});
   progress('manifest');
-  let choice = await chooseSource(options,readCache(cache));
-  if (choice.kind==='cache') {
-    progress('cache');
-    try { verifyInstaller(choice.file,choice.asset,checkSignature); }
-    catch (error) {
-      if (options.cached) throw error;
-      choice=await chooseSource({...options,target:choice.asset.version,sha512:choice.asset.sha512},null);
-    }
+  let existing=null,preserveRecord=false;
+  try { existing=readCache(cache); }
+  catch (error) {
+    if (options.cached) throw error;
+    preserveRecord=true;
+    console.error('Unrecognized cache record preserved. Checking official source.');
   }
+  const choice=await chooseVerifiedSource(options,existing);
   const {asset}=choice;
   const temp = temporary(os.tmpdir(),'hakimi-source-');
   let incoming=null;
@@ -137,7 +155,7 @@ async function prepareInstaller(options) {
     progress('extract');
     const source=extractInstaller(seven,installer,temp.dir,asset);
     const result=stage(source,asset.sha512);
-    if (incoming) {
+    if (incoming && !preserveRecord) {
       progress('promote');
       const stored=promote(cache,installer,asset,checkSignature);
       if (stored.previousRetained) console.error('Changed or locked previous cache retained');
@@ -184,4 +202,4 @@ if (require.main===module) {
     process.exitCode=1;
   });
 }
-module.exports={acquire,chooseSource,parseOptions,temporary,progress,verifyStage};
+module.exports={acquire,chooseSource,chooseVerifiedSource,parseOptions,temporary,progress,verifyStage};

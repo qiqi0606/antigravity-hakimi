@@ -52,7 +52,12 @@ test('Windows branch is pinned and forced sync only follows a manual request',()
   assert.equal(target.version,installed.version);
   assert.equal(target.revision,latestSha);
   const args=stageArgs(installed,target,{cached:true});
-  assert.ok(args.includes('--cached'));
+  assert.ok(!args.includes('--cached'));
+  assert.ok(!args.includes('--local'));
+  const pinned='A'.repeat(86)+'==';
+  const pinnedArgs=stageArgs({...installed,installerSha512:pinned},target,{cached:true});
+  assert.equal(pinnedArgs[pinnedArgs.indexOf('--sha512')+1],pinned);
+  assert.ok(stageArgs(installed,target,{local:true}).includes('--local'));
   assert.equal(args[args.indexOf('--branch')+1],installed.branch);
   assert.equal(args[args.indexOf('--base')+1],installed.id);
   assert.equal(planUpdates(installed,none,{...hk,latestSha:'bad'}).tasks.length,0);
