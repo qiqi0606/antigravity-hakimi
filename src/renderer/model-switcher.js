@@ -659,6 +659,11 @@
     return /^F([1-9]|1[0-2])$/.test(String(token || ''));
   }
 
+  function reservedModelShortcut(combo) {
+    return combo === 'Meta+KeyQ' || (combo === 'Alt+F4' &&
+      typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform));
+  }
+
   function normalizeShortcutCombo(raw) {
     if (typeof raw !== 'string') return '';
     const parts = raw.split('+').map(s => s.trim()).filter(Boolean);
@@ -687,7 +692,7 @@
     if (hasShift) out.push('Shift');
     out.push(keyToken);
     const combo = out.join('+');
-    if (combo === 'Meta+KeyQ') return '';
+    if (reservedModelShortcut(combo)) return '';
     return combo;
   }
 
@@ -730,8 +735,7 @@
     if (hasShift) parts.push('Shift');
     parts.push(token);
     const combo = parts.join('+');
-    const windowsClose = combo === 'Alt+F4' && typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
-    if (combo === 'Meta+KeyQ' || windowsClose) {
+    if (reservedModelShortcut(combo)) {
       return { combo: '', valid: false, reason: 'reserved' };
     }
     return { combo, valid: true, reason: '' };

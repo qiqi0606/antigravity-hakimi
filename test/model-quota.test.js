@@ -1219,3 +1219,22 @@ test('Windows shortcut recording respects composition, the close shortcut and Ct
     assert.deepEqual(selections,[9,9]);
   } finally {api.dispose();}
 });
+
+test('Windows ignores legacy Alt+F4 actions and direct presets without rewriting the stored shortcuts',()=>{
+  for (const entry of ['action','preset']) {
+    const shortcuts={actions:{effortUp:entry==='action'?'opt+f4':''},
+      presets:[{id:'old',modelKey:'gemini-4-neon',modelLabel:'Neon',shortcut:entry==='preset'?'Alt+F4':''}]};
+    const original=JSON.stringify(shortcuts);
+    const bootSettings={uiPreferences:{modelShortcuts:shortcuts}};
+    const {api}=bootQuotaRendererFixture({platform:'Win32',bootSettings});
+    try {
+      assert.equal(api.getModelShortcutsForTest().actions.effortUp,'');
+      assert.equal(api.getModelShortcutsForTest().presets[0].shortcut,'');
+      assert.equal(api.getModelQuotaStateForTest().shortcutsCount,0);
+      assert.equal(JSON.stringify(bootSettings.uiPreferences.modelShortcuts),original);
+    } finally {api.dispose();}
+    const mac=bootQuotaRendererFixture({platform:'MacIntel',bootSettings});
+    try {assert.equal(mac.api.getModelQuotaStateForTest().shortcutsCount,1);}
+    finally {mac.api.dispose();}
+  }
+});
