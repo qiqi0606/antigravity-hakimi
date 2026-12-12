@@ -42,6 +42,15 @@ function snapshot() {
     lines.push('| '+r.id+' | '+(r.exit??'—')+' | '+(tap?.pass??'—')+' | '+
       (tap ? [tap.skipped,tap.todo,tap.cancelled].join(' / ') : '—')+' | '+r.status+' |');
   }
+  if (report.desktop) {
+    lines.push('','## Desktop evidence','',
+      'Verified window lifecycle · '+(report.desktop.lifecycleComplete ? 'recorded' : 'incomplete'),
+      '','| Control | Evidence |','|---|---|');
+    for (const [key,seen] of Object.entries(report.desktop.interactions || {})) {
+      lines.push('| '+key+' | '+(seen?'observed':'unverified')+' |');
+    }
+    lines.push('','No live sign-in, cross-version upgrade or coexistence assurance. See lifecycle.json.');
+  }
   lines.push('','## Outside the applicable Windows suites','','Unexecuted entries have no pass credit. See commands.json for exact arguments, timings and source lines.','');
   for (const e of report.excluded) lines.push('- '+e.file+' L'+e.line+' · '+e.name+' · '+e.reason);
   write('results.md',lines.join('\n')+'\n');
@@ -122,8 +131,10 @@ for (const file of files) {
 }
 run('layout',['windows/render-smoke.js'],{timeout:240000,kind:'synthetic-layout',requiresBuild:true});
 run('lifecycle',['windows/lifecycle.js'],{timeout:720000,kind:'signed-source-window-attempt',requiresBuild:true});
+const desktopEvidence=path.join(output,'lifecycle.json');
+try {report.desktop=JSON.parse(read(desktopEvidence));} catch {report.desktop=null;}
 report.finished=stamp();
-report.ok=report.powershellSyntax.length>0 && report.powershellSyntax.every(c=>c.ok) &&
+report.ok=report.desktop?.lifecycleComplete===true && report.powershellSyntax.length>0 && report.powershellSyntax.every(c=>c.ok) &&
   files.length>0 && !report.missingSuites.length && report.commands.every(c=>c.status==='ok');
 const index=features.map(item=>{
   const match=report.commands.filter(c=>c.kind==='regression' ? item.verify_cmd.includes('test/'+c.id+'.test.js')

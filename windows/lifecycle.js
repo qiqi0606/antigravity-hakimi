@@ -1,80 +1,154 @@
 'use strict';
-// Run exclusively on an empty, disposable hosted runner. No user input or credentials.
+// Run exclusively on an empty, disposable hosted runner. No user credentials.
 const fs = require('node:fs');
 const path = require('node:path');
 const {spawn,execFileSync} = require('node:child_process');
 const assert = require('node:assert/strict');
-const {main,verify,versionPath,guard,digest} = require('./deploy');
+const {main,shortcut,verify,versionPath,guard,digest} = require('./deploy');
+const {readCache} = require('./cache');
+const {observe} = require('./observe');
+const {waitForWindow,waitForExit} = require('./switch');
+const {readState} = require('../payload/dist/windows-state');
 const env = process.env;
 if (process.platform !== 'win32' || env.GITHUB_ACTIONS !== 'true' || env.RUNNER_ENVIRONMENT !== 'github-hosted' ||
-    env.GITHUB_REPOSITORY !== 'qiqi0606/antigravity-hakimi') throw Error('Only on authorized hosted Windows Actions');
+    env.HK_PUBLIC!=='true' || env.GITHUB_REPOSITORY !== 'qiqi0606/antigravity-hakimi') throw Error('Only on authorized hosted Windows Actions');
 const root = path.join(env.LOCALAPPDATA,'HakimiDesktop');
-const state = () => JSON.parse(fs.readFileSync(path.join(root,'installation.json'),'utf8'));
-const wait = ms => new Promise(resolve => setTimeout(resolve,ms));
-const ps = (command,pid) => execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',command],{
-  encoding:'utf8',windowsHide:true,env:{...env,HK_PID:String(pid)}
-}).trim();
-async function launch(id) {
+const cache = path.join(env.LOCALAPPDATA,'HakimiDownloads');
+const profile=path.join(env.LOCALAPPDATA,'HakimiProfile');
+const report={authenticated:false,source:'official-download',crossVersion:false,officialInstalledCoexistence:false,steps:[],windows:[]};
+const logFile=path.resolve('artifacts/verify/ci/lifecycle.json');
+function save() { fs.writeFileSync(logFile,JSON.stringify(report,null,2)); }
+function step(name) {
+  report.steps.push({name,at:new Date().toISOString()});
+  console.log(name);
+  save();
+}
+const ps = (command,pid,extra={}) => execFileSync(
+  path.join(env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),
+  ['-NoProfile','-NonInteractive','-Command',command],{
+    encoding:'utf8',windowsHide:true,timeout:20000,stdio:['ignore','pipe','pipe'],
+    env:{...env,HK_WINDOW_PID:String(pid),...extra},
+  }).trim();
+function probe(pid,mode) {
+  try {
+    const observation=JSON.parse(ps(fs.readFileSync(path.join(__dirname,'inspect-window.ps1'),'utf8'),pid,{HK_PROBE_MODE:mode}));
+    if (!Object.values(observation).every(v=>typeof v==='boolean')) throw Error('Unexpected observation');
+    return {...observation,available:true};
+  } catch {return {available:false};}
+}
+async function launch(id,mode) {
   const dir = versionPath(root,id);
   const app = path.join(dir,'Antigravity.exe');
-  const profile = path.join(env.RUNNER_TEMP,'中文 Windows profile');
-  const proc = spawn(app,['--user-data-dir='+profile],{cwd:dir,stdio:'ignore',env:{
-    ...env,AG_DIR:path.join(env.RUNNER_TEMP,'isolated-ag'),AG_METER_STATE_DIR:path.join(env.RUNNER_TEMP,'meter-test'),
-  }});
-  const closed = new Promise((resolve,reject) => {
-    proc.once('error',reject);
-    proc.once('close',code => resolve(code));
-  });
-  await new Promise((resolve,reject) => { proc.once('spawn',resolve);proc.once('error',reject); });
-  let visible = false;
+  const sample={mode,spawned:false,responding:false,cleanClose:false,interaction:null};
+  report.windows.push(sample);
+  save();
+  const proc = spawn(app,['--user-data-dir='+profile,'--force-renderer-accessibility'],{cwd:dir,stdio:'ignore',
+    env:{...env,AG_DIR:path.join(profile,'antigravity-data'),AG_METER_STATE_DIR:path.join(profile,'meter')}});
+  const closed = new Promise(resolve=>proc.once('close',resolve));
+  await new Promise((resolve,reject)=>{proc.once('spawn',resolve);proc.once('error',reject);});
+  sample.spawned=true;
+  save();
   try {
-    for (let i=0;i<40 && proc.exitCode===null;i++) {
-      await wait(1000);
-      if (proc.exitCode !== null) break;
-      const status = ps('$p=Get-Process -Id $env:HK_PID -ErrorAction Stop; $p.MainWindowHandle -ne 0 -and $p.Responding',proc.pid);
-      if (status==='True') { visible=true; break; }
-    }
-    assert.ok(visible,'No responsive top-level window');
-    await wait(5000);
+    await waitForWindow(()=>({running:proc.exitCode===null,responding:observe(dir,proc.pid).responding}));
+    sample.responding=true;
+    save();
+    sample.interaction=probe(proc.pid,mode);
+    save();
     assert.equal(proc.exitCode,null);
-    console.log('Responsive window remained open. No authenticated UI evidence.');
+    assert.ok(fs.existsSync(path.join(profile,'meter')) && fs.existsSync(path.join(profile,'antigravity-data')),
+      'Managed profile initialization not observed');
+    sample.isolatedDirectories=true;
+    step('Responsive window and managed directories observed. UI evidence is recorded separately.');
   } finally {
-    if (proc.exitCode===null) ps('(Get-Process -Id $env:HK_PID -ErrorAction Stop).CloseMainWindow()',proc.pid);
-    const code = await Promise.race([closed,wait(15000).then(()=>null)]);
-    if (code!==0) {proc.unref();throw Error('No clean close, exit '+code);}
+    try {
+      if (proc.exitCode===null) ps(
+        "$p=Get-Process -Id $env:HK_WINDOW_PID -ErrorAction Stop; if ($p.Path -ne $env:HK_WINDOW_EXE) { throw 'Process changed' }; $p.CloseMainWindow()",
+        proc.pid,{HK_WINDOW_EXE:app});
+      let timer;
+      const code=await Promise.race([closed,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),20000);})]);
+      clearTimeout(timer);
+      sample.closeExitCode=code;
+      if (code!==0) throw Error('No clean close');
+      await waitForExit(()=>observe(dir).count===0,{timeout:20000});
+      sample.cleanClose=true;
+    } finally {proc.unref();save();}
   }
+  return sample.interaction;
+}
+function activate(action,expected,input) {
+  main(action,input);
+  const state=readState(root);
+  assert.equal(state.active,expected);
+  shortcut(root,state,true);
+  step('Verified shortcut and installation state after '+action);
 }
 async function run() {
-  assert.ok(!fs.existsSync(root),'Requires empty environment');
+  assert.ok(!fs.existsSync(root) && !fs.existsSync(profile) && !fs.existsSync(cache),'Requires empty environment');
+  step('Isolated environment confirmed');
   execFileSync(process.execPath,[path.join(__dirname,'official.js')],{stdio:'inherit',timeout:420000});
   const ids = fs.readdirSync(root).filter(id=>/^[0-9a-f-]{36}$/.test(id));
   assert.equal(ids.length,1);
   const first = ids[0];
-  main('activate',first);
-  main('doctor');
-  assert.equal(state().active,first);
   const clean = verify(root,first);
-  console.log('Staged version',clean.version);
-  await launch(first);
-  await launch(first);
-  // A duplicate build exercises rollback mechanics only, not cross-version compatibility.
-  const second = require('node:crypto').randomUUID();
-  const duplicate = versionPath(root,second);
-  guard(duplicate);
-  fs.cpSync(versionPath(root,first),duplicate,{recursive:true,errorOnExist:true,force:false});
-  const meta = path.join(duplicate,'hakimi-build.json');
-  fs.writeFileSync(meta,JSON.stringify({...clean,id:second}));
-  main('activate',second);
-  assert.equal(state().active,second);
-  main('rollback');
-  assert.equal(state().active,first);
-  main('uninstall');
-  assert.equal(state().active,null);
-  assert.equal(digest(path.join(root,first,'resources','app.asar')),clean.hashes['resources\\app.asar']);
-  main('remove-version',second);
+  report.officialVersion=clean.version;
+  report.sourceSha256=clean.sourceSha256;
+  report.revision=clean.revision;
+  assert.equal(clean.revision,env.GITHUB_SHA);
+  const cached=readCache(cache);
+  assert.equal(cached.asset.version,clean.version);
+  const original=digest(cached.file);
+  step('Verified staged source and matching cache');
+  activate('activate',first,first);
+  const doctor=main('doctor');
+  report.doctor={ok:doctor.ok,checks:doctor.checks.map(({id,level})=>({id,level}))};
+  save();
+  let one={},two={};
+  for (let index=0;index<2;index++) {
+    try {
+      if (!index) one=await launch(first,'exercise');
+      else two=await launch(first,one.toggled?'restore':'observe');
+    } catch (error) {
+      report.windowFailure=error.code||error.name;
+      save();
+      // Other installation checks remain useful only when no managed process
+      // still owns a version or its profile.
+      if (observe(versionPath(root,first)).count!==0) throw error;
+      process.exitCode=1;
+      break;
+    }
+  }
+  report.interactions={
+    meter:one.meter && two.meter || false,
+    quota:one.quota && two.quota || false,
+    panel:one.panel && one.closePanel || false,
+    preferenceSurvivesRestart:one.toggled && two.remainingSelected && two.restored || false,
+    liveQuotaRefresh:false,
+  };
+  step(report.windowFailure ? 'Window checks incomplete. Continuing isolated deployment checks.' : 'Relaunch recorded. No account or live quota verification.');
+  // Rebuild from the verified cache, with no new network request for a source.
+  // This is an actual second package of the same version, not a cross-version upgrade.
+  const second = require('./official');
+  const staged = await second.acquire({cached:true,expectedActive:first,target:clean.version});
+  const next=staged.id;
+  assert.notEqual(next,first);
+  assert.equal(staged.sourceSha256,clean.sourceSha256);
+  activate('activate',next,next);
+  activate('rollback',first);
+  activate('uninstall',null);
+  assert.equal(digest(cached.file),original);
+  assert.equal(digest(path.join(root,first,'resources','app.asar')),clean.hashes[path.join('resources','app.asar')]);
+  main('remove-version',next);
   main('remove-version',first);
-  assert.ok(!fs.existsSync(duplicate));
-  assert.ok(!fs.existsSync(versionPath(root,first)));
-  console.log('Shortcut and managed version directories removed.');
+  for (const id of [next,first]) assert.ok(!fs.existsSync(versionPath(root,id)));
+  if (!report.windowFailure) assert.ok(fs.existsSync(profile));
+  step('Both managed versions removed. Isolated profile and verified source preserved.');
+  report.lifecycleComplete=!report.windowFailure && doctor.ok;
+  save();
 }
-run().catch(error => {console.error(error.message);process.exitCode=1;});
+run().catch(error=>{
+  report.lifecycleComplete=false;
+  report.failure=error.code||error.name;
+  save();
+  console.error('Windows lifecycle failed:',report.failure,error.message);
+  process.exitCode=1;
+});

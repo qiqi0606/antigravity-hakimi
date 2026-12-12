@@ -20,8 +20,9 @@ const {digest,treeDigest,sealTools} = require('../payload/dist/windows-integrity
 function powershell(script, vars) {
   const result = spawnSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),
     ['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; " + script],
-    { windowsHide:true, encoding:'utf8', env:{...process.env,...vars} });
+    { windowsHide:true, encoding:'utf8',timeout:60000, env:{...process.env,...vars} });
   if (result.status !== 0) throw Error(result.stderr || 'Windows integration failed');
+  return result.stdout.trim();
 }
 function checkSignature(binary) {
   powershell("$s=Get-AuthenticodeSignature -LiteralPath $env:HK_BINARY; if ($s.Status -ne 'Valid' -or $s.SignerCertificate.GetNameInfo('SimpleName',$false) -ne 'Google LLC') {throw 'Expected valid Google LLC signature'}", {HK_BINARY:binary});
@@ -140,9 +141,12 @@ function stage(root,source) {
     }
   }
 }
-module.exports = { main,treeDigest,removeBuild,checkSignature,guard,separate,versionPath,verify,digest,stage };
+module.exports = { main,shortcut,treeDigest,removeBuild,checkSignature,guard,separate,versionPath,verify,digest,stage };
 
-function shortcut(root, record) {
+function shortcut(root, record,verifyOnly=false) {
+  const desktop = powershell("[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); [Environment]::GetFolderPath('DesktopDirectory')",{});
+  if (!path.isAbsolute(desktop)) throw Error('Desktop directory unavailable');
+  state.regular(path.join(desktop,'哈基米.lnk'));
   const target = record.active ? path.join(versionPath(root,record.active),exe) : '';
   const profile = path.join(process.env.LOCALAPPDATA,'HakimiProfile');
   guard(profile);
@@ -151,7 +155,7 @@ function shortcut(root, record) {
   if (target && record.icon && (!state.regular(icon) || digest(icon)+'.ico'!==record.icon)) throw Error('Icon changed');
   powershell(fs.readFileSync(path.join(__dirname,'desktop.ps1'),'utf8'),{
     HK_ROOT:root, HK_OWNER:marker, HK_TARGET:target, HK_PROFILE:profile,
-    HK_MODE:target ? 'install' : 'remove', HK_ICON:icon,
+    HK_DESKTOP:desktop, HK_MODE:verifyOnly ? 'verify' : target ? 'install' : 'remove', HK_ICON:icon,
   });
 }
 function main(action,input,options={}) {
