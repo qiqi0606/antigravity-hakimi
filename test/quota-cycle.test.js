@@ -2335,6 +2335,8 @@ test('isHydratedBackfill excludes bulk historical conversation replay from quota
           if (pollStep === 10) return {ok:true,data:{generatorMetadata:[]}};
           if (pollStep === 12) return {ok:true,data:{generatorMetadata:[makeRow('failed-on-old-page',7)]}};
           if (pollStep === 13) return {ok:true,data:{generatorMetadata:[makeRow('new-page',8)]}};
+          if ([17,20].includes(pollStep)) return {ok:true,data:{generatorMetadata:[makeRow('previous-'+pollStep,6)]}};
+          if (pollStep>=16) return {ok:true,data:{generatorMetadata:[]}};
           return {
             ok: true,
             data: {
@@ -2344,7 +2346,7 @@ test('isHydratedBackfill excludes bulk historical conversation replay from quota
         },
         recordCalls: async (batch) => {
           recordedBatches.push(batch);
-          if (pollStep===9 || pollStep===12) return {ok:false,error:'offline fixture'};
+          if ([9,12,17,20].includes(pollStep)) return {ok:false,error:'offline fixture'};
           if (pollStep===14) return new Promise(resolve=>{acknowledge=resolve;});
           return { ok: true, changed: true };
         },
@@ -2420,6 +2422,19 @@ test('isHydratedBackfill excludes bulk historical conversation replay from quota
       acknowledge({ok:true,changed:true});
       await new Promise(r=>setImmediate(r));
       assert.deepEqual(recordedBatches.slice(11).map(batch=>batch[0].cacheReadTokens),[0,5]);
+      const transition = planStatus=>sandbox.__AGContextMeter.setTokenHistoryForTest({planStatus});
+      transition({email:'first@example.invalid'});
+      await poll(16);
+      await poll(17);
+      transition({email:'first@example.invalid',isArchiveFallback:true});
+      transition({email:'second@example.invalid'});
+      await poll(18);
+      transition(null);
+      await poll(19);
+      await poll(20);
+      transition({email:'third@example.invalid'});
+      await poll(21);
+      assert.deepEqual(recordedBatches.slice(13).map(batch=>batch[0].callId),['previous-17','previous-20']);
     } finally {
       Date.now = origNow;
     }

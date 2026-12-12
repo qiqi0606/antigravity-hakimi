@@ -144,3 +144,30 @@ test('Windows binds call receipts to the current document and live account witho
   assert.equal((await run({...fake,callId:'transcript.jsonl#1'})).ok,false);
   assert.equal(writes.length,4);
 });
+
+test('Failed Windows receipts keep their first observation across a login change and a missing identity',async()=>{
+  const sender={}, seen=[];
+  let email='first@example.invalid', generation=0;
+  const deps={...local,windowsProfile:true,
+    captureDocument:()=>{const id=generation;return ()=>id===generation;},
+    fetchUserStatusFromHost:async()=>email ? {email} : null,
+    markConversationTurnCompleted(){},
+    recordModelCalls:(calls,opts)=>{
+      seen.push(calls.map(call=>[call.callId,call.requiresAccountMatch ? '' : opts.accountEmail]));
+      return {ok:false,error:'fixture write failure'};
+    }};
+  const send=(...ids)=>main.handleRecordCalls({sender},ids.map(callId=>({callId,status:'final',outputTokens:3})),deps);
+  await send('before');
+  email='';
+  await send('unknown');
+  email='second@example.invalid';
+  await send('before','unknown','new');
+  await send('new');
+  generation++;
+  await send('before');
+  assert.deepEqual(seen,[
+    [['before','first@example.invalid']],[['unknown','']],
+    [['before',''],['unknown',''],['new','second@example.invalid']],
+    [['new','second@example.invalid']],[['before','second@example.invalid']]
+  ]);
+});

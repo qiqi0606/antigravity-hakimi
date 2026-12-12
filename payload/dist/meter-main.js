@@ -1791,6 +1791,29 @@ async function resolveRemoteStatusForHost(event, remote, url, deps = {}, options
   }
 }
 
+// A write can fail after a live identity lookup. A later retry must not
+// re-assign those same responses to a different login. Keep the first
+// observation in the main process for the lifetime of this document only.
+const windowsReceiptOwners = new WeakMap();
+function bindWindowsReceiptOwners(event, valid, calls, hostId, email) {
+  const sender = event?.sender;
+  if (!sender || typeof sender !== 'object') return;
+  let scope = windowsReceiptOwners.get(sender);
+  if (!scope || !scope.valid()) {
+    scope = {valid, owners:new Map()};
+    windowsReceiptOwners.set(sender, scope);
+  }
+  for (const call of calls) {
+    if (call.status !== 'final' || call.isHydratedBackfill) continue;
+    const key = JSON.stringify([hostId ?? null,call.callId]);
+    if (!scope.owners.has(key)) scope.owners.set(key, email);
+    const owner = scope.owners.get(key);
+    // Keep the measurement, but withhold attribution on uncertainty. The
+    // collector can still preserve a previously committed verified owner.
+    if (!owner || owner !== email) call.requiresAccountMatch = true;
+  }
+}
+
 async function handleRecordCalls(event, calls, deps = {}) {
   const checkSender = typeof deps.isLocalMainFrameSender === 'function'
     ? deps.isLocalMainFrameSender
@@ -1838,6 +1861,7 @@ async function handleRecordCalls(event, calls, deps = {}) {
         accountEmail:typeof status?.email === 'string' ? status.email.trim().toLowerCase() : '',
         ...(remote ? {remoteHostId:remote.hostId,remoteLabel:remote.label || remote.hostId} : {})
       };
+      bindWindowsReceiptOwners(event,valid,calls,remote?.hostId,recordOpts.accountEmail);
     } else if (remote) {
       let remoteEmail = getCachedEmail(remote.hostId);
       if (!remoteEmail) {

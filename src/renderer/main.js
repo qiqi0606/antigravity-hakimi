@@ -1177,12 +1177,31 @@
     clearSshSyncFollowUpTimer();
   }
 
+  // A plan-only refresh may not have a daily map. Invalidate before any
+  // "keep existing history" return, including an intervening offline archive.
+  function updateWindowsHistoryScope(payload) {
+    if (typeof navigator === 'undefined' || !/^Win/i.test(navigator.platform)) return;
+    const plan = payload.planStatus || payload.rawPlanStatus;
+    if (!plan && !Object.hasOwn(payload,'planStatus') && !Object.hasOwn(payload,'rawPlanStatus') &&
+        !payload.isAccountSwitched && !payload.forceReset) return;
+    const email = !plan?.isArchiveFallback && !payload.rawPlanStatus?.isArchiveFallback
+      ? String(plan?.email || '').trim().toLowerCase() : '';
+    const changed = state.windowsPlanEmail !== email;
+    state.windowsPlanEmail = email;
+    if (!changed && !payload.isAccountSwitched && !payload.forceReset) return;
+    if (!state.windowsReceipts && !state.requestBusy && !state.routeHydrated) return;
+    state.windowsReceipts = null;
+    state.generation++;
+    state.route = null;
+  }
+
   function applyTokenHistoryPayload(payload, opts = {}) {
     if (!payload || typeof payload !== 'object') return false;
     if (payload.loading) {
       if (Number(ANTIGRAVITY_TOKEN_DATA.summary?.grandTotalTokens) > 0) return false;
     }
 
+    if (!payload.loading) updateWindowsHistoryScope(payload);
     if (Array.isArray(payload.speedRecords)) {
       ANTIGRAVITY_TOKEN_DATA.speedRecords = payload.speedRecords;
       if (!el('panel')?.hidden && !isContextSettingsView && activeContextTab === 'speed') {
@@ -1323,12 +1342,6 @@
       const nextPlanEmail = payload.planStatus?.email || '';
       const nextPlanTier = payload.planStatus?.tierName || '';
       const nextPlanFallback = Boolean(payload.planStatus?.isArchiveFallback);
-      if (state.windowsReceipts && !prevPlanFallback && !nextPlanFallback && prevPlanEmail &&
-          String(nextPlanEmail).trim().toLowerCase() !== String(prevPlanEmail).trim().toLowerCase()) {
-        state.windowsReceipts = null;
-        state.generation++;
-        state.route = null;
-      }
       if (
         !nextPlanFallback &&
         (nextPlanEmail !== prevPlanEmail || nextPlanTier !== prevPlanTier || prevPlanFallback) &&
