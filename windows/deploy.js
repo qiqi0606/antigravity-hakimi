@@ -337,6 +337,7 @@ function main(action,input,options={}) {
       return result;
     }
     const old = state.readState(root);
+    if (options.expectedRecord && !isDeepStrictEqual(old,options.expectedRecord)) throw Error('Installation selection changed');
     if (Object.hasOwn(options,'expectedActive') && old.active!==options.expectedActive) throw Error('Active version changed');
     if (options.expectedStage) {
       const staged = readJson(path.join(root,'staged.json'));

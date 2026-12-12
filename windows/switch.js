@@ -4,7 +4,7 @@ const {spawn} = require('node:child_process');
 const {main,verifyForActivation,versionPath,removeBuild} = require('./deploy');
 const {outgoingRollback,retireRollback,finishSwitch} = require('./publication');
 const {isDeepStrictEqual} = require('node:util');
-const {guard,readState,readJson,atomic,marker,uuid,alive,reserveSwitch,releaseSwitch,checkSwitch,switchedState} = require('../payload/dist/windows-state');
+const {guard,withLock,regular,journalFile,readState,readJson,atomic,marker,uuid,alive,reserveSwitch,releaseSwitch,checkSwitch,switchedState} = require('../payload/dist/windows-state');
 const {observe} = require('./observe');
 
 const pause = ms => new Promise(resolve => setTimeout(resolve,ms));
@@ -90,6 +90,40 @@ function requestExit() {
   });
 }
 
+// Hold the writer through the last identity check and process creation.
+// Window observation must not keep a writer locked across an async wait.
+async function launchVerified(root,id,identity,{switchId,expectedRecord}={}) {
+  if (process.platform!=='win32' || typeof identity!=='string' || !/^[a-f0-9]{64}$/.test(identity)) {
+    throw Error('Invalid launch identity');
+  }
+  const cwd=versionPath(root,id);
+  const profile=path.join(process.env.LOCALAPPDATA,'HakimiProfile');
+  guard(profile);
+  const proc=withLock(root,()=>{
+    checkSwitch(root,switchId);
+    const current=readState(root);
+    if (current.active!==id || expectedRecord && !isDeepStrictEqual(current,expectedRecord)) {
+      throw Error('Installation selection changed');
+    }
+    if (!switchId && regular(journalFile(root))) throw Error('Unfinished activation, run recover first');
+    verifyForActivation(root,id,identity);
+    if (observe(cwd).count!==0) throw Error('请先正常退出当前客户端');
+    const child=spawn(path.join(cwd,'Antigravity.exe'),['--user-data-dir='+profile],{
+      cwd,detached:true,stdio:'ignore',shell:false,
+    });
+    // In case releasing the lock itself fails, never leave an unhandled
+    // async error or a child keeping the helper alive.
+    child.once('error',()=>{});
+    child.unref();
+    return child;
+  });
+  await new Promise((resolve,reject)=>{proc.once('spawn',resolve);proc.once('error',reject);});
+  await waitForWindow(()=>{
+    if (proc.exitCode!==null || !alive(proc.pid)) return {running:false};
+    return {running:true,responding:observe(cwd,proc.pid).responding};
+  });
+}
+
 async function switchBuild(root,from,to,pid,originIdentity,targetIdentity) {
   if (process.platform!=='win32' || !process.connected || !Number.isSafeInteger(pid) || pid<1 ||
       from===to || !uuid.test(from) || !uuid.test(to) ||
@@ -102,22 +136,7 @@ async function switchBuild(root,from,to,pid,originIdentity,targetIdentity) {
     marker,from,to,operation:switchId,...result,prior:result.ok===true ? prior : null,at:new Date().toISOString(),
   });
   const empty = id=>observe(dir(id)).count===0;
-  const launch = async id=>{
-    if (active()!==id) throw Error('Active build changed');
-    verifyForActivation(root,id,expected(id));
-    const cwd = dir(id);
-    const profile = path.join(process.env.LOCALAPPDATA,'HakimiProfile');
-    guard(profile);
-    const proc = spawn(path.join(cwd,'Antigravity.exe'),['--user-data-dir='+profile],{
-      cwd,detached:true,stdio:'ignore',shell:false,
-    });
-    await new Promise((resolve,reject)=>{proc.once('spawn',resolve);proc.once('error',reject);});
-    proc.unref();
-    await waitForWindow(()=>{
-      if (proc.exitCode!==null || !alive(proc.pid)) return {running:false};
-      return {running:true,responding:observe(cwd,proc.pid).responding};
-    });
-  };
+  const launch = id=>launchVerified(root,id,expected(id),{switchId});
   const switchId=reserveSwitch(root,from,to,originIdentity);
   let prior=null,result=null;
   try {
@@ -159,4 +178,4 @@ if (require.main===module) {
     if (process.connected) process.disconnect();
   });
 }
-module.exports = {switchBuild,transition,waitForWindow,waitForExit};
+module.exports = {switchBuild,launchVerified,transition,waitForWindow,waitForExit};

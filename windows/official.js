@@ -114,8 +114,9 @@ async function acquire(options={}) {
   } finally { workspace.remove(); }
 }
 async function prepareInstaller(options) {
+  const notify = options.onProgress || progress;
   const stage = (source,sha512=null)=>{
-    progress('pack');
+    notify('pack');
     return main('stage',source,{...options,sha512});
   };
   if (options.local || options.preferLocal) {
@@ -133,7 +134,7 @@ async function prepareInstaller(options) {
   const cache=path.join(process.env.LOCALAPPDATA,'HakimiDownloads');
   guard(cache);
   fs.mkdirSync(cache,{recursive:true});
-  progress('manifest');
+  notify('manifest');
   let existing=null,preserveRecord=false;
   try { existing=readCache(cache); }
   catch (error) {
@@ -141,7 +142,7 @@ async function prepareInstaller(options) {
     preserveRecord=true;
     console.error('Unrecognized cache record preserved. Checking official source.');
   }
-  const choice=await chooseVerifiedSource(options,existing);
+  const choice=await chooseVerifiedSource(options,existing,{onPhase:notify});
   const {asset}=choice;
   const temp = temporary(os.tmpdir(),'hakimi-source-');
   let incoming=null;
@@ -150,26 +151,26 @@ async function prepareInstaller(options) {
     if (choice.kind==='download') {
       incoming=temporary(cache,'incoming-');
       installer=path.join(incoming.dir,'setup.exe');
-      progress('download',0,asset.size);
+      notify('download',0,asset.size);
       let last=0;
       await feed.download(asset,installer,(bytes,total)=>{
         if (Date.now()-last>500 || bytes===asset.size) {
-          progress('download',bytes,asset.size || total);
+          notify('download',bytes,asset.size || total);
           last=Date.now();
         }
       });
-      progress('signature');
+      notify('signature');
       verifyInstaller(installer,asset,checkSignature);
     }
-    progress('extract');
+    notify('extract');
     const source=extractInstaller(seven,installer,temp.dir,asset);
     const result=stage(source,asset.sha512);
     if (incoming && !preserveRecord) {
-      progress('promote');
+      notify('promote');
       const stored=promote(cache,installer,asset,checkSignature);
       if (stored.previousRetained) console.error('Changed or locked previous cache retained');
     }
-    progress('complete');
+    notify('complete');
     return result;
   } finally {
     try {temp.remove();} finally {incoming?.remove();}
