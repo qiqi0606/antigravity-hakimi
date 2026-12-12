@@ -8,7 +8,6 @@ const {observe} = require('./observe');
 const {builtinAsar,computeAsarHeaderSha256} = require('../payload/dist/asar-engine');
 const {inspectDiskModules,checkAppVersionSync} = require('../payload/dist/modules-config');
 const {companions,desktopVersions} = require('../payload/dist/windows-products');
-const {TAGS} = require('../payload/dist/modular-installer');
 const records = require('../payload/dist/windows-state');
 const {guard,verify,versionPath,separate,checkSignature,digest} = require('./deploy');
 
@@ -112,10 +111,8 @@ function runWindowsDoctor(options={}) {
       const profileAt = main.indexOf('windows-profile');
       check('startup',profileAt>=0 && profileAt<main.indexOf('.initializeNetwork()'),'配置隔离与代理初始化顺序');
       if (disk.sshSupported) {
-        const manager = text('dist/remote/remoteManager.js');
-        const boot = text('dist/remote/bootstrapScript.js');
-        check('ssh_session',manager.includes(TAGS.SSH_MANAGER_START) && manager.includes(TAGS.SSH_MANAGER_END),'SSH 会话跟踪');
-        check('ssh_bootstrap',!boot.includes(TAGS.SSH_BOOTSTRAP_START),'保留官方 SSH 引导');
+        check('ssh_session',disk.sshManagerReady===true,'SSH 本地会话跟踪模块');
+        check('ssh_bootstrap',disk.sshBootstrapUntagged===true,'SSH 引导无哈基米修改标记');
       } else add('ssh_session','WARN','SSH 会话跟踪','宿主没有可识别的 SSH 入口');
     } catch { add('startup_files','FAIL','启动文件','无法检查完整的启动入口'); }
     if (!options.skipProcess) {

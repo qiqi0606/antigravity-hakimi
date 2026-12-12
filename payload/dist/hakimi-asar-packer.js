@@ -326,7 +326,8 @@ function packHakimiAsar(rawOpts = {}) {
 
     // 2.5 Clean & inject Remote SSH hooks when present
     const sshBootstrapPath = path.join(workDir, 'dist', 'remote', 'bootstrapScript.js');
-    if (!rawOpts.preserveOfficialBootstrap && fs.existsSync(sshBootstrapPath)) {
+    // Windows uses the host's supported SSH bootstrap, including during offline repacks.
+    if (!rawOpts.windowsProfile && !rawOpts.preserveOfficialBootstrap && fs.existsSync(sshBootstrapPath)) {
       const rawBootstrap = fs.readFileSync(sshBootstrapPath, 'utf8');
       const injectedBootstrap = injectSshBootstrapSource(rawBootstrap);
       if (!validateSyntax(injectedBootstrap, 'dist/remote/bootstrapScript.js')) {
@@ -426,6 +427,15 @@ function packHakimiAsar(rawOpts = {}) {
     verifyHeaderMetadataPreserved(srcAsar, destAsar);
 
     const inspect = inspectDiskModules(destAsar);
+    if (rawOpts.windowsProfile && inspect.sshSupported) {
+      const entry = 'dist/remote/bootstrapScript.js';
+      if (!inspect.sshReady || !inspect.sshBootstrapUntagged ||
+          !builtinAsar.extractFile(srcAsar,entry).equals(builtinAsar.extractFile(destAsar,entry))) {
+        const error = new Error('Windows SSH requires the original bootstrap and local session tracking');
+        error.code = 'INCOMPATIBLE_ASAR';
+        throw error;
+      }
+    }
     if (
       !inspect.found ||
       !inspect.meterReady ||

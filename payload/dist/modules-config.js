@@ -280,12 +280,16 @@ function inspectDiskModules(customPath = null) {
     }
   }
 
+  const windowsHub = utilsStr.includes('require("./windows-sender").registerHub(');
+  let sshBootstrapUntagged = false;
   let sshBootstrapInjected = false;
   let sshManagerInjected = false;
   let sshFilesOk = entries.includes('/dist/meter-ssh.js');
   try {
     if (entries.includes('/dist/remote/bootstrapScript.js')) {
       const bootStr = builtinAsar.extractFile(asarPath, 'dist/remote/bootstrapScript.js').toString('utf8');
+      sshBootstrapUntagged = !!bootStr.trim() &&
+        !bootStr.includes(TAGS.SSH_BOOTSTRAP_START) && !bootStr.includes(TAGS.SSH_BOOTSTRAP_END);
       sshBootstrapInjected = bootStr.includes(TAGS.SSH_BOOTSTRAP_START) && bootStr.includes(TAGS.SSH_BOOTSTRAP_END);
     }
     if (entries.includes('/dist/remote/remoteManager.js')) {
@@ -294,7 +298,12 @@ function inspectDiskModules(customPath = null) {
     }
   } catch {}
   const sshSupported = entries.includes('/dist/remote/bootstrapScript.js');
-  const sshReady = sshSupported ? (sshBootstrapInjected && sshManagerInjected && sshFilesOk) : sshFilesOk;
+  // Packaging readiness only. Connection, authentication and remote data are not probed here.
+  const sshManagerReady = sshManagerInjected && sshFilesOk &&
+    (!windowsHub || (entries.includes('/dist/windows-sender.js') && entries.includes('/dist/windows-profile.js')));
+  const sshReady = windowsHub
+    ? sshSupported && sshBootstrapUntagged && sshManagerReady
+    : (sshSupported ? sshBootstrapInjected && sshManagerReady : sshFilesOk);
 
   const updaterSupported = entries.includes('/dist/updater.js');
   let updaterWrapped = false;
@@ -342,6 +351,7 @@ function inspectDiskModules(customPath = null) {
     chineseReason,
     sshSupported,
     sshReady,
+    ...(windowsHub ? {sshManagerReady,sshBootstrapUntagged} : {}),
     updaterSupported,
     updaterReady,
     sleepBlockerSupported,
