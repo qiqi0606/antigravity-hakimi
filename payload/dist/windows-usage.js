@@ -22,6 +22,19 @@ function copyMeasurement(target, source) {
   }
   target.totalTokens = total(source);
 }
+function transcriptModel(event) {
+  const cm = event.chatModel || {};
+  const field = (...args) => args.find(value => typeof value === 'string' && value.trim())?.trim() || '';
+  const exact = field(cm.modelId,cm.modelOrAlias?.model,event.modelId);
+  const model = field(cm.modelDisplayName,event.modelLabel,cm.model,cm.responseModel,event.model,exact);
+  const effort = field(cm.effort,cm.thinkingEffort,cm.reasoningEffort,event.effort,event.thinkingEffort,event.reasoningEffort);
+  const info = require('./meter-core').groupModelProduct({modelId:exact || model,label:model,effort});
+  return {
+    model,
+    metadata:{...(info.effort ? {effort:info.effort} : {}),...(exact ? {modelExactId:exact} : {})},
+    signature:[info.productKey,info.effort || effort.toLowerCase(),exact.toLowerCase()]
+  };
+}
 function compatibleModels(a,b) {
   const {groupModelProduct,normalizeModelId} = require('./meter-core');
   const value = x => String(x || '').trim().toLowerCase();
@@ -133,4 +146,4 @@ function desktopArchive(v2, legacyDaily) {
   }
   return {desktop,legacy,index,select,get changed() {return changed;}};
 }
-module.exports = {total,compare,copyMeasurement,compatibleModels,keyPrefix,remoteKey,mergeSharedReceipt,desktopArchive};
+module.exports = {total,compare,copyMeasurement,transcriptModel,compatibleModels,keyPrefix,remoteKey,mergeSharedReceipt,desktopArchive};

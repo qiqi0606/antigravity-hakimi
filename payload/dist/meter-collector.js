@@ -2420,7 +2420,7 @@ async function collectTokenHistoryAsync(options = {}) {
           }
 
           let inp = 0, outp = 0, cap = 0, thinking = 0;
-          let model = event.chatModel?.model || event.chatModel?.responseModel || event.model || event.modelId || '';
+          const legacyModel = event.chatModel?.model || event.chatModel?.responseModel || event.model || event.modelId || '';
 
           if (event.input_tokens != null || event.output_tokens != null || event.cache_read_tokens != null) {
             inp = Number(event.input_tokens || 0);
@@ -2439,6 +2439,8 @@ async function collectTokenHistoryAsync(options = {}) {
           if (tot > 0 && dateKey) {
             const explicitId = event.callId || event.responseId || event.chatModel?.usage?.responseId;
             let eventId = explicitId || `${job.name}#${event.step_index ?? i}`;
+            const measuredModel = windowsUsage && windowsUsage.transcriptModel(event);
+            const model = measuredModel ? measuredModel.model : legacyModel;
             const modelKey = normalizeModelId(model);
             if (fixedSources) {
               if (![inp,outp,cap,thinking,tot].every(n => Number.isFinite(n) && n >= 0)) continue;
@@ -2450,7 +2452,7 @@ async function collectTokenHistoryAsync(options = {}) {
                 // Matching line numbers do not prove that two local copies
                 // contain the same event. Hash only usage metadata, never text.
                 const signature = require('node:crypto').createHash('sha256')
-                  .update(JSON.stringify([new Date(event.created_at).getTime(),inp,outp,cap,thinking,modelKey]))
+                  .update(JSON.stringify([new Date(event.created_at).getTime(),inp,outp,cap,thinking,measuredModel.signature]))
                   .digest('hex').slice(0,32);
                 const index = Number.isSafeInteger(event.step_index) ? event.step_index : i;
                 eventId = `${job.name}#${index}-${signature}`;
@@ -2462,7 +2464,8 @@ async function collectTokenHistoryAsync(options = {}) {
               callId: eventId,
               // A transcript may predate login or belong to another profile.
               // Only a matching live call can establish an account for it.
-              ...(fixedSources ? {requiresAccountMatch:true,desktopTranscript:job.source==='desktop'} : {}),
+              ...(fixedSources ? {requiresAccountMatch:true,desktopTranscript:job.source==='desktop',
+                ...measuredModel.metadata} : {}),
               source: job.source,
               cascadeId: transcriptCascadeId,
               model,

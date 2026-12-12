@@ -401,8 +401,8 @@ test('Windows records exact SSH response IDs separately unless the installation 
         },'conversation','ssh');
         const live=()=>assert.equal(collector.recordModelCalls([receipt],{agDir,remoteHostId:hostId,accountEmail:email}).ok,true);
         if (order==='live') live();
-        fs.appendFileSync(file,JSON.stringify({responseId,model,created_at:new Date(start).toISOString(),
-          input_tokens:20,output_tokens:4})+'\n');
+        fs.appendFileSync(file,JSON.stringify({created_at:new Date(start).toISOString(),
+          chatModel:{modelDisplayName:model,usage:{responseId,inputTokens:20,outputTokens:4}}})+'\n');
         await scan();
         if (order==='history') live();
         const calls=Object.values(collector.loadPricingLedger(agDir).calls).filter(c=>c.callId===responseId);
@@ -546,4 +546,31 @@ test('Windows same-day desktop correction preserves the CLI and unallocated V1 r
     t.after(()=>{require.cache[entry]=original;});
     delete require.cache[entry];
     await check(require(entry),20);
+  });
+
+test('Windows anonymous mirrored rows retain distinct products and effort from generator metadata',
+  {skip:process.platform!=='win32'},async t=>{
+    const root=fs.mkdtempSync(path.join(os.tmpdir(),'模型 分叉 '));
+    t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+    initialize({setPath(){},setAppLogsPath(){},setAppUserModelId(){}},{LOCALAPPDATA:root,USERPROFILE:root});
+    const {agDir,agDesktopDir}=historySources();
+    const at=new Date().toISOString();
+    const line=(modelDisplayName,effort)=>JSON.stringify({created_at:at,
+      chatModel:{modelDisplayName,effort,usage:{inputTokens:8,outputTokens:4}}})+'\n';
+    const put=(dir,body)=>{
+      const folder=path.join(dir,'brain','same');
+      fs.mkdirSync(folder,{recursive:true});
+      fs.writeFileSync(path.join(folder,'transcript.jsonl'),body);
+    };
+    const high=line('Gemini 4 Neon (High)');
+    put(agDir,high+high+high);
+    put(agDesktopDir,line('Gemini 4 Neon','low')+line('Gemini 4 Neon','high')+line('Claude Opus','high'));
+    const report=await collector.collectTokenHistoryAsync({agDir,force:true,userStatus:null});
+    assert.equal(report.summary.grandTotalTokens,60);
+    assert.equal(report.summary.totalSteps,5);
+    const calls=Object.values(collector.loadPricingLedger(agDir).calls);
+    assert.equal(calls.length,5);
+    assert.equal(calls.filter(entry=>entry.model==='Claude Opus').length,1);
+    assert.equal(calls.filter(entry=>entry.effort?.toLowerCase()==='low').length,1);
+    assert.equal(calls.filter(entry=>entry.effort?.toLowerCase()==='high').length,4);
   });
