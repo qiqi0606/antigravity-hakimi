@@ -216,3 +216,49 @@ test('Windows excludes both local installation IDs from synced and live SSH tota
     assert.ok(linked.sources.ssh.hosts.some(h=>h.hostId==='ssh-original'));
     assert.equal(linked.sources.ssh.hosts.some(h=>h.hostId==='ssh-managed'),false);
   });
+
+test('Windows history and initial route hydration never confer account ownership in either order',
+  {skip:process.platform!=='win32'},t=>{
+    const root=fs.mkdtempSync(path.join(os.tmpdir(),'历史 归属 '));
+    t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+    initialize({setPath(){},setAppLogsPath(){},setAppUserModelId(){}},{LOCALAPPDATA:root,USERPROFILE:root});
+    const {agDir}=historySources();
+    const email='current@example.invalid';
+    const original=Date.parse('2026-01-01T11:00:00Z');
+    const base={source:'desktop',cascadeId:'same',status:'final',inputTokens:8,outputTokens:4,totalTokens:12};
+    const transcript={...base,created_at:new Date(original).toISOString(),timestamp:original,requiresAccountMatch:true};
+    const live={...base,timestamp:original+900000};
+    const backfill={...live,isHydratedBackfill:true,email,accountEmail:email,outputTokens:8,totalTokens:16};
+    const record=(callId,...entries)=>{
+      for (const entry of entries) assert.equal(collector.recordModelCalls([{...entry,callId}],{agDir,accountEmail:email}).ok,true);
+      return collector.loadPricingLedger(agDir).calls[callId];
+    };
+    const checkUnknown=entry=>{
+      assert.equal(entry.accountEmail,undefined);
+      assert.equal(entry.email,undefined);
+      assert.equal(entry.requiresAccountMatch,true);
+    };
+    checkUnknown(record('only-backfill',backfill));
+    for (const [id,first,second] of [['first',transcript,backfill],['second',backfill,transcript]]) {
+      const unknown=record(id,first,second);
+      checkUnknown(unknown);
+      assert.equal(unknown.timestamp,original);
+      assert.equal(unknown.isHydratedBackfill,undefined);
+      checkUnknown(record(id,{...live,source:'ssh',remoteHostId:'remote'}));
+      checkUnknown(record(id,{...live,cascadeId:'different'}));
+      checkUnknown(record(id,{...live,source:'cli'}));
+      const verified=record(id,live,backfill);
+      assert.equal(verified.accountEmail,email);
+      assert.equal(verified.timestamp,original);
+      assert.equal(verified.isHydratedBackfill,undefined);
+    }
+    const higher={...live,outputTokens:12,totalTokens:20};
+    for (const entry of [record('earlier',higher,transcript),record('later',transcript,higher)]) {
+      assert.equal(entry.accountEmail,email);
+      assert.equal(entry.timestamp,original);
+      assert.equal(entry.totalTokens,20);
+    }
+    const lower=record('more',transcript,{...live,outputTokens:2,totalTokens:10});
+    assert.equal(lower.accountEmail,email);
+    assert.equal(lower.totalTokens,12);
+  });

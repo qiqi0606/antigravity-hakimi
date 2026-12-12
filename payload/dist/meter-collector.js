@@ -512,9 +512,10 @@ function recordModelCalls(newCalls = [], options = {}) {
     return createRecordResult(false, false, `账本已损坏，阻止空覆盖 (${ledger.__corruptedPath})`, 'corrupted_guard');
   }
 
+  const windowsProfile = process.platform === 'win32' && require('./windows-profile').historySources();
   const fallbackEmail = normalizeEmailKey(
     optsObj.accountEmail ||
-    (!targetDir ? (cachedHostUserStatus?.email || cachedTokenHistory?.planStatus?.email || '') : '')
+    (!targetDir ? (cachedHostUserStatus?.email || (!windowsProfile && cachedTokenHistory?.planStatus?.email) || '') : '')
   );
 
   // 使用独立副本避免在写入磁盘失败前原地修改共享缓存
@@ -535,11 +536,24 @@ function recordModelCalls(newCalls = [], options = {}) {
           (!targetDir ? getCachedRemoteHostEmail(callRemoteHostId) : '')
         )
       : '';
-    const incomingEmail = callRemoteHostId
+    const historyOnly = windowsProfile && (call.requiresAccountMatch || call.isHydratedBackfill);
+    const incomingEmail = historyOnly ? '' : callRemoteHostId
       ? normalizeEmailKey(call.accountEmail || call.email || remoteFallbackEmail)
       : normalizeEmailKey(call.accountEmail || call.email || (call.requiresAccountMatch ? '' : fallbackEmail));
 
-    const existing = draftCalls[call.callId];
+    let existing = draftCalls[call.callId];
+    if (windowsProfile && existing) {
+      // First-load metadata is never stronger evidence than an actual
+      // transcript or a live receipt. Prefer the latter in either order.
+      if (call.isHydratedBackfill && !existing.isHydratedBackfill) continue;
+      if (existing.isHydratedBackfill && !call.isHydratedBackfill) existing = null;
+      if (existing && ((existing.remoteHostId || '') !== (callRemoteHostId || '') ||
+          (existing.source === 'cli') !== (call.source === 'cli') ||
+          (existing.cascadeId && call.cascadeId && existing.cascadeId !== call.cascadeId) ||
+          (existing.accountEmail && incomingEmail && normalizeEmailKey(existing.accountEmail) !== incomingEmail))) {
+        continue;
+      }
+    }
     if (!existing) {
       const nextRec = {
         ...call,
@@ -549,6 +563,11 @@ function recordModelCalls(newCalls = [], options = {}) {
         nextRec.remoteHostId = callRemoteHostId;
         if (callRemoteLabel) nextRec.remoteLabel = String(callRemoteLabel);
         if (!nextRec.source || nextRec.source === 'desktop') nextRec.source = 'ssh';
+      }
+      if (windowsProfile && !incomingEmail) {
+        delete nextRec.email;
+        delete nextRec.accountEmail;
+        nextRec.requiresAccountMatch = true;
       }
       if (incomingEmail) nextRec.accountEmail = incomingEmail;
       draftCalls[call.callId] = nextRec;
@@ -567,7 +586,23 @@ function recordModelCalls(newCalls = [], options = {}) {
     const isStaleRollback = (existing.status === 'final' && call.status !== 'final') ||
       (existing.status === 'final' && (call.outputTokens || 0) < (existing.outputTokens || 0));
 
-    if (!isStaleRollback && (stateProgressed || usageProgressed || speedProgressed || modelExactProgressed || accountEmailProgressed || backfillCleared)) {
+    // An exact response ID can gain a server timestamp or a verified account
+    // independently of a later usage correction. Never shrink the known usage.
+    const serverTime = windowsProfile && call.requiresAccountMatch && !call.isHydratedBackfill &&
+      call.created_at && Date.parse(call.created_at);
+    const timeProgressed = Number.isFinite(serverTime) && serverTime > 0 &&
+      (!existing.requiresAccountMatch || getCallSortTimestamp(existing) !== serverTime);
+    if (windowsProfile && isStaleRollback && call.status === 'final' && (timeProgressed || accountEmailProgressed)) {
+      draftCalls[call.callId] = {
+        ...existing,
+        ...(timeProgressed ? {created_at:call.created_at, date:call.date, timestamp:serverTime, requiresAccountMatch:true} : {}),
+        ...(accountEmailProgressed ? {accountEmail:incomingEmail} : {}),
+        updatedAt:Date.now()
+      };
+      changed = hasFinalUpdate = true;
+      continue;
+    }
+    if (!isStaleRollback && (stateProgressed || usageProgressed || speedProgressed || modelExactProgressed || accountEmailProgressed || backfillCleared || timeProgressed)) {
       const preservedEmail = existing.accountEmail || incomingEmail || undefined;
       const preservedRemote = existing.remoteHostId || callRemoteHostId;
       const preservedRemoteLabel = existing.remoteLabel || callRemoteLabel;
@@ -592,7 +627,16 @@ function recordModelCalls(newCalls = [], options = {}) {
       if (!existing.isHydratedBackfill || !call.isHydratedBackfill) {
         delete mergedRec.isHydratedBackfill;
       }
-      if (preservedEmail) mergedRec.accountEmail = preservedEmail;
+      if (windowsProfile) {
+        delete mergedRec.email;
+        delete mergedRec.accountEmail;
+        if (timeProgressed) {
+          mergedRec.created_at = call.created_at;
+          mergedRec.date = call.date;
+          mergedRec.timestamp = serverTime;
+        }
+      }
+      if (preservedEmail && !(windowsProfile && call.isHydratedBackfill)) mergedRec.accountEmail = preservedEmail;
       if (preservedRemote) {
         mergedRec.remoteHostId = preservedRemote;
         if (preservedRemoteLabel) mergedRec.remoteLabel = String(preservedRemoteLabel);
