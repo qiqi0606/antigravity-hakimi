@@ -330,7 +330,7 @@ test('handleSleepBlockerSettings IPC rejects non-local frames and Remote SSH, an
   }
 });
 
-function mountRendererForSettings({ isRemote = false, sleepBlockerImpl = null } = {}) {
+function mountRendererForSettings({ isRemote = false, sleepBlockerImpl = null, platform = 'MacIntel', overrides = {} } = {}) {
   class FakeEl {
     constructor(tag) {
       this.tagName = String(tag || 'div').toUpperCase();
@@ -543,7 +543,7 @@ function mountRendererForSettings({ isRemote = false, sleepBlockerImpl = null } 
     console: { log() {}, warn() {}, error() {} },
     location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/11111111-1111-1111-1111-111111111111', href: 'https://127.0.0.1/c/11111111-1111-1111-1111-111111111111' },
     localStorage,
-    navigator: { platform: 'MacIntel', clipboard: { writeText: async () => {} } },
+    navigator: { platform, clipboard: { writeText: async () => {} } },
     setTimeout: () => 1,
     clearTimeout: () => {},
     setInterval: () => 1,
@@ -553,7 +553,7 @@ function mountRendererForSettings({ isRemote = false, sleepBlockerImpl = null } 
     matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }),
     getComputedStyle: () => ({ backgroundColor: 'rgb(24, 24, 24)', paddingRight: '0px' }),
     fetch: async () => ({ ok: false, status: 500, json: async () => ({}) }),
-    contextMeterAPI: api,
+    contextMeterAPI: { ...api, ...overrides },
     __AGContextMeterRemote: isRemote ? { kind: 'ssh', hostId: 'box-1', label: 'box-1' } : null,
   };
   sandbox.window = sandbox;
@@ -702,4 +702,46 @@ test('sleep-blocker card toggles live, syncs trilingual badges, hides on SSH, an
     noBridge.meter.dispose();
   }
   assert.ok(calls >= 3);
+});
+
+test('Windows settings translate version drift and local companion status without opening programs', async () => {
+  const urls = [];
+  const overrides = {
+    getModulesStatus: async () => ({
+      ok:true, data:{modules:{chinese:{enabled:true}}},
+      versionSync:{officialVersion:'2.40.0',hakimiVersion:'2.39.0',outdated:true,hakimiAhead:false},
+    }),
+    getCliUnlockStatus: async () => ({ok:true,data:{status:'windows_products',cli:true,vscode:'1.10.1',insiders:null}}),
+    openExternal: async url => { urls.push(url); return {ok:true}; },
+  };
+  const local = mountRendererForSettings({platform:'Win32',overrides});
+  const remote = mountRendererForSettings({platform:'Win32',overrides,isRemote:true});
+  try {
+    await new Promise(setImmediate);
+    await local.meter.refreshCliUnlockForTest();
+    await local.meter.refreshModulesForTest();
+    const byId = id => local.shadow.getElementById(id);
+    assert.equal(byId('btn-cli-unlock-apply').hidden,true);
+    assert.equal(byId('btn-windows-cli-docs').hidden,false);
+    assert.equal(byId('cli-unlock-badge').textContent,'2 / 2');
+    for (const [lang, label, banner] of [['zh-CN','已检测到','官方客户端'], ['zh-TW','已偵測到','官方用戶端'], ['en','Detected','official app']]) {
+      await local.meter.setPanelLanguage(lang,{persist:false});
+      const status = byId('cli-unlock-meta').textContent;
+      assert.ok(status.includes(label) && status.includes('1.10.1'),status);
+      const message = byId('version-sync-text').textContent;
+      assert.ok(message.includes(banner) && message.includes('2.40.0') && message.includes('2.39.0'),message);
+      assert.doesNotMatch(message,/build-hakimi\.sh|macOS/);
+    }
+    await remote.meter.refreshCliUnlockForTest();
+    assert.equal(remote.shadow.getElementById('cli-unlock-card').hidden,true);
+    await remote.shadow.getElementById('btn-windows-cli-docs').click();
+    assert.deepEqual(urls,[]);
+    await byId('btn-windows-cli-docs').click();
+    await byId('btn-windows-extension-docs').click();
+    const products = require('../payload/dist/windows-products');
+    assert.deepEqual(urls,[products.CLI_HELP, products.EXTENSION_HELP]);
+  } finally {
+    local.meter.dispose();
+    remote.meter.dispose();
+  }
 });

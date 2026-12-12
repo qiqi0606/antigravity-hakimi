@@ -1311,33 +1311,46 @@
       'fileMenu.openFailed': { 'zh-CN': '打开文件失败', 'zh-TW': '開啟檔案失敗', en: 'Failed to open file' }
   };
 
+  if (typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform)) {
+    Object.assign(PANEL_I18N, {
+      'settings.cliUnlock.title': { 'zh-CN': '⌨️ agy CLI / VS Code', 'zh-TW': '⌨️ agy CLI / VS Code', en: '⌨️ agy CLI / VS Code' },
+      'settings.cliUnlock.desc': { 'zh-CN': '检查默认安装位置。下方按钮可打开官方安装说明。账号与地区限制仍由官方服务决定。', 'zh-TW': '檢查預設安裝位置。下方按鈕可開啟官方安裝說明。帳號與地區限制仍由官方服務決定。', en: 'Checks the default installation folders. Use the buttons for official setup instructions. Service restrictions still apply.' },
+      'windows.products.missing': { 'zh-CN': '未检测到', 'zh-TW': '未偵測到', en: 'Not detected' },
+      'windows.products.found': { 'zh-CN': '已检测到', 'zh-TW': '已偵測到', en: 'Detected' },
+      'fileMenu.revealInFinder': { 'zh-CN': '在文件资源管理器中显示', 'zh-TW': '在檔案總管中顯示', en: 'Show in Explorer' },
+      'fileMenu.finder': { 'zh-CN': '文件资源管理器', 'zh-TW': '檔案總管', en: 'File Explorer' },
+      'fileMenu.revealFailed': { 'zh-CN': '无法在文件资源管理器中显示', 'zh-TW': '無法在檔案總管中顯示', en: 'Unable to reveal in Explorer' },
+      'windowTabs.title': { 'zh-CN': '🗂️ 窗口标签页', 'zh-TW': '🗂️ 視窗分頁', en: '🗂️ Window Tabs' },
+      'windowTabs.desc': { 'zh-CN': '按 Ctrl+Tab 切换窗口，拖出当前标签可拆分窗口。关闭远端标签将断开连接。', 'zh-TW': '按 Ctrl+Tab 切換視窗，拖出目前分頁即可拆分視窗。關閉遠端分頁會中斷連線。', en: 'Switch windows with Ctrl+Tab. Drag out the active tab to detach it. Closing a remote tab disconnects it.' },
+      'windowTabs.statusUnpatched': { 'zh-CN': '当前版本未挂载窗口标签页，请检查应用版本。', 'zh-TW': '目前版本未掛載視窗分頁，請檢查應用程式版本。', en: 'Window tabs are unavailable in this build. Check the application version.' },
+      'windowTabs.close': { 'zh-CN': '关闭窗口', 'zh-TW': '關閉視窗', en: 'Close window' },
+      'network.desc': { 'zh-CN': '为客户端和后台模型服务设置代理。保存并重启后生效，后续从桌面打开时自动沿用。', 'zh-TW': '為用戶端和背景模型服務設定代理伺服器。儲存後重新啟動即可生效。', en: 'Set the proxy for the app and local model service. Save and restart to apply it on future launches.' },
+      'sleepBlocker.statusUnpatched': { 'zh-CN': '未找到防休眠模块，请检查应用版本。', 'zh-TW': '未找到防休眠模組，請檢查應用程式版本。', en: 'Sleep control is unavailable in this build.' },
+      'client.restart.triggered': { 'zh-CN': '已请求重启。若未自动启动，请从桌面重新打开哈基米。', 'zh-TW': '已要求重新啟動。若未自動啟動，請從桌面重新開啟哈基米。', en: 'Restart requested. If necessary, use the Hakimi desktop shortcut to reopen.' },
+      'client.restart.manualNote': { 'zh-CN': '请完全退出哈基米后从桌面重新打开，再刷新状态。', 'zh-TW': '請完全結束哈基米後從桌面重新開啟，再重新整理狀態。', en: 'Quit Hakimi, reopen it from the desktop and refresh the status.' },
+      'codeRun.menuTerminalDesc': { 'zh-CN': '适合交互输入或会重启客户端的脚本', 'zh-TW': '適合互動輸入或會重新啟動用戶端的指令碼', en: 'For interactive commands and scripts that restart the client' },
+      'versionSync.mismatch': { 'zh-CN': '官方客户端已更新至 v{officialVer}，当前哈基米基于 v{hakimiVer}。请在配置页检查更新。', 'zh-TW': '官方用戶端已更新至 v{officialVer}，目前哈基米基於 v{hakimiVer}。請在設定頁檢查更新。', en: 'The official app is on v{officialVer}. Hakimi is on v{hakimiVer}. Check for updates in Settings.' },
+      'mod.zh.descNeedInject': { 'zh-CN': '已开启简体中文，但缺少汉化资源。请重新构建 Windows 版本。', 'zh-TW': '已開啟簡體中文，但缺少漢化資源。請重新建置 Windows 版本。', en: 'Chinese is enabled but its resources are missing. Rebuild the Windows version.' },
+      'icon.card.desc': { 'zh-CN': '选择 PNG 或 JPEG 图片，预览后应用到窗口和桌面快捷方式。', 'zh-TW': '選取 PNG 或 JPEG 圖片，預覽後套用到視窗和桌面捷徑。', en: 'Preview a PNG or JPEG for windows and the desktop shortcut.' },
+      'icon.maskLabel': { 'zh-CN': '添加圆角和留白', 'zh-TW': '加入圓角和留白', en: 'Add rounded corners and padding' },
+      'icon.btn.apply': { 'zh-CN': '应用图标', 'zh-TW': '套用圖示', en: 'Apply icon' },
+      'icon.modal.applyTitle': { 'zh-CN': '替换图标', 'zh-TW': '替換圖示', en: 'Replace icon' },
+      'icon.modal.applyBody': { 'zh-CN': '更新窗口和桌面快捷方式图标？', 'zh-TW': '更新視窗和桌面捷徑圖示？', en: 'Change the window and shortcut icon?' },
+      'icon.modal.restoreTitle': { 'zh-CN': '恢复默认图标', 'zh-TW': '還原預設圖示', en: 'Restore default icon' },
+      'icon.modal.restoreBody': { 'zh-CN': '恢复窗口和桌面快捷方式图标？', 'zh-TW': '還原視窗和桌面捷徑圖示？', en: 'Restore the window and shortcut icon?' },
+      'icon.modal.staging': { 'zh-CN': '正在更新图标…', 'zh-TW': '正在更新圖示…', en: 'Updating icon…' },
+      'icon.meta.previewMasked': { 'zh-CN': '{name} · {w}×{h} · 圆角留白', 'zh-TW': '{name} · {w}×{h} · 圓角留白', en: '{name} · {w}×{h} · Rounded with padding' },
+      'icon.badge.unsupported': { 'zh-CN': '未找到受管快捷方式', 'zh-TW': '未找到受管理的捷徑', en: 'Managed shortcut not found' },
+      'upgrade.badge.unsupported': { 'zh-CN': '非受管安装', 'zh-TW': '非受管理的安裝', en: 'Unmanaged installation' },
+      'upgrade.card.desc': { 'zh-CN': '检查官方客户端和哈基米 Windows 分支。新版会在独立目录准备，确认后退出并切换。', 'zh-TW': '檢查官方用戶端和哈基米 Windows 分支。新版會在獨立目錄準備，確認後結束並切換。', en: 'Checks the official client and Hakimi Windows branch. Builds are staged separately and activated after confirmation.' },
+      'upgrade.btn.forceMain': { 'zh-CN': '同步 Windows 分支', 'zh-TW': '同步 Windows 分支', en: 'Sync Windows branch' },
+      'upgrade.meta.localDevNote': { 'zh-CN': '本地版本有尚未推送的更改，不会自动降级。', 'zh-TW': '本機版本有尚未推送的變更，不會自動降級。', en: 'Local changes detected. Automatic downgrade is disabled.' },
+      'upgrade.diag.body': { 'zh-CN': '失败阶段 {stage}，原因 {err}。测试提交 {commit}。', 'zh-TW': '失敗階段 {stage}，原因 {err}。測試提交 {commit}。', en: 'Stage {stage}. Reason {err}. Build {commit}.' },
+      'upgrade.modal.body': { 'zh-CN': '{summary}\n\n确认后将退出客户端并切换到独立的新版本，保留上一版本供回滚。', 'zh-TW': '{summary}\n\n確認後將結束用戶端並切換到獨立的新版本，保留上一版本供還原。', en: '{summary}\n\nQuit the client and activate the staged version? The previous version will be retained for rollback.' },
+    });
+  }
+
   function t(key, vars = null) {
-    if (typeof navigator !== 'undefined' && /Win/i.test(navigator.platform)) {
-      if (key === 'settings.cliUnlock.title') return '⌨️ agy CLI / VS Code';
-      if (key === 'settings.cliUnlock.desc') return currentPanelLanguage === 'en'
-        ? 'Checks the default installation folders. Use the buttons for official setup instructions. Account and regional restrictions remain in effect.'
-        : '检查默认安装位置。点击下方按钮可查看官方安装说明。账号与地区限制仍由官方服务决定。';
-      if (key === 'windows.products.missing') return currentPanelLanguage === 'en' ? 'Not detected' : '未检测到';
-      if (key === 'windows.products.found') return currentPanelLanguage === 'en' ? 'Detected' : '已检测到';
-      if (key.startsWith('icon.')) {
-        const messages = {
-          'icon.card.desc':['选择 PNG 或 JPEG 图片，预览后应用到窗口和桌面快捷方式。','Preview a PNG or JPEG for windows and the desktop shortcut.'],
-          'icon.maskLabel':['添加圆角和留白','Add rounded corners and padding'],
-          'icon.btn.apply':['应用图标','Apply icon'],
-          'icon.modal.applyTitle':['替换图标','Replace icon'],
-          'icon.modal.applyBody':['更新窗口和桌面快捷方式图标？','Change the window and shortcut icon?'],
-          'icon.modal.restoreTitle':['恢复默认图标','Restore default icon'],
-          'icon.modal.restoreBody':['恢复窗口和桌面快捷方式图标？','Restore the window and shortcut icon?'],
-          'icon.modal.staging':['正在更新图标…','Updating icon…'],
-        };
-        if (messages[key]) return messages[key][currentPanelLanguage === 'en' ? 1 : 0];
-      }
-      if (key === 'windowTabs.title') return currentPanelLanguage === 'en' ? 'Window Tabs' : '窗口标签页';
-      if (key === 'windowTabs.desc') return currentPanelLanguage === 'en'
-        ? 'Switch grouped windows with Ctrl+Tab. Drag the active tab out to detach it.'
-        : '按 Ctrl+Tab 切换窗口，拖出当前标签可拆分窗口。关闭远端标签将断开连接。';
-      if (key === 'fileMenu.revealInFinder') return currentPanelLanguage === 'en' ? 'Show in Explorer' : '在文件资源管理器中显示';
-    }
     const entry = PANEL_I18N[key];
     let text = entry
       ? (entry[currentPanelLanguage] ?? entry['zh-CN'] ?? key)

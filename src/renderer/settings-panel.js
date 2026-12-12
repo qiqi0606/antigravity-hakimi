@@ -272,7 +272,8 @@
         if (item.current) {
           const close = document.createElement('button');
           close.textContent = '×';
-          close.title = 'Close / 关闭';
+          close.title = t('windowTabs.close');
+          close.setAttribute('aria-label', close.title);
           close.onclick = () => send('close');
           nav.appendChild(close);
         }
