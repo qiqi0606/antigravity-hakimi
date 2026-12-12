@@ -63,6 +63,7 @@ const PAYLOAD_FILES = [
   'hakimi-window-tabs.js',
   'windows-tabs.js',
   'windows-icon.js',
+  'windows-icon-selection.js',
   'windows-image.js',
   'windows-shell.js',
   'windows-path.js',
@@ -312,7 +313,7 @@ function packHakimiAsar(rawOpts = {}) {
     }
     const runtimeContent = fs.readFileSync(path.join(payloadDistDir, 'i18n', 'i18n-runtime.js'), 'utf8');
     preload +=
-      generateMeterPreloadCode() +
+      generateMeterPreloadCode(rawOpts.windowsProfile === true) +
       generateMarkdownPreloadCode() +
       generateChinesePreloadCode(dictContent, runtimeContent);
 

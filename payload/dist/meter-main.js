@@ -719,12 +719,30 @@ function registerIpcOnce() {
     }
   });
 
+  const iconSelection = process.platform==='win32' ? require('./windows-icon-selection').selections : null;
+  if (iconSelection) {
+    ipcMain.handle('context-meter:hakimi-icon-drop', (event,file) => {
+      const denied = rejectIfRemoteIconSender(event);
+      if (denied) return denied;
+      try { return iconSelection.select(event.sender,file,captureDocument(event)); }
+      catch (e) { return {ok:false,error:e.message}; }
+    });
+    ipcMain.handle('context-meter:hakimi-icon-clear', event => {
+      const denied = rejectIfRemoteIconSender(event);
+      if (denied) return denied;
+      iconSelection.clear(event.sender);
+      return {ok:true};
+    });
+  }
+
   ipcMain.handle('context-meter:hakimi-icon-pick', async (event) => {
     const denied = rejectIfRemoteIconSender(event);
     if (denied) return denied;
     try {
       const { pickIconFileDialog } = require('./hakimi-icon-manager');
-      return await pickIconFileDialog(resolveTargetWindow(event.sender));
+      const choose=()=>pickIconFileDialog(resolveTargetWindow(event.sender));
+      if (iconSelection) return await iconSelection.pick(event.sender,captureDocument(event),choose);
+      return await choose();
     } catch (e) {
       return { ok: false, error: e.message };
     }
@@ -735,6 +753,7 @@ function registerIpcOnce() {
     if (denied) return denied;
     try {
       const { previewCustomIcon } = require('./hakimi-icon-manager');
+      if (iconSelection) return await iconSelection.preview(event.sender,payload,require('./windows-icon').render);
       return await previewCustomIcon(payload && typeof payload === 'object' ? payload : {});
     } catch (e) {
       return { ok: false, error: e.message };
@@ -746,6 +765,12 @@ function registerIpcOnce() {
     if (denied) return denied;
     try {
       const { applyCustomIcon } = require('./hakimi-icon-manager');
+      if (iconSelection) {
+        const selection=iconSelection.prepared(event.sender,payload);
+        const result=await applyCustomIcon({},{selection});
+        if (result?.ok && result.applied && selection.current()) iconSelection.clear(event.sender);
+        return result;
+      }
       return await applyCustomIcon(payload && typeof payload === 'object' ? payload : {});
     } catch (e) {
       return { ok: false, error: e.message };
@@ -757,6 +782,7 @@ function registerIpcOnce() {
     if (denied) return denied;
     try {
       const { restoreDefaultIcon } = require('./hakimi-icon-manager');
+      if (iconSelection) return await restoreDefaultIcon({},{selection:{current:captureDocument(event)}});
       return await restoreDefaultIcon(payload && typeof payload === 'object' ? payload : {});
     } catch (e) {
       return { ok: false, error: e.message };
@@ -1059,6 +1085,7 @@ exports.installContextMeter = function (win) {
     boundWebContents.add(wc);
     if (ipcMain && process.platform === 'win32') {
       require('./windows-sender').watch(win,wc,()=>{
+        require('./windows-icon-selection').selections.clear(wc);
         try { require('./meter-shell-runner').stopAllRunsForOwner(String(wc.id)); } catch {}
       });
     }

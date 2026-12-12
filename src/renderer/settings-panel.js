@@ -1649,8 +1649,8 @@
     }
     try {
       const pick = await window.contextMeterAPI.pickHakimiIconFile();
-      if (!pick || pick.canceled || !pick.filePath) return;
-      if (pick.ok === false) {
+      if (!pick || pick.canceled) return;
+      if (pick.ok === false || !pick.filePath) {
         showHakimiIconResult(false, pick.error || t('msg.unknownErr'));
         return;
       }
@@ -1662,6 +1662,7 @@
 
   function clearPendingHakimiIcon() {
     iconPreviewSeq++;
+    if (typeof window !== 'undefined') void window.contextMeterAPI?.clearHakimiIconSelection?.();
     pendingIconFilePath = null;
     pendingIconPreview = null;
     isHakimiIconPreviewBusy = false;
@@ -1855,12 +1856,14 @@
       const file = e.dataTransfer?.files?.[0];
       if (!file) return;
       let droppedPath = '';
+      const guardedDrop = typeof window !== 'undefined' && typeof window.contextMeterAPI?.clearHakimiIconSelection === 'function';
       try {
         if (typeof window !== 'undefined' && typeof window.contextMeterAPI?.getFilePathForDrop === 'function') {
-          droppedPath = String(window.contextMeterAPI.getFilePathForDrop(file) || '').trim();
+          const selected = guardedDrop ? window.contextMeterAPI.getFilePathForDrop() : window.contextMeterAPI.getFilePathForDrop(file);
+          droppedPath = String(selected || '').trim();
         }
       } catch {}
-      if (!droppedPath && typeof file.path === 'string') {
+      if (!guardedDrop && !droppedPath && typeof file.path === 'string') {
         droppedPath = file.path.trim();
       }
       if (!droppedPath) {

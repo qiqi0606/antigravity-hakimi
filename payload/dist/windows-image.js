@@ -108,14 +108,26 @@ function readImage(inputPath) {
   const ext=path.extname(inputPath).slice(1).toLowerCase();
   if (!extensions.includes(ext)) throw Error('不支持此图片格式');
   const file=path.resolve(inputPath);
-  for (let dir=file;dir!==path.dirname(dir);dir=path.dirname(dir)) {
-    if (fs.lstatSync(dir).isSymbolicLink()) throw Error('请直接选择本地图片文件');
-  }
-  const st=fs.lstatSync(file);
-  if (!st.isFile() || !st.size || st.size>maxInput) throw Error('无效的图片文件或超过 50MB');
-  const data=fs.readFileSync(file);
-  if (data.length!==st.size) throw Error('图片文件已变更，请重新选择');
-  return {ext,data};
+  let st;
+  try { st=require('./windows-local').inspectLocal(file); }
+  catch { throw Error('请直接选择本地图片文件'); }
+  if (!st?.isFile() || st.nlink!==1 || !st.size || st.size>maxInput) throw Error('无效的图片文件或超过 50MB');
+  const fd=fs.openSync(file,'r');
+  try {
+    const opened=fs.fstatSync(fd);
+    if (opened.dev!==st.dev || opened.ino!==st.ino || opened.size!==st.size || opened.nlink!==1 ||
+        !opened.isFile()) throw Error('图片文件已变更，请重新选择');
+    const data=Buffer.alloc(st.size);
+    let offset=0;
+    while (offset<data.length) {
+      const n=fs.readSync(fd,data,offset,data.length-offset,offset);
+      if (!n) throw Error('图片文件已变更，请重新选择');
+      offset+=n;
+    }
+    const after=fs.fstatSync(fd);
+    if (after.size!==opened.size || after.mtimeMs!==opened.mtimeMs) throw Error('图片文件已变更，请重新选择');
+    return {ext,data};
+  } finally { fs.closeSync(fd); }
 }
 async function render({inputPath,rawIcon,previewSize=256}) {
   const {ext,data}=readImage(inputPath);

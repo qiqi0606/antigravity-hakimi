@@ -1298,7 +1298,7 @@ async function executeInAppIconSwap(mode, payload = {}, options = {}) {
   if (plat === 'win32') {
     if (coldIconSwapInFlight) return {ok:false,supported:true,error:'正在应用图标，请稍候…'};
     coldIconSwapInFlight = true;
-    try { return await require('./windows-icon').apply(mode,payload); }
+    try { return await require('./windows-icon').apply(mode,options.selection); }
     catch (err) { return {ok:false,supported:true,error:err?.message || '应用图标失败'}; }
     finally { coldIconSwapInFlight = false; }
   }

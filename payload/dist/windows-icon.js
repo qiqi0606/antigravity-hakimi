@@ -70,11 +70,14 @@ function validIcon(file,name) {
   const st = records.regular(file);
   return st && st.size <= 4194304 && crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')+'.ico'===name;
 }
-async function apply(mode,payload) {
+async function apply(mode,selection) {
   if (mode!=='custom' && mode!=='restore') throw Error('无效的图标操作');
   const {shell,app,BrowserWindow} = require('electron');
   const {root} = managed();
-  const image = mode==='custom' ? (await render(payload)).image : await app.getFileIcon(process.execPath,{size:'large'});
+  // Use the exact pixels approved in this document, even if the source file changed.
+  if (!selection?.current?.()) throw Error('图标选择已失效');
+  const image = mode==='custom' ? selection.image : await app.getFileIcon(process.execPath,{size:'large'});
+  if (!image || image.isEmpty() || !selection.current()) throw Error('请重新预览图标');
   records.withLock(root,()=>{
     records.checkSwitch(root);
     const {state,link} = managed();
