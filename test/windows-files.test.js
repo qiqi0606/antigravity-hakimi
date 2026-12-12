@@ -61,3 +61,62 @@ test('remote cwd hints cannot trigger a network lookup without host workspace me
     assert.equal(actual.cwdSource,'workspace');
     runner.clearCachesForTest();
   });
+
+test('Windows file actions discover installed editors and terminals without exposing commands',()=>{
+  const env={LOCALAPPDATA:'C:\\Local',SystemRoot:'C:\\Windows',ProgramFiles:'C:\\Program Files'};
+  const exists=file=>!file.includes('Cursor') && !file.includes('Alacritty');
+  const readdir=dir=>dir.endsWith('\\JetBrains')?['IntelliJ IDEA 2025.1','IntelliJ IDEA 2025.10','unrelated']:[];
+  const list=files.discoverOpenWithApps({platform:'win32',env,exists,readdir});
+  const ids=list.map(x=>x.id);
+  assert.equal(ids.length,new Set(ids).size);
+  for (const key of ['vscode','vscode-insiders','idea','zed','sublime','notepad','powershell','pwsh','wezterm']) {
+    assert.ok(ids.includes(key),key);
+  }
+  assert.equal(ids.includes('cursor'),false);
+  assert.equal(ids.includes('alacritty'),false);
+  assert.match(list.find(row=>row.id==='idea').command,/2025\.10\\bin\\idea64.exe$/);
+  assert.ok(files.toPublicAppList(list).every(item=>!('command' in item)));
+});
+test('Windows sends path anchors as distinct arguments and reports asynchronous editor and Explorer failures',
+  {skip:process.platform!=='win32'},async()=>{
+    const {EventEmitter}=require('node:events');
+    const env={ProgramFiles:'C:\\Program Files',SystemRoot:'C:\\Windows',Node_Options:'discard'};
+    let last;
+    const spawnProcess=(file,args,opts)=>{
+      const proc=new EventEmitter();
+      last={file,args,opts};
+      process.nextTick(()=>proc.emit('spawn'));
+      return proc;
+    };
+    const options={env,exists:()=>true,readdir:()=>['IntelliJ IDEA 2026.1'],
+      fs:{statSync:()=>({isDirectory:()=>false})},spawnProcess};
+    const folder='C:\\项目 目录 & 例子';
+    const file=folder+'\\src (ok).txt';
+    for (const [id,args] of [
+      ['vscode',['-g',file+':7:3']],
+      ['idea',['--line','7','--column','3',file]],
+      ['sublime',[file+':7:3']],
+      ['zed',[file+':7:3']],
+      ['notepad',[file]],
+      ['wezterm',['start','--cwd',folder]],
+      ['alacritty',['--working-directory',folder]]
+    ]) {
+      const res=await files.openFileWithApp(file+':7:3',id,options);
+      assert.equal(res.ok,true,id);
+      assert.deepEqual(last.args,args);
+      assert.equal(last.opts.shell,false);
+      assert.equal(last.opts.env.Node_Options,undefined);
+      assert.equal(res.command,undefined);
+    }
+    const failed={...options,spawnProcess(){
+      const proc=new EventEmitter();
+      process.nextTick(()=>proc.emit('error',new Error('synthetic private path')));
+      return proc;
+    }};
+    for (const id of ['vscode','finder']) {
+      const res=await files.openFileWithApp(file,id,failed);
+      assert.equal(res.ok,false);
+      assert.equal(res.status,id==='vscode'?'open_failed':'reveal_failed');
+      assert.ok(!JSON.stringify(res).includes('private path'));
+    }
+  });

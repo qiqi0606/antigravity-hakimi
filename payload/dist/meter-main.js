@@ -2005,7 +2005,7 @@ async function handleFileReveal(event, payload = {}, deps = {}) {
     const req = payload && typeof payload === 'object' ? payload : { uri: String(payload || '') };
     const rawInput = typeof req.uri === 'string' && req.uri.trim() ? req.uri.trim() : String(req.path || '').trim();
     const cwd = await resolveCwdForFileAction(req, deps, fileActions);
-    const res = fileActions.revealLocalFile(rawInput, {
+    const res = await fileActions.revealLocalFile(rawInput, {
       ...(deps.fileOptions || {}),
       homeDir: deps.homeDir || deps.fileOptions?.homeDir,
       cwd,

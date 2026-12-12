@@ -253,8 +253,10 @@ const MAC_APP_CATALOG = [
 
 function cleanGuiEnv(baseEnv = process.env) {
   const out = { ...(baseEnv || {}) };
-  for (const key of STRIPPED_ELECTRON_ENV_KEYS) {
-    delete out[key];
+  for (const key of Object.keys(out)) {
+    const upper = process.platform === 'win32' ? key.toUpperCase() : key;
+    if (STRIPPED_ELECTRON_ENV_KEYS.includes(upper) || (process.platform === 'win32' &&
+        ['AG_DIR','AG_METER_STATE_DIR','AG_CLI_DIR','NODE_PATH','HAKIMI_LOCATION'].includes(upper))) delete out[key];
   }
   return out;
 }
@@ -583,17 +585,9 @@ function discoverOpenWithApps(options = {}) {
   }
 
   if (platform === 'win32') {
-    const exists = options.exists || fs.existsSync;
-    const env = options.env || process.env;
-    const roots = [env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Programs'), env.ProgramFiles].filter(Boolean);
-    for (const [id, label, bin] of [['vscode','VS Code','Microsoft VS Code/Code.exe'], ['cursor','Cursor','Cursor/Cursor.exe']]) {
-      for (const root of roots) {
-        const command = path.join(root, bin);
-        if (exists(command)) push(editors, { id, label, command, style: 'vscode', kind: 'editor', icon: id, supportsLineJump: true });
-      }
+    for (const item of require('./windows-apps').discover(options,MAC_APP_CATALOG)) {
+      push(item.kind === 'terminal' ? terminals : editors,item);
     }
-    const command = path.join(env.SystemRoot || 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe');
-    if (exists(command)) push(terminals, { id: 'powershell', label: 'PowerShell', command, style: 'windows-terminal', kind: 'terminal', icon: 'terminal' });
   }
   const systemItems = [
     {
@@ -694,6 +688,10 @@ function revealLocalFile(rawInput, options = {}) {
       shell: false,
       env: cleanGuiEnv(options.env || process.env),
     });
+    if (platform === 'win32') return require('./windows-apps').confirmSpawn(child,{
+      ok:true,status:inspected.status,method:'spawn',targetPath:inspected.targetPath,openedPath:openPath,
+      missingTarget:inspected.status==='parent_opened',
+    },'reveal_failed');
     child?.on?.('error', () => {});
     child?.unref?.();
     return {
@@ -735,7 +733,8 @@ function openFileWithApp(rawInput, appId, options = {}) {
 
   if (id === 'finder') {
     const res = revealLocalFile(rawInput, options);
-    return { ...res, appId: 'finder', label: platform === 'darwin' ? 'Finder' : 'File Manager' };
+    const describe = value => ({ ...value, appId:'finder', label:platform === 'darwin' ? 'Finder' : 'File Manager' });
+    return typeof res?.then==='function' ? res.then(describe) : describe(res);
   }
 
   const parsed = parseFileTarget(rawInput, {
@@ -826,6 +825,7 @@ function openFileWithApp(rawInput, appId, options = {}) {
 
   const apps = discoverOpenWithApps({
     platform,
+    env: options.env,
     homeDir: options.homeDir,
     exists: options.exists || fsImpl.existsSync,
     readdir: options.readdir || fsImpl.readdirSync,
@@ -849,6 +849,14 @@ function openFileWithApp(rawInput, appId, options = {}) {
   if (app.style === 'windows-terminal') {
     args = ['-NoLogo', '-NoProfile', '-NoExit', '-Command', 'Set-Location -LiteralPath $env:HAKIMI_LOCATION'];
     spawnEnv.HAKIMI_LOCATION = targetDir;
+    return require('./windows-shell').launchInteractive({shell:command,args,env:spawnEnv},targetDir,{spawn:spawnImpl})
+      .then(result=>({...result, status:result.ok ? 'opened' : 'open_failed',appId:app.id,label:app.label,targetPath:filePath}));
+  } else if (app.style === 'windows-wezterm') {
+    args = ['start','--cwd',targetDir];
+  } else if (app.style === 'windows-alacritty') {
+    args = ['--working-directory',targetDir];
+  } else if (app.style === 'plain' && isDir) {
+    return {ok:false,status:'unsupported',error:'此编辑器仅支持文件',targetPath:filePath};
   } else if (app.style === 'vscode') {
     args = isDir
       ? [filePath]
@@ -876,6 +884,10 @@ function openFileWithApp(rawInput, appId, options = {}) {
       shell: false,
       env: spawnEnv,
     });
+    if (platform === 'win32') return require('./windows-apps').confirmSpawn(child,{
+      ok:true,status:'opened',appId:app.id,label:app.label,targetPath:filePath,
+      line:app.supportsLineJump ? targetLine : null,column:app.supportsLineJump ? targetCol : null,
+    },'open_failed');
     child?.on?.('error', () => {});
     child?.unref?.();
     return {
