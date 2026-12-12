@@ -23,6 +23,13 @@ function desktopFixture() {
     deploymentComplete:true,lifecycleComplete:true,profileInitiallyAbsent:true,
     defaultLocations:profileFixture(['before','staged','exerciseClosed','relaunchClosed','uninstalled']),
     doctor:{ok:true,checks},
+    setup:[
+      ['online','installed',['manifest','download','signature','extract','pack','promote','complete','activate']],
+      ['doctor','healthy',['doctor']],
+      ['cached','installed',['manifest','cache','extract','pack','complete','activate']],
+      ['rollback','restored',['rollback']],
+      ['uninstall','deactivated',['uninstall']],
+    ].map(([action,result,phases])=>({action,result,phases,statusExit:0,exit:0,protocol:true})),
     deployment:{actions,sameVersionCache:true,cacheAndOriginalIntact:true,managedVersionsRemoved:true,profileRetained:true},
     interactions:{meter:true,tokens:true,quota:true,defaultUsed:true,panel:true,preferenceSurvivesRestart:true},
     windows:[sample('exercise'),sample('restore')],

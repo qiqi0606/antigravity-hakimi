@@ -279,7 +279,7 @@ function main(action,input,options={}) {
   guard(root);
   if (action === 'doctor') {
     const report = require('./doctor').runWindowsDoctor();
-    console.log(JSON.stringify(report));
+    if (!options.quiet) console.log(JSON.stringify(report));
     if (!report.ok) process.exitCode=1;
     return report;
   }
@@ -324,7 +324,7 @@ function main(action,input,options={}) {
     });
     if (action==='isolate-stage') {
       const result=publication.isolate(root,input);
-      console.log(JSON.stringify(result));
+      if (!options.quiet) console.log(JSON.stringify(result));
       return result;
     }
     const pending=state.regular(publication.file(root));
@@ -337,7 +337,7 @@ function main(action,input,options={}) {
       const cleanup=publication.reclaim(root,removeBuild);
       const result=recoverySummary(resumed,recovered,staged,cleanup,removals);
       if (removals.retained) console.warn('Unfinished removals retained. Check doctor before retrying recover.');
-      console.log(JSON.stringify(result));
+      if (!options.quiet) console.log(JSON.stringify(result));
       return result;
     }
     const old = state.readState(root);
@@ -357,7 +357,7 @@ function mutate(root,action,input,installing,old,options,operation) {
   if (installing) {
     const info = stage(root,input,options.toolRoot,options);
     const {node, ...summary} = info;
-    console.log(JSON.stringify(summary));
+    if (!options.quiet) console.log(JSON.stringify(summary));
     if (action === 'stage') return summary;
     next.active = info.id;
     next.previous = old.active;
@@ -401,7 +401,7 @@ function mutate(root,action,input,installing,old,options,operation) {
       if (staged.base===old.active && staged.id===next.active) fs.unlinkSync(queued);
     } catch {}
   }
-  console.log(JSON.stringify(next));
+  if (!options.quiet) console.log(JSON.stringify(next));
   return next;
 }
 if (require.main === module) {

@@ -187,3 +187,29 @@ test('Hosted Edge quota panels use real cycle summaries over a single synthetic 
   assert.equal(sample.single.groups[0].referenceWeightedTokens,sample.auto.groups[0].suggestedReferenceWeightedTokens);
   assert.equal(sample.reset.groups[0].resetReason,'manual_reset');
 });
+
+test('setup lifecycle accepts only bounded protocol rows and requires exact online and offline phases',()=>{
+  const {parse,observed}=require('../windows/setup-observation');
+  const {desktopFixture}=require('./helpers/windows-observations');
+  const stamp='e'.repeat(64);
+  assert.deepEqual(parse('HKSETUP|status|'+stamp+'|-|-\r\n'),{stamp,current:'-',prior:'-'});
+  const phases=['HKSETUP|phase|download|0','HKSETUP|phase|download|55','HKSETUP|phase|download|100',
+    'HKSETUP|phase|signature|-1','HKSETUP|result|installed'].join('\n');
+  assert.deepEqual(parse(phases),{phases:['download','signature'],result:'installed'});
+  assert.equal(parse('HKSETUP|phase|doctor|-1\nHKSETUP|result|diagnostic|1|2|3').result,'diagnostic');
+  for (const bad of ['{"private":"value"}\n'+phases,phases.replace('|55','|103'),phases+'\nextra',
+    'HKSETUP|result|healthy|0|0|1','HKSETUP|status|'+stamp+'|value|-','HKSETUP|result|unknown']) {
+    assert.throws(()=>parse(bad));
+  }
+  assert.equal(observed(desktopFixture().setup),true);
+  for (const change of [
+    rows=>rows.pop(),rows=>rows.reverse(),rows=>{rows[0].phases.splice(2,1);},
+    rows=>{rows[2].phases.unshift('download');},rows=>{rows[3].statusExit=null;},
+    rows=>{rows[1].result='diagnostic';},rows=>{rows[4].protocol=false;},rows=>{rows[1].exit=1;},
+  ]) {
+    const report=desktopFixture();
+    change(report.setup);
+    assert.equal(observed(report.setup),false);
+    assert.ok(require('../windows/evidence').desktopGate(report).missing.includes('installerProtocol'));
+  }
+});

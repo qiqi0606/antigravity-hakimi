@@ -45,7 +45,9 @@ function backend(root) {
       const record=fs.existsSync(root) ? state.readState(root) : {marker:state.marker,active:null,previous:null};
       return selection(record,read);
     },
-    read,main,acquire,doctor:runWindowsDoctor,
+    read,doctor:runWindowsDoctor,
+    main:(action,input,options)=>main(action,input,{...options,quiet:true}),
+    acquire:options=>acquire({...options,quiet:true}),
     idle:()=>profileIdle(root),
     launch:(record,identity)=>launchVerified(root,record.active,identity,{expectedRecord:record}),
   };

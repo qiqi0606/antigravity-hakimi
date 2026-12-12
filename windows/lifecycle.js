@@ -6,6 +6,7 @@ const {spawn,execFileSync} = require('node:child_process');
 const assert = require('node:assert/strict');
 const {main,shortcut,verify,versionPath,guard,digest} = require('./deploy');
 const {readCache} = require('./cache');
+const {runAction}=require('./setup-observation');
 const {observe} = require('./observe');
 const {desktopGate,desktopEnvironment,tokenAccess,relaunchMode} = require('./evidence');
 const {waitForWindow,waitForExit} = require('./switch');
@@ -31,7 +32,7 @@ function preferenceWritten(expected) {
     return JSON.parse(fs.readFileSync(file,'utf8')).uiPreferences?.quotaDisplayMode===expected;
   } catch { return false; }
 }
-const report={authenticated:false,source:'official-download',crossVersion:false,officialInstalledCoexistence:false,defaultLocations:[],steps:[],windows:[],deployment:{actions:[]}};
+const report={authenticated:false,source:'official-download',crossVersion:false,officialInstalledCoexistence:false,defaultLocations:[],steps:[],windows:[],setup:[],deployment:{actions:[]}};
 const logFile=path.resolve('artifacts/verify/ci/lifecycle.json');
 function save() { fs.writeFileSync(logFile,JSON.stringify(report,null,2)); }
 function step(name) {
@@ -108,8 +109,7 @@ async function launch(id,mode) {
   }
   return sample.interaction;
 }
-function activate(action,expected,input,target) {
-  main(action,input);
+function inspectActivation(action,expected,target) {
   const state=readState(root);
   assert.equal(state.active,expected);
   shortcut(root,state,true);
@@ -120,7 +120,7 @@ async function run() {
   assert.ok(!fs.existsSync(root) && !fs.existsSync(profile) && !fs.existsSync(cache),'Requires empty environment');
   assert.ok(sampleDefaults('before'),'Unexpected default profile before staging');
   step('Isolated environment confirmed');
-  execFileSync(process.execPath,[path.join(__dirname,'official.js')],{stdio:'inherit',timeout:420000});
+  runAction(report.setup,'online');
   const ids = fs.readdirSync(root).filter(id=>/^[0-9a-f-]{36}$/.test(id));
   assert.equal(ids.length,1);
   const first = ids[0];
@@ -132,9 +132,10 @@ async function run() {
   const cached=readCache(cache);
   assert.equal(cached.asset.version,clean.version);
   const original=digest(cached.file);
-  step('Verified staged source and matching cache');
-  activate('activate',first,first,'initial');
-  const doctor=main('doctor');
+  step('Verified installed source and matching cache');
+  inspectActivation('activate',first,'initial');
+  runAction(report.setup,'doctor');
+  const doctor=main('doctor',undefined,{quiet:true});
   report.doctor={ok:doctor.ok,checks:doctor.checks.map(({id,level})=>({id,level}))};
   save();
   report.profileInitiallyAbsent=!fs.existsSync(profile);
@@ -168,16 +169,20 @@ async function run() {
   step(report.windowFailure ? 'Window checks incomplete. Continuing isolated deployment checks.' : 'Relaunch recorded. No account or live quota verification.');
   // Rebuild from the verified cache, with no new network request for a source.
   // This is an actual second package of the same version, not a cross-version upgrade.
-  const second = require('./official');
-  const staged = await second.acquire({cached:true,expectedActive:first,target:clean.version});
-  const next=staged.id;
+  runAction(report.setup,'cached');
+  const next=readState(root).active;
   assert.notEqual(next,first);
-  assert.equal(staged.sourceSha256,clean.sourceSha256);
-  assert.equal(staged.version,clean.version);
+  const installed=verify(root,next);
+  assert.equal(installed.sourceSha256,clean.sourceSha256);
+  assert.equal(installed.installerSha512,clean.installerSha512);
+  assert.equal(installed.version,clean.version);
+  assert.equal(installed.revision,clean.revision);
   report.deployment.sameVersionCache=true;
-  activate('activate',next,next,'cached');
-  activate('rollback',first,undefined,'initial');
-  activate('uninstall',null,undefined,'none');
+  inspectActivation('activate',next,'cached');
+  runAction(report.setup,'rollback');
+  inspectActivation('rollback',first,'initial');
+  runAction(report.setup,'uninstall');
+  inspectActivation('uninstall',null,'none');
   assert.equal(digest(cached.file),original);
   assert.equal(digest(path.join(root,first,'resources','app.asar')),clean.hashes[path.join('resources','app.asar')]);
   report.deployment.cacheAndOriginalIntact=true;
