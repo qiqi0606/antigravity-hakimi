@@ -6,7 +6,8 @@ const path = require('node:path');
 const os = require('node:os');
 const {spawnSync} = require('node:child_process');
 const {createHash} = require('node:crypto');
-const {suitePlan,tapResult,exclusions} = require('./ci-policy');
+const {tapResult} = require('./ci-policy');
+const {verificationPlan,commandGate}=require('./qualification');
 const {tapCases,caseCoverage,featureEvidence,desktopGate}=require('./evidence');
 const env=process.env;
 if (process.platform!=='win32' || process.arch!=='x64' || env.GITHUB_ACTIONS!=='true' ||
@@ -20,12 +21,13 @@ fs.mkdirSync(output,{recursive:true});
 const read = file=>fs.readFileSync(file,'utf8');
 const write = (file,data)=>fs.writeFileSync(path.join(output,file),typeof data==='string' ? data : JSON.stringify(data,null,2));
 const stamp = () => new Date().toISOString();
-const features = JSON.parse(read('feature_list.json'));
+const plan=verificationPlan(base);
+const {features}=plan;
 const report = {
   commit:env.GITHUB_SHA,ref:env.GITHUB_REF_NAME,
   run:'https://github.com/'+env.GITHUB_REPOSITORY+'/actions/runs/'+env.GITHUB_RUN_ID+'/attempts/'+env.GITHUB_RUN_ATTEMPT,
   started:stamp(),image:env.ImageOS+' '+env.ImageVersion,platform:os.type()+' '+os.release()+' '+process.arch,
-  node:process.version,powerShell:env.HK_PS_VERSION,commands:[],excluded:[],verifiedFeatures:[],
+  node:process.version,powerShell:env.HK_PS_VERSION,commands:[],excluded:plan.excluded,missingSuites:plan.missing,verifiedFeatures:[],
   powershellSyntax:JSON.parse(read(path.join(output,'powershell.json'))),
 };
 const rendererPath='payload/dist/meter-renderer.js';
@@ -48,6 +50,8 @@ function snapshot() {
         r.coverage.unexpected.length+' unexpected | '+r.coverage.duplicates.length+' repeated |');
     }
   }
+  if (report.commandGate?.issues.length) lines.push('','Incomplete command evidence · '+report.commandGate.issues.join(', '));
+  if (report.missingSuites.length) lines.push('','Missing test files · '+report.missingSuites.join(', '));
   if (report.desktop) {
     lines.push('','## Desktop evidence','',
       'Deployment lifecycle · '+(report.desktop.deploymentComplete ? 'recorded' : 'incomplete'),
@@ -55,6 +59,10 @@ function snapshot() {
       '','| Control | Evidence |','|---|---|');
     for (const [key,seen] of Object.entries(report.desktop.interactions || {})) {
       lines.push('| '+key+' | '+(seen?'observed':'unverified')+' |');
+    }
+    for (const [index,sample] of (report.desktop.windows || []).entries()) {
+      const absent=sample.missingControls?.join(', ') || (sample.interaction?.available ? 'none observed missing' : 'probe unavailable');
+      lines.push('','Launch '+(index+1)+' · '+sample.mode+' · missing controls · '+absent);
     }
     lines.push('','No live sign-in, cross-version upgrade or coexistence assurance. See lifecycle.json.');
   }
@@ -121,46 +129,32 @@ function run(id,args,{timeout=150000,plan,kind='tool',requiresBuild=false}={}) {
   return entry.status==='ok';
 }
 
-report.rendererBuilt = run('renderer',['scripts/build-renderer.js']);
-if (report.rendererBuilt) {
+for (const task of plan.commands) {
+  if (task.reason) {
+    report.commands.push({id:task.id,kind:task.kind,executable:'node',args:task.args,
+      status:'not_run',exit:null,reason:task.reason});
+    snapshot();
+    continue;
+  }
+  const ok=run(task.id,task.args,task);
+  if (task.id!=='renderer') continue;
+  report.rendererBuilt=ok;
+  if (!ok) continue;
   const generated=fs.readFileSync(rendererPath);
   report.rendererSha256=createHash('sha256').update(generated).digest('hex');
   report.rendererCurrent=originalRenderer.equals(generated);
-  // Keep only this generated, project-owned file, even if a later check fails.
-  // The tools archive and the source updater still require their own gates.
+  // A generated comparison file is evidence, never a verified build.
   if (!report.rendererCurrent) fs.copyFileSync(rendererPath,path.join(output,'meter-renderer.js'),fs.constants.COPYFILE_EXCL);
   require('./toolset').writeManifest(base,env.GITHUB_SHA,env.GITHUB_REF_NAME);
   snapshot();
 }
-run('sync',['scripts/sync-python-patchers.js','--check']);
-for (const name of fs.readdirSync('windows').filter(n=>n.endsWith('.js')).sort()) {
-  run('syntax-'+name,['--check','windows/'+name]);
-}
-for (const file of fs.readdirSync('payload/dist').filter(name=>/^windows-.*\.js$/.test(name)).sort()) {
-  run('syntax-payload-'+file,['--check','payload/dist/'+file]);
-}
-run('doctor-empty',['scripts/doctor.js','--json','--allow-missing']);
-const files = fs.readdirSync('test').filter(n=>n.endsWith('.test.js')).sort();
-report.missingSuites=Object.keys(exclusions).filter(name=>!files.includes(name+'.test.js'));
-for (const file of files) {
-  const suite=file.slice(0,-8);
-  try {
-    const plan=suitePlan(suite,read(path.join('test',file)));
-    report.excluded.push(...plan.excluded.map(item=>({...item,file:'test/'+file})));
-    run(suite,plan.args,{plan,kind:'regression',requiresBuild:true});
-  } catch (error) {
-    report.commands.push({id:suite,status:'failed',kind:'scope',reason:error.message,exit:null});
-    snapshot();
-  }
-}
-run('layout',['windows/render-smoke.js'],{timeout:240000,kind:'synthetic-layout',requiresBuild:true});
-run('lifecycle',['windows/lifecycle.js'],{timeout:720000,kind:'signed-source-window-attempt',requiresBuild:true});
 const desktopEvidence=path.join(output,'lifecycle.json');
 try {report.desktop=JSON.parse(read(desktopEvidence));} catch {report.desktop=null;}
 report.finished=stamp();
 report.rendererGate=desktopGate(report.desktop);
-report.ok=report.rendererGate.observed && report.desktop?.lifecycleComplete===true && report.powershellSyntax.length>0 && report.powershellSyntax.every(c=>c.ok) &&
-  files.length>0 && !report.missingSuites.length && report.commands.every(c=>c.status==='ok');
+report.commandGate=commandGate(plan,report);
+report.ok=report.rendererGate.observed && report.desktop?.lifecycleComplete===true &&
+  report.desktop.revision===report.commit && report.commandGate.complete;
 const index=featureEvidence(features,report.commands);
 write('feature-evidence.json',index);
 snapshot();

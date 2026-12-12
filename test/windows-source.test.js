@@ -16,9 +16,32 @@ function fixture(t) {
     fs.mkdirSync(path.dirname(path.join(profile,name)),{recursive:true});
     fs.copyFileSync(path.join(base,name),path.join(profile,name));
   }
+  // Qualification must re-read actual test names, even in this disposable
+  // manifest fixture. No suite is executed here or given real pass credit.
+  fs.copyFileSync(path.join(base,'feature_list.json'),path.join(profile,'feature_list.json'));
+  for (const dir of ['windows','test']) {
+    fs.mkdirSync(path.join(profile,dir),{recursive:true});
+    for (const name of fs.readdirSync(path.join(base,dir))) {
+      if (dir==='windows' ? !/\.(?:js|ps1)$/.test(name) : !name.endsWith('.test.js')) continue;
+      const dest=path.join(profile,dir,name);
+      if (!fs.existsSync(dest)) fs.copyFileSync(path.join(base,dir,name),dest);
+    }
+  }
   const tools=writeManifest(profile,source,branch);
+  const plan=require('../windows/qualification').verificationPlan(profile);
+  const commands=plan.commands.map(({id,kind,args,plan:scope})=>{
+    const command={id,kind,args,executable:'node',status:'ok',exit:0};
+    if (scope) {
+      command.cases=scope.expected.map(({name},i)=>({title:name,number:i+1,result:'pass'}));
+      command.coverage=require('../windows/evidence').caseCoverage(scope,command.cases);
+      command.tap={complete:true,tests:scope.minimum,pass:scope.minimum,skipped:0,todo:0,fail:0,cancelled:0};
+    }
+    return command;
+  });
   const report={ok:true,commit:source,ref:branch,rendererCurrent:true,
-    rendererSha256:tools.sha256['payload/dist/meter-renderer.js'],commands:[{status:'ok',exit:0}],
+    rendererSha256:tools.sha256['payload/dist/meter-renderer.js'],rendererBuilt:true,commands,
+    excluded:plan.excluded,missingSuites:[],powershellSyntax:plan.powershell.map(script=>({script,ok:true,errors:[]})),
+    run:'https://github.com/'+repo+'/actions/runs/42/attempts/1',
     desktop:{revision:source,...require('./helpers/windows-observations').desktopFixture()}};
   const env={GITHUB_SHA:source,GITHUB_REF_NAME:branch,GITHUB_REPOSITORY:repo,HK_PUBLIC:'true',
     GITHUB_RUN_ID:'42',GITHUB_RUN_ATTEMPT:'1',GITHUB_EVENT_NAME:'push',RUNNER_ENVIRONMENT:'github-hosted'};
@@ -52,6 +75,9 @@ test('only a confirmed Windows push with current renderer and real desktop inter
     assert.throws(()=>buildRecord(profile,report,{...env,...bad}));
   }
   for (const bad of [{ok:false},{rendererCurrent:false},{commands:[]},{commands:[{status:'not_run',exit:null}]},
+    {commands:[{status:'ok',exit:0}]},{commands:report.commands.slice(1)},{missingSuites:['windows-deploy']},
+    {run:'another-job'},{powershellSyntax:[]},{excluded:[]},{rendererBuilt:false},
+    {desktop:{...report.desktop,lifecycleComplete:false}},
     {desktop:{...report.desktop,interactions:{}}},{rendererSha256:'0'.repeat(64)}]) {
     assert.throws(()=>buildRecord(profile,{...report,...bad},env));
   }

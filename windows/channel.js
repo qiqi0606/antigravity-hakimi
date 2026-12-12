@@ -5,6 +5,7 @@ const path=require('node:path');
 const {repo}=require('./source');
 const {files,identify,verifyManifest}=require('./toolset');
 const {desktopGate}=require('./evidence');
+const {verificationPlan,commandGate}=require('./qualification');
 
 function buildRecord(base,report,env) {
   const {revision,branch}=identify(env.GITHUB_SHA,env.GITHUB_REF_NAME);
@@ -13,8 +14,8 @@ function buildRecord(base,report,env) {
       env.GITHUB_EVENT_NAME!=='push' || !Number.isSafeInteger(run) || run<1 || !Number.isSafeInteger(attempt) ||
       attempt<1 || report?.ok!==true || report.commit!==revision || report.ref!==branch ||
       report.rendererCurrent!==true || report.desktop?.lifecycleComplete!==true || !desktopGate(report.desktop).observed ||
-      report.desktop.revision!==revision || !Array.isArray(report.commands) || !report.commands.length ||
-      report.commands.some(c=>c.status!=='ok' || c.exit!==0)) throw Error('Missing Windows verification evidence');
+      report.desktop.revision!==revision || report.run!=='https://github.com/'+repo+'/actions/runs/'+run+'/attempts/'+attempt ||
+      !commandGate(verificationPlan(base),report).complete) throw Error('Missing Windows verification evidence');
   const tools=verifyManifest(base);
   if (tools.revision!==revision || tools.branch!==branch ||
       tools.sha256['payload/dist/meter-renderer.js']!==report.rendererSha256) throw Error('Build identity changed');

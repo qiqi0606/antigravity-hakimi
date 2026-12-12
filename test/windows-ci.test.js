@@ -55,3 +55,34 @@ test('Windows case evidence rejects substitutions, omissions, repeats, unexpecte
   const titles=suitePlan(name,source).expected.map(item=>item.name);
   for(const key of ['linux','win32']) assert.ok(titles.some(t=>t.startsWith(key+' retains background')));
 });
+
+test('Windows CI reports missing mandatory files and undeclared feature references before scheduling tests',()=>{
+  const {inventory,required}=require('../windows/qualification');
+  const files=required.filter(id=>id!=='windows-state').map(id=>id+'.test.js');
+  files.push('extra-fixture.test.js');
+  const list=inventory(files,[{verify_cmd:'node --test test/windows-state.test.js test/windows-missing.test.js && node windows/lifecycle.js'}]);
+  assert.deepEqual(list.filter(row=>row.missing).map(row=>row.id),['windows-missing','windows-state']);
+  assert.deepEqual(list.find(row=>row.id==='extra-fixture'),{id:'extra-fixture',missing:false});
+});
+
+test('Windows command evidence must include every exact invocation, TAP outcome and parser record',()=>{
+  const {commandGate}=require('../windows/qualification');
+  const {caseCoverage}=require('../windows/evidence');
+  const scope=suitePlan('demo',"test('one',()=>{});");
+  const task={id:'demo',kind:'regression',args:scope.args};
+  const plan={missing:[],excluded:[],powershell:['sample.ps1'],commands:[{...task,plan:scope}]};
+  const cases=[{title:'one',number:1,result:'pass'}];
+  const tap={complete:true,tests:1,pass:1,fail:0,skipped:0,todo:0,cancelled:0};
+  const entry={...task,executable:'node',status:'ok',exit:0,tap,cases,coverage:caseCoverage(scope,cases)};
+  const report={rendererBuilt:true,missingSuites:[],excluded:[],
+    powershellSyntax:[{script:'sample.ps1',ok:true,errors:[]}],commands:[entry]};
+  assert.equal(commandGate(plan,report).complete,true);
+  for (const diff of [{args:[]},{kind:'tool'},{tap:{...tap,skipped:1}},{tap:{...tap,tests:2,pass:2}},
+    {cases:[]},{cases:[{...cases[0],title:'wrong'}]},{coverage:{complete:true}},{status:'not_run'},
+    {exit:1},{error:'timeout'},{signal:'SIGTERM'}]) {
+    assert.equal(commandGate(plan,{...report,commands:[{...entry,...diff}]}).complete,false);
+  }
+  assert.equal(commandGate(plan,{...report,powershellSyntax:[]}).complete,false);
+  assert.equal(commandGate(plan,{...report,commands:[entry,entry]}).complete,false);
+  assert.equal(commandGate({...plan,missing:['other']},report).complete,false);
+});
