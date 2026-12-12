@@ -6,7 +6,7 @@
 | AC-1 | 未通过 | feature_list.json 和 windows/PARITY.md 已索引 292 项，含逐条核对要点，默认值、交互与错误行为仍需实测。 |
 | AC-2 | 未运行 | 个人 fork 已核实，Windows GitHub CLI 未授权。没有 CI run、远端执行 SHA、退出码或产物。未在本地编译或测试。 |
 | AC-3 | 未运行 | Edge 回环页面为模拟宿主。lifecycle 计划观察托管机窗口响应、可用控件、偏好重启、同版本切换与卸载。真实登录、额度刷新、历史、SSH、跨版本升级、回滚及原安装共存未验证。 |
-| AC-4 | 未通过 | 独立子代理完成 65c3116、a52a09b、b36af8f 三轮只读评审，见 [发现与修正记录](REVIEW.md)。新提交未复核。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
+| AC-4 | 未通过 | 独立子代理完成 65c3116、a52a09b、b36af8f、7e7bace 四轮只读评审，见 [发现与修正记录](REVIEW.md)。新提交未复核。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
 
 远端工作流 .github/workflows/windows-parity.yml 在公开个人 fork 运行。windows/verify.ps1 保存 Windows 镜像、架构、提交、Node 与 PowerShell 版本、命令及退出码到 ci/results.md，逐套件保留 TAP 和模拟页面截图。零退出码不能替代依赖平台的用例审计，特别是原测试内直接 return 的情形。
 
@@ -45,6 +45,14 @@
 | 33de0d8、ba6b097 | windows-history、windows-feed | 统计文件隔离、简化清单复取和完整包校验 |
 | 5135064、0d48549 | windows-fork、Edge 与可见性记录 | [14 个宿主分支核对项](../../windows/FORK_ACCEPTANCE.md) 均未实测 |
 | 2613f3a | windows-ssh-pack、windows-sender | 引导字节保持、会话跟踪和 Linux 远端交互 |
+| dd1d3f3 | windows-icon-selection | 拖放与选择的文档绑定、预览后改动和窗口实际图标 |
+| ab6ea3f、22c3e86 | windows-sender、windows-tabs | 复用主视图、导航和多来源歧义 |
+| 6079d1b、6dfa2ff | windows-cache、windows-update、windows-integrity | 显式离线、自动重取、来源 ASAR 和目录摘要 |
+| 7b25db0 | macos-window-reopen | 受管目录内的窗口关闭和后台常驻 |
+| 3513725 | windows-state、windows-switch、windows-publication | 三版本恢复与启动后中断重试 |
+| 5f70c90、4822281 | windows-evidence、windows-ci、windows-source | 两次启动与原始动作、完整套件、逐个用例 |
+| 5aefc5f、5ff5365 | windows-deploy、windows-publication | 后台进程、占用保护、部分删除与未知内容保留 |
+| 1a6b736、d9ce411 | windows-fork、windows-evidence、windows-source、render-smoke | 三个缩放下六张模拟图和控件命中，另需真实会话分支证据 |
 
 以上入口均未在远端执行。不得把提交、候选入口或文本审查视为成功的测试结果。
 
