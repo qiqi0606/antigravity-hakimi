@@ -102,6 +102,10 @@ function createWindowsTabs() {
     return { openSshCount:[...members.values()].filter(r => r.ssh).length,
       tabbedWindowCount:group().length, restartRequired:false };
   }
-  return { attach, configure, request, status };
+  function hasPeer(win) {
+    const row = members.get(win?.webContents);
+    return !!row && eligible(row) && group().some(other => other !== row);
+  }
+  return { attach, configure, request, status, hasPeer };
 }
 module.exports = { ...createWindowsTabs(), createWindowsTabs };

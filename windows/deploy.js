@@ -104,7 +104,7 @@ function stage(root,source) {
   const pkg = JSON.parse(builtinAsar.extractFile(dest,'package.json').toString('utf8'));
   const packed = path.join(dir,'resources','hakimi.new.asar');
   if (fs.existsSync(packed)) throw Error('Staging conflict');
-  const result = packHakimiAsar({srcAsar:dest,destAsar:packed,skipConfig:true,preserveOfficialBootstrap:true});
+  const result = packHakimiAsar({srcAsar:dest,destAsar:packed,skipConfig:true,preserveOfficialBootstrap:true,windowsProfile:true});
   if (computeAsarHeaderSha256(packed) !== result.sha256 || digest(original)!==before) throw Error('Archive verification failed');
   fs.renameSync(packed,dest);
   const hashes = {[exe]:digest(path.join(dir,exe)),[archive]:digest(dest)};

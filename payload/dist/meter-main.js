@@ -1154,6 +1154,7 @@ function isHostRunInBackgroundEnabled() {
         storagePath = path.join(app.getPath('userData'), 'app_storage.json');
       } catch {}
     }
+    if (!storagePath && process.platform === 'win32') return false;
     if (!storagePath) {
       const home = typeof os.homedir === 'function' ? os.homedir() : '';
       const appData = process.env.APPDATA || (process.platform === 'darwin'
@@ -1174,6 +1175,7 @@ function shouldInterceptWindowClose(win, options = {}) {
   try {
     if (isAppQuitting) return false;
     if (getRemoteBackendForWindow(win)) return false;
+    if (process.platform === 'win32' && require('./windows-tabs').hasPeer(win)) return false;
 
     // 1. 尊重宿主后台常驻设置：若明确未开启或读取设置失败，不得拦截
     const isBgEnabled = typeof options.isBackgroundEnabled === 'function'
@@ -1798,7 +1800,8 @@ async function resolveCwdForFileAction(req = {}, deps = {}, fileActions) {
   const rawInput = typeof req.uri === 'string' && req.uri.trim()
     ? req.uri.trim()
     : (typeof req.path === 'string' ? req.path.trim() : '');
-  if (!rawInput || !fileActions.isRelativeInput(rawInput)) {
+  const isUnc = process.platform === 'win32' && /^[\\/]{2}/.test(rawInput);
+  if (!isUnc && (!rawInput || !fileActions.isRelativeInput(rawInput))) {
     return typeof req.cwd === 'string' ? req.cwd.trim() : '';
   }
   try {
@@ -1806,8 +1809,8 @@ async function resolveCwdForFileAction(req = {}, deps = {}, fileActions) {
     const callRpc = await resolveLocalRpcCallerForCodeRun(deps);
     const cwdRes = await runner.resolveConversationCwd({
       cascadeId: req.cascadeId,
-      workspaceUriHint: req.workspaceUriHint,
-      cwd: req.cwd,
+      workspaceUriHint: isUnc ? undefined : req.workspaceUriHint,
+      cwd: isUnc ? undefined : req.cwd,
       callRpc,
       homeDir: deps.homeDir,
     });

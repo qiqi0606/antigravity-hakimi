@@ -126,6 +126,13 @@ function request(urlStr, body, token) {
 }
 
 function findDevToolsActivePortFile() {
+  if (process.platform === 'win32') {
+    try {
+      const profile = require('electron').app.getPath('userData');
+      const candidate = path.join(profile,'DevToolsActivePort');
+      return fs.existsSync(candidate) ? candidate : null;
+    } catch { return null; }
+  }
   const candidates = [];
   if (process.env.APPDATA) {
     candidates.push(path.join(process.env.APPDATA, 'Antigravity', 'DevToolsActivePort'));

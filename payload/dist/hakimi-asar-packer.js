@@ -64,6 +64,7 @@ const PAYLOAD_FILES = [
   'windows-tabs.js',
   'windows-icon.js',
   'windows-feed.js',
+  'windows-profile.js',
   'windows-update.js',
   'hakimi-upgrade-helper.js',
   'hakimi-updater.js',
@@ -214,7 +215,7 @@ function packHakimiAsar(rawOpts = {}) {
       .join('/');
     const networkModule = relNetworkModule.startsWith('.') ? relNetworkModule : `./${relNetworkModule}`;
     const rawMain = fs.readFileSync(mainPath, 'utf8');
-    const injectedMain = injectMainNetworkSource(rawMain, networkModule);
+    const injectedMain = injectMainNetworkSource(rawMain, networkModule, rawOpts.windowsProfile === true);
     if (!validateSyntax(injectedMain, pkg.main)) {
       throw new Error(`Syntax validation failed for injected ${pkg.main}`);
     }

@@ -410,10 +410,11 @@ function cleanMainNetworkSource(source) {
   return code;
 }
 
-function injectMainNetworkSource(source, networkModule = './hakimi-network') {
+function injectMainNetworkSource(source, networkModule = './hakimi-network', windowsProfile = false) {
   const code = cleanMainNetworkSource(source);
   const hookBlock =
     `${TAGS.NETWORK_INIT_START}\n` +
+    (windowsProfile ? 'require(' + JSON.stringify(networkModule.replace(/hakimi-network$/, 'windows-profile')) + ').initialize();\n' : '') +
     `try { require(${JSON.stringify(networkModule)}).initializeNetwork(); } catch (e) { try { console.warn("[HakimiNetwork] init failed:", e && e.message || e); } catch {} }\n` +
     `${TAGS.NETWORK_INIT_END}\n`;
   const strictPrefixRe = /^((?:#![^\r\n]*\r?\n)?(?:\s*["']use strict["'];?\r?\n))/;
