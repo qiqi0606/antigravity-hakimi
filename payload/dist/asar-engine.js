@@ -46,7 +46,8 @@ function matchesOfficialBundlePath(candidatePath) {
   ) {
     return true;
   }
-  const parts = normalized.split('/').filter(Boolean);
+  const parts = normalized.split(/[\\/]/).filter(Boolean);
+  if (process.platform === 'win32' && parts.some(part => /^(?:google )?antigravity(?:\.exe|\.orig)?$/i.test(part))) return true;
   for (const part of parts) {
     if (OFFICIAL_ANTIGRAVITY_NAMES.has(part)) return true;
   }
@@ -349,6 +350,10 @@ const builtinAsar = {
           if (!node || !node.files) return;
           for (const name of Object.keys(node.files)) {
             const child = node.files[name];
+            if (process.platform === 'win32' && (!name || /[\\/:]|[. ]$/.test(name) || child?.link ||
+                /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i.test(name))) {
+              throw new Error('Unsafe or unsupported Windows ASAR entry');
+            }
             const nextDest = path.join(curDest, name);
             const nextParts = relParts.concat(name);
             if (child && child.files) {

@@ -197,6 +197,10 @@ function packHakimiAsar(rawOpts = {}) {
       throw new Error('Extracted ASAR package.json missing main entrypoint');
     }
     const mainPath = path.join(workDir, pkg.main);
+    const mainRelative = path.relative(workDir, mainPath);
+    if (path.isAbsolute(mainRelative) || mainRelative.split(path.sep)[0] === '..') {
+      throw new Error('ASAR main outside package');
+    }
     if (!fs.existsSync(mainPath)) {
       throw new Error(`Extracted ASAR missing main entrypoint: ${pkg.main}`);
     }
@@ -306,7 +310,7 @@ function packHakimiAsar(rawOpts = {}) {
 
     // 2.5 Clean & inject Remote SSH hooks when present
     const sshBootstrapPath = path.join(workDir, 'dist', 'remote', 'bootstrapScript.js');
-    if (fs.existsSync(sshBootstrapPath)) {
+    if (!rawOpts.preserveOfficialBootstrap && fs.existsSync(sshBootstrapPath)) {
       const rawBootstrap = fs.readFileSync(sshBootstrapPath, 'utf8');
       const injectedBootstrap = injectSshBootstrapSource(rawBootstrap);
       if (!validateSyntax(injectedBootstrap, 'dist/remote/bootstrapScript.js')) {

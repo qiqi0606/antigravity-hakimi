@@ -88,7 +88,8 @@ function matchesOfficialBundlePath(candidatePath) {
   ) {
     return true;
   }
-  const parts = normalized.split('/').filter(Boolean);
+  const parts = normalized.split(/[\\/]/).filter(Boolean);
+  if (process.platform === 'win32' && parts.some(part => /^(?:google )?antigravity(?:\.exe|\.orig)?$/i.test(part))) return true;
   for (const part of parts) {
     if (OFFICIAL_BUNDLE_NAMES.has(part)) return true;
   }

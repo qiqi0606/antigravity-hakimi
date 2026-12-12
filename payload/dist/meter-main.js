@@ -454,6 +454,7 @@ function registerIpcOnce() {
     const url = isLocalMainFrameSender(event);
     if (!url) throw new Error('仅允许本机主聊天窗口');
     try {
+      if (process.platform === 'win32') return { ok: false, supported: false, error: 'Windows 保留官方服务限制' };
       const { analyzeAgyCli } = require('./meter-cli-unlock');
       const opts = (options && typeof options === 'object') ? { ...options } : {};
       return { ok: true, data: analyzeAgyCli(opts.binaryPath || null, opts) };
@@ -466,6 +467,7 @@ function registerIpcOnce() {
     const url = isLocalMainFrameSender(event);
     if (!url) throw new Error('仅允许本机主聊天窗口');
     try {
+      if (process.platform === 'win32') return { ok: false, supported: false, error: 'Windows 保留官方服务限制' };
       const { applyAgyCliUnlock } = require('./meter-cli-unlock');
       const opts = (options && typeof options === 'object') ? { ...options } : {};
       return applyAgyCliUnlock(opts);

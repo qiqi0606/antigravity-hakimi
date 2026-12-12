@@ -109,6 +109,8 @@ function isOfficialAntigravityBundle(targetPath) {
     candidates.push(fs.realpathSync(resolved));
   } catch {}
   for (const p of candidates) {
+    if (process.platform === 'win32' && p.split(/[\\/]/).some(part =>
+      /^(?:google )?antigravity(?:\.exe|\.orig)?$/i.test(part))) return true;
     const clean = p.replace(/\/+$/, '');
     if (
       clean === '/Applications/Antigravity.app' ||
