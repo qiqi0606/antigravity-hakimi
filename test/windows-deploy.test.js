@@ -138,3 +138,41 @@ test('Windows detects an independently running nested backend without counting a
     }
     assert.equal(observe(dirs[1]).count,0);
   });
+
+test('Windows package guard follows a junction to an official-shaped mock directory even for new descendants',
+  {skip:process.platform!=='win32'},t=>{
+    const path=require('node:path'),fs=require('node:fs');
+    const engine=require('../payload/dist/asar-engine');
+    const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'受保护 路径 '));
+    t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+    for (const [index,name] of ['Antigravity','Google Antigravity','Antigravity.app.orig'].entries()) {
+      const source=path.join(root,name),alias=path.join(root,'alias-'+index);
+      fs.mkdirSync(path.join(source,'resources'),{recursive:true});
+      fs.symlinkSync(source,alias,'junction');
+      assert.equal(engine.matchesOfficialBundlePath(alias),false);
+      for (const file of [alias,path.join(alias,'resources'),path.join(alias,'resources','new','app.asar')]) {
+        assert.equal(engine.isOfficialAntigravityPath(file),true);
+        assert.throws(()=>engine.assertNotOfficialAntigravityApp(file,'write'),/official/);
+        assert.throws(()=>guard(file),/Linked/);
+      }
+      assert.deepEqual(fs.readdirSync(path.join(source,'resources')),[]);
+    }
+  });
+
+test('Windows CLI signing resolver reports non-Darwin mode without creating or selecting a certificate',
+  {skip:process.platform!=='win32'},()=>{
+    const cmd=require('node:path').resolve(__dirname,'../payload/dist/hakimi-codesign.js');
+    const run=require('node:child_process').spawnSync(process.execPath,
+      [cmd,'resolve','--identity','__NON_EXISTENT_HAKIMI_CERT__','--json'],
+      {encoding:'utf8',windowsHide:true,shell:false,timeout:10000});
+    assert.ifError(run.error);
+    assert.equal(run.status,0);
+    assert.equal(run.stderr.trim(),'');
+    const result=JSON.parse(run.stdout);
+    assert.equal(result.ok,true);
+    assert.equal(result.source,'non-darwin');
+    assert.equal(result.isAdhoc,true);
+    assert.equal(result.created,false);
+    assert.equal(result.hash,null);
+    assert.equal(result.name,null);
+  });

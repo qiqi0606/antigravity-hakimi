@@ -10,6 +10,7 @@ const other = '仅适用于其他平台的安装器或终端';
 const service = '涉及未启用的服务限制修改或远端账号替换';
 const exclusions = {
   'asar-and-pruning': [
+    ["macOS symlink to the installed official application is protected",mac],
     ["computeAsarHeaderSha256 matches official Info.plist ElectronAsarIntegrity hash when official app is installed",mac],
     ["buildMacosIcon converts JPEG/PNG/ICNS and packHakimiAsar optionally swaps app.asar icon.png",mac],
     ["meter-enhance ps lookup preserves UTF-8 non-ASCII bundle paths under stripped C locale",mac],
@@ -25,6 +26,7 @@ const exclusions = {
     ["real official Antigravity.app passes verifyOfficialGoogleBundleSignature when installed",mac],
   ],
   'codesign': [
+    ["hakimi-codesign CLI resolve prints error to stderr and exits non-zero when explicit identity does not exist",mac],
     ["build-hakimi.sh and set-hakimi-icon.sh pass bash -n and enforce --sign-identity / --adhoc conflict guards",other],
   ],
   'ssh-remote': [

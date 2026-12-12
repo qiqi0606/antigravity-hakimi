@@ -440,17 +440,16 @@ test('build-hakimi.sh and set-hakimi-icon.sh pass bash -n and enforce --sign-ide
   assert.equal(c2.status, 2);
 });
 
-test('hakimi-codesign CLI resolve prints error to stderr and exits non-zero when explicit identity does not exist', () => {
+test('hakimi-codesign CLI resolve prints error to stderr and exits non-zero when explicit identity does not exist',
+  {skip:process.platform!=='darwin'}, () => {
   const cli = spawnSync(
     process.execPath,
     [path.join(ROOT, 'payload', 'dist', 'hakimi-codesign.js'), 'resolve', '--identity', '__NON_EXISTENT_HAKIMI_CERT__', '--json'],
     { encoding: 'utf8' }
   );
-  if (process.platform === 'darwin') {
-    assert.equal(cli.status, 1);
-    const parsed = JSON.parse(cli.stdout.trim());
-    assert.equal(parsed.ok, false);
-    assert.ok(cli.stderr.includes('未找到有效的代码签名证书'));
-  }
+  assert.equal(cli.status, 1);
+  const parsed = JSON.parse(cli.stdout.trim());
+  assert.equal(parsed.ok, false);
+  assert.ok(cli.stderr.includes('未找到有效的代码签名证书'));
 });
 

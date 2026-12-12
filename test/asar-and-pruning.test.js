@@ -137,7 +137,7 @@ test('src/renderer/template.html has balanced <div> tags and no legacy brand tit
   assert.equal(tpl.includes('id="btn-brand-hakimi"'), false, 'Legacy #btn-brand-hakimi should be removed');
 });
 
-test('assertNotOfficialAntigravityApp blocks official Antigravity.app, .orig, and symlinks while allowing 哈基米.app', () => {
+test('assertNotOfficialAntigravityApp blocks official Antigravity.app and .orig while allowing 哈基米.app', () => {
   for (const forbidden of [
     '/Applications/Antigravity.app',
     '/Applications/Antigravity.app.orig',
@@ -152,8 +152,19 @@ test('assertNotOfficialAntigravityApp blocks official Antigravity.app, .orig, an
     );
   }
 
-  // Symlink pointing to official /Applications/Antigravity.app
-  if (fs.existsSync('/Applications/Antigravity.app')) {
+  for (const allowed of [
+    '/Applications/哈基米.app',
+    '/Applications/哈基米.app/Contents/Resources/app.asar',
+    '/Applications/哈基米.app/Contents/Resources/bin/language_server',
+    '/tmp/hakimi-stage/哈基米.app',
+  ]) {
+    assert.equal(asarEngine.isOfficialAntigravityPath(allowed), false, `Expected allowed path: ${allowed}`);
+    assert.doesNotThrow(() => asarEngine.assertNotOfficialAntigravityApp(allowed, 'modify'));
+  }
+});
+
+test('macOS symlink to the installed official application is protected',
+  {skip:process.platform!=='darwin' || !fs.existsSync('/Applications/Antigravity.app')},()=>{
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-symlink-guard-'));
     try {
       const linkApp = path.join(tmpDir, 'HarmlessName.app');
@@ -166,18 +177,7 @@ test('assertNotOfficialAntigravityApp blocks official Antigravity.app, .orig, an
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
-  }
-
-  for (const allowed of [
-    '/Applications/哈基米.app',
-    '/Applications/哈基米.app/Contents/Resources/app.asar',
-    '/Applications/哈基米.app/Contents/Resources/bin/language_server',
-    '/tmp/hakimi-stage/哈基米.app',
-  ]) {
-    assert.equal(asarEngine.isOfficialAntigravityPath(allowed), false, `Expected allowed path: ${allowed}`);
-    assert.doesNotThrow(() => asarEngine.assertNotOfficialAntigravityApp(allowed, 'modify'));
-  }
-});
+  });
 
 function createMockElement(tagName, attrs = {}, className = '') {
   const el = {
