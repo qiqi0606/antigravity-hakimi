@@ -1313,6 +1313,7 @@
 
   if (typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform)) {
     Object.assign(PANEL_I18N, {
+      'icon.meta.previewIcns': { 'zh-CN': "{name} · ICNS\n使用最大的 PNG 图层生成多尺寸 Windows 图标", 'zh-TW': "{name} · ICNS\n使用最大的 PNG 圖層產生多尺寸 Windows 圖示", en: "{name} · ICNS\nUse the largest PNG layer for a multi-size Windows icon" },
       'upgrade.stage.source_check': { 'zh-CN': "核对 Windows 分支和 CI 结果", 'zh-TW': "核對 Windows 分支與 CI 結果", en: "Checking Windows branch and CI results" },
       'upgrade.stage.source_download': { 'zh-CN': "下载并核对哈基米文件", 'zh-TW': "下載並核對哈基米檔案", en: "Downloading and verifying Hakimi files" },
       'upgrade.stage.manifest': { 'zh-CN': "检查官方清单", 'zh-TW': "檢查官方清單", en: "Checking the official manifest" },
@@ -1355,7 +1356,7 @@
       'codeRun.menuTerminalDesc': { 'zh-CN': '适合交互输入或会重启客户端的脚本', 'zh-TW': '適合互動輸入或會重新啟動用戶端的指令碼', en: 'For interactive commands and scripts that restart the client' },
       'versionSync.mismatch': { 'zh-CN': '官方客户端已更新至 v{officialVer}，当前哈基米基于 v{hakimiVer}。请在配置页检查更新。', 'zh-TW': '官方用戶端已更新至 v{officialVer}，目前哈基米基於 v{hakimiVer}。請在設定頁檢查更新。', en: 'The official app is on v{officialVer}. Hakimi is on v{hakimiVer}. Check for updates in Settings.' },
       'mod.zh.descNeedInject': { 'zh-CN': '已开启简体中文，但缺少汉化资源。请重新构建 Windows 版本。', 'zh-TW': '已開啟簡體中文，但缺少漢化資源。請重新建置 Windows 版本。', en: 'Chinese is enabled but its resources are missing. Rebuild the Windows version.' },
-      'icon.card.desc': { 'zh-CN': '选择 PNG 或 JPEG 图片，预览后应用到窗口和桌面快捷方式。', 'zh-TW': '選取 PNG 或 JPEG 圖片，預覽後套用到視窗和桌面捷徑。', en: 'Preview a PNG or JPEG for windows and the desktop shortcut.' },
+      'icon.card.desc': { 'zh-CN': '选择或拖入 PNG、JPEG、WebP、HEIC 或 ICNS 等本地图标，预览后应用到窗口和桌面快捷方式。部分格式需要系统解码器。', 'zh-TW': '選取或拖入 PNG、JPEG、WebP、HEIC 或 ICNS 等本機圖示，預覽後套用到視窗和桌面捷徑。部分格式需要系統解碼器。', en: 'Pick or drop a local image such as PNG, JPEG, WebP, HEIC or ICNS to preview it on windows and the desktop shortcut. Some formats require a system codec.' },
       'icon.maskLabel': { 'zh-CN': '添加圆角和留白', 'zh-TW': '加入圓角和留白', en: 'Add rounded corners and padding' },
       'icon.btn.apply': { 'zh-CN': '应用图标', 'zh-TW': '套用圖示', en: 'Apply icon' },
       'icon.modal.applyTitle': { 'zh-CN': '替换图标', 'zh-TW': '替換圖示', en: 'Replace icon' },

@@ -10,7 +10,7 @@
 - 离线准备使用 `node windows/deploy.js stage "D:\Trusted Source\Antigravity"`。仅接受可信、获授权的完整 x64 程序目录。签名仅证明 EXE 来源，无法证明外置 ASAR 或 DLL 未遭改动。不要传入个人资料目录。
 - 安装使用 `node windows/deploy.js activate <版本ID>`，或使用 `node windows/deploy.js install "D:\Trusted Source\Antigravity"` 一次执行离线准备和激活。双击桌面“哈基米”快捷方式启动。程序版本在 LocalAppData 的 HakimiDesktop，Electron 参数指向 HakimiProfile。内置服务是否遵守独立资料目录尚待核对。
 - 诊断使用 `node scripts/doctor.js` 或 `node windows/deploy.js doctor`，只读检查签名、目录和 ASAR 摘要、版本、模块入口、同路径进程与配套工具。可用 `node scripts/doctor.js --json --allow-missing` 查看安装前状况，或 `--from <官方程序目录>` 比较指定来源。缺少支持的模块或安装异常均不能证明实际渲染正常。运行时异常请先正常退出，使用 `node windows/deploy.js rollback` 切回上一次激活的版本。首次安装没有上一个版本。遇到文件占用不强杀进程。诊断发现切换中断时，正常退出后用 `node windows/deploy.js recover`，按已写入的安装记录修复快捷方式。安装、更新和换图标共用写锁，遇到冲突请等待当前操作结束。
-- 换图标使用配置页，或 `node windows/deploy.js icon "D:\Images\app.ico"`，还原使用 `node windows/deploy.js icon default`。
+- 配置页可拖入或选择本地图片，居中裁剪，透明角或原图模式保留轮廓。HEIC 等格式取决于已安装的系统解码器，ICNS 仅支持内含方形 PNG 图层的文件。确认后更新窗口和桌面快捷方式的多尺寸图标，保留官方 EXE。也可使用 `node windows/deploy.js icon "D:\Images\app.ico"`，还原使用 `node windows/deploy.js icon default`。
 - `node windows/deploy.js uninstall` 解除激活并移除受管快捷方式，保留版本和数据以便回滚。确认不再需要该版本后，在完全退出应用的情况下使用 `node windows/deploy.js remove-version <版本ID>`。只有非活动且目录摘要一致的版本可删除，任何额外文件均会导致拒绝。不会清除配置、账号或下载缓存。
 
 ## 远端证据

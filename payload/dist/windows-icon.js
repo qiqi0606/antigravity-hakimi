@@ -4,16 +4,37 @@ const fs = require('fs');
 const crypto = require('crypto');
 const records = require('./windows-state');
 
-function toIco(png) {
-  const header = Buffer.alloc(22);
+const {render} = require('./windows-image');
+const frameSizes = Object.freeze([16,20,24,32,40,48,64,96,128,256]);
+
+function encodeIco(frames) {
+  if (!Array.isArray(frames) || !frames.length || frames.length>256) throw Error('Invalid ICO frame count');
+  const header = Buffer.alloc(6 + frames.length*16);
   header.writeUInt16LE(1,2);
-  header.writeUInt16LE(1,4);
-  // Width and height zero denote a 256px frame.
-  header.writeUInt16LE(1,10);
-  header.writeUInt16LE(32,12);
-  header.writeUInt32LE(png.length,14);
-  header.writeUInt32LE(22,18);
-  return Buffer.concat([header,png]);
+  header.writeUInt16LE(frames.length,4);
+  const seen = new Set();
+  let offset = header.length;
+  for (const [i,{size,png}] of frames.entries()) {
+    if (!Number.isInteger(size) || size<1 || size>256 || seen.has(size) ||
+        !Buffer.isBuffer(png) || !png.length || offset+png.length>4194304) throw Error('Invalid ICO frame');
+    seen.add(size);
+    const at = 6+16*i;
+    header[at] = header[at+1] = size===256 ? 0 : size;
+    header.writeUInt16LE(1,at+4);
+    header.writeUInt16LE(32,at+6);
+    header.writeUInt32LE(png.length,at+8);
+    header.writeUInt32LE(offset,at+12);
+    offset += png.length;
+  }
+  return Buffer.concat([header,...frames.map(frame=>frame.png)]);
+}
+function toIco(png) {
+  return encodeIco([{size:256,png}]);
+}
+function iconBytes(image) {
+  return encodeIco(frameSizes.map(size=>({
+    size,png:image.resize({width:size,height:size,quality:'best'}).toPNG(),
+  })));
 }
 function managed() {
   const {app,shell} = require('electron');
@@ -45,32 +66,6 @@ async function status() {
     return { ok:true,supported:true,exists:true,isCustomIcon:!!state.icon,canRestoreDefault:true,currentIconDataUrl:image.toDataURL() };
   } catch(error) { return {ok:false,supported:false,error:error.message}; }
 }
-function render({inputPath,rawIcon}) {
-  if (!/^[A-Za-z]:[\\/].+\.(png|jpe?g)$/i.test(inputPath)) throw Error('请选择本地 PNG 或 JPEG 文件');
-  const stat = fs.lstatSync(inputPath);
-  if (!stat.isFile() || stat.size > 50*1024*1024) throw Error('无效的图片文件或超过 50MB');
-  const {nativeImage} = require('electron');
-  const source = nativeImage.createFromBuffer(fs.readFileSync(inputPath));
-  if (source.isEmpty()) throw Error('无法读取图片');
-  const {width:w,height:h} = source.getSize();
-  const size = rawIcon ? 256 : 216;
-  const scale = size / Math.max(w,h);
-  const width = Math.max(1,Math.round(w*scale)), height = Math.max(1,Math.round(h*scale));
-  const data = source.resize({width,height,quality:'best'}).toBitmap();
-  const result = Buffer.alloc(256*256*4);
-  for (let y=0; y<height; ++y) {
-    for (let x=0; x<width; ++x) {
-      const dx = Math.max(0, Math.abs(x-(width-1)/2)-width/2+38);
-      const dy = Math.max(0, Math.abs(y-(height-1)/2)-height/2+38);
-      if (!rawIcon && Math.min(width,height)>76 && dx*dx+dy*dy>38*38) continue;
-      const start = (y*width+x)*4;
-      const target = (Math.floor((256-height)/2)+y)*256+Math.floor((256-width)/2)+x;
-      data.copy(result,target*4,start,start+4);
-    }
-  }
-  const image = nativeImage.createFromBitmap(result,{width:256,height:256});
-  return {image,preview:{ok:true,supported:true,fileName:path.basename(inputPath),w,h,mode:rawIcon?'raw':'masked',dataUrl:image.toDataURL()}};
-}
 function validIcon(file,name) {
   const st = records.regular(file);
   return st && st.size <= 4194304 && crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')+'.ico'===name;
@@ -79,7 +74,7 @@ async function apply(mode,payload) {
   if (mode!=='custom' && mode!=='restore') throw Error('无效的图标操作');
   const {shell,app,BrowserWindow} = require('electron');
   const {root} = managed();
-  const image = mode==='custom' ? render(payload).image : await app.getFileIcon(process.execPath,{size:'large'});
+  const image = mode==='custom' ? (await render(payload)).image : await app.getFileIcon(process.execPath,{size:'large'});
   records.withLock(root,()=>{
     const {state,link} = managed();
     function change(base,record) {
@@ -91,20 +86,23 @@ async function apply(mode,payload) {
     records.recover(root,change);
     let name = null;
     if (mode==='custom') {
-      const bytes = toIco(image.toPNG());
+      const bytes = iconBytes(image);
       name = crypto.createHash('sha256').update(bytes).digest('hex')+'.ico';
       const icon = path.join(root,name);
       if (!records.regular(icon)) fs.writeFileSync(icon,bytes,{flag:'wx',flush:true});
     }
     records.commit(root,state,{...state,icon:name},change);
   });
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) win.setIcon(image);
+  const windows = new Set(BrowserWindow?.getAllWindows?.() || []);
+  try { for (const win of require('./utils').getHubWindows()) windows.add(win); } catch {}
+  for (const win of windows) {
+    // A closing window must not turn a committed shortcut into a failed swap.
+    try { if (!win.isDestroyed?.()) win.setIcon?.(image); } catch {}
   }
-  return {ok:true,applied:true};
+  return {ok:true,supported:true,applied:true};
 }
 function restoreWindow(win) {
   const {root,state} = managed();
   if (state.icon) win.setIcon(imageFor(state,root));
 }
-module.exports = {toIco,render,apply,status,restoreWindow};
+module.exports = {toIco,encodeIco,iconBytes,frameSizes,render,apply,status,restoreWindow};

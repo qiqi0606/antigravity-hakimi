@@ -887,7 +887,7 @@ function readCurrentIconDataUrl(targetAppPath) {
 
 function getIconStatus(options = {}) {
   const plat = options.platform || process.platform;
-  if (plat === 'win32') return require('./windows-icon').status();
+  if (plat === 'win32') return require('./windows-icon').status().then(status=>({...status,busy:coldIconSwapInFlight}));
   if (plat !== 'darwin') {
     return {
       ok: true,
@@ -1239,7 +1239,10 @@ function runIconWorkerAction(action, spec, options = {}) {
 
 async function previewCustomIcon(payload = {}, options = {}) {
   const plat = options.platform || process.platform;
-  if (plat === 'win32') return require('./windows-icon').render(payload).preview;
+  if (plat === 'win32') {
+    try { return (await require('./windows-icon').render(payload)).preview; }
+    catch (err) { return {ok:false,supported:true,error:err?.message || '生成图标预览失败'}; }
+  }
   if (plat !== 'darwin') {
     return { ok: false, supported: false, error: '应用内换图标目前仅支持 macOS 哈基米.app' };
   }
@@ -1277,7 +1280,7 @@ async function pickIconFileDialog(targetWin = null, options = {}) {
     buttonLabel: '选择图标',
     properties: ['openFile'],
     filters: [
-      { name: '图标与图片', extensions: plat === 'win32' ? ['png','jpg','jpeg'] : SUPPORTED_ICON_EXTENSIONS },
+      { name: '图标与图片', extensions: SUPPORTED_ICON_EXTENSIONS },
     ],
   };
   const result =
@@ -1292,7 +1295,13 @@ async function pickIconFileDialog(targetWin = null, options = {}) {
 
 async function executeInAppIconSwap(mode, payload = {}, options = {}) {
   const plat = options.platform || process.platform;
-  if (plat === 'win32') return require('./windows-icon').apply(mode,payload);
+  if (plat === 'win32') {
+    if (coldIconSwapInFlight) return {ok:false,supported:true,error:'正在应用图标，请稍候…'};
+    coldIconSwapInFlight = true;
+    try { return await require('./windows-icon').apply(mode,payload); }
+    catch (err) { return {ok:false,supported:true,error:err?.message || '应用图标失败'}; }
+    finally { coldIconSwapInFlight = false; }
+  }
   if (plat !== 'darwin') {
     return { ok: false, supported: false, error: '应用内换图标目前仅支持 macOS 哈基米.app' };
   }
