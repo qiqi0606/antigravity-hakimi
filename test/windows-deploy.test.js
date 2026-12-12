@@ -131,12 +131,19 @@ test('Windows detects an independently running nested backend without counting a
       assert.equal(ready[0],'ready');
       assert.deepEqual(observe(dirs[0]),{count:0,responding:false});
       assert.deepEqual(observe(dirs[1]),{count:1,responding:false});
+      // The first version is idle, but the failed candidate is still using
+      // the shared profile. Neither setup nor post-install launch may start.
+      const {backend}=require('../windows/setup');
+      const {startIfIdle}=require('../windows/observe');
+      assert.equal(backend(parent).idle(),false);
+      assert.throws(()=>startIfIdle(parent,()=>assert.fail('launched')),/正常退出/);
     } finally {
       if (child.connected) child.disconnect();
       const [code]=await closed;
       assert.equal(code,0);
     }
     assert.equal(observe(dirs[1]).count,0);
+    assert.equal(require('../windows/observe').startIfIdle(parent,()=>true),true);
   });
 
 test('Windows package guard follows a junction to an official-shaped mock directory even for new descendants',

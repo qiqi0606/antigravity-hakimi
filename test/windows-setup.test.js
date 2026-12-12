@@ -69,8 +69,10 @@ test('setup rejects stale selections, occupied versions and broken rollback rece
     assert.deepEqual(tx.events,[]);
   }
   const tx=scenario();
-  tx.deps.idle=id=>id!==tx.previous;
-  await assert.rejects(tx.run('rollback'),/正常退出/);
+  const inactive=scenario(false);
+  inactive.deps.idle=()=>false;
+  await assert.rejects(inactive.run('online'),/正常退出/);
+  assert.deepEqual(inactive.events,[]);
   const broken=selection(tx.initial.record,()=>{throw Error('invalid receipt');});
   assert.equal(broken.prior,'?');
   tx.deps.snapshot=()=>broken;

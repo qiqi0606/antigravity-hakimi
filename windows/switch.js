@@ -5,7 +5,7 @@ const {main,verifyForActivation,versionPath,removeBuild} = require('./deploy');
 const {outgoingRollback,retireRollback,finishSwitch} = require('./publication');
 const {isDeepStrictEqual} = require('node:util');
 const {guard,withLock,regular,journalFile,readState,readJson,atomic,marker,uuid,alive,reserveSwitch,releaseSwitch,checkSwitch,switchedState} = require('../payload/dist/windows-state');
-const {observe} = require('./observe');
+const {observe,startIfIdle} = require('./observe');
 
 const pause = ms => new Promise(resolve => setTimeout(resolve,ms));
 async function waitForWindow(probe,{now=Date.now,delay=pause,timeout=45000,stable=5000}={}) {
@@ -107,10 +107,9 @@ async function launchVerified(root,id,identity,{switchId,expectedRecord}={}) {
     }
     if (!switchId && regular(journalFile(root))) throw Error('Unfinished activation, run recover first');
     verifyForActivation(root,id,identity);
-    if (observe(cwd).count!==0) throw Error('请先正常退出当前客户端');
-    const child=spawn(path.join(cwd,'Antigravity.exe'),['--user-data-dir='+profile],{
+    const child=startIfIdle(root,()=>spawn(path.join(cwd,'Antigravity.exe'),['--user-data-dir='+profile],{
       cwd,detached:true,stdio:'ignore',shell:false,
-    });
+    }));
     // In case releasing the lock itself fails, never leave an unhandled
     // async error or a child keeping the helper alive.
     child.once('error',()=>{});

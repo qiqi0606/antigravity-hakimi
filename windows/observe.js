@@ -63,4 +63,15 @@ function observe(dir,pid=0) {
   if (!match) throw Error('Cannot confirm installed process or application window status');
   return {count:Number(match[1]),responding:match[2]==='1'};
 }
-module.exports={observe,imageNames};
+// Every managed version points at the same isolated user data. A failed
+// upgrade may have restored the old shortcut while the rejected candidate
+// still owns the profile. Include discarded, older and unnamed copies too.
+function profileIdle(root,probe=observe) {
+  guard(root);
+  return !fs.existsSync(root) || probe(root).count===0;
+}
+function startIfIdle(root,start,probe=observe) {
+  if (!profileIdle(root,probe)) throw Error('请先正常退出当前客户端');
+  return start();
+}
+module.exports={observe,imageNames,profileIdle,startIfIdle};

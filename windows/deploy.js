@@ -343,8 +343,8 @@ function main(action,input,options={}) {
       const staged = readJson(path.join(root,'staged.json'));
       if (staged.base!==old.active || staged.id!==options.expectedStage) throw Error('Staged version changed');
     }
-    if (!operation && old.active && ['install','activate','rollback','uninstall'].includes(action) &&
-        require('./observe').observe(versionPath(root,old.active)).count!==0) throw Error('请先正常退出当前客户端');
+    if (!operation && ['install','activate','rollback','uninstall'].includes(action) &&
+        !require('./observe').profileIdle(root)) throw Error('请先正常退出当前客户端');
     return mutate(root,action,input,installing,old,options,operation);
   },{restoreRemoval});
 }

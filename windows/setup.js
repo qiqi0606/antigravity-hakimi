@@ -5,8 +5,8 @@ const fs=require('node:fs');
 const path=require('node:path');
 const state=require('../payload/dist/windows-state');
 const {buildIdentity,readBuild}=require('../payload/dist/windows-integrity');
-const {main,versionPath}=require('./deploy');
-const {observe}=require('./observe');
+const {main}=require('./deploy');
+const {profileIdle}=require('./observe');
 const {launchVerified}=require('./switch');
 const {acquire}=require('./official');
 const {runWindowsDoctor}=require('./doctor');
@@ -46,7 +46,7 @@ function backend(root) {
       return selection(record,read);
     },
     read,main,acquire,doctor:runWindowsDoctor,
-    idle:id=>observe(versionPath(root,id)).count===0,
+    idle:()=>profileIdle(root),
     launch:(record,identity)=>launchVerified(root,record.active,identity,{expectedRecord:record}),
   };
 }
@@ -78,7 +78,7 @@ async function perform(action,{source,open=false,stamp,notify=()=>{}}={},deps) {
   if (stamp!==before.stamp) throw Error('Installation selection changed');
   if (action==='folder' && !sourceFolder(source)) throw Error('Invalid offline source');
   const old=before.record;
-  if (old.active && !deps.idle(old.active)) throw Error('请先正常退出当前客户端');
+  if (!deps.idle()) throw Error('请先正常退出当前客户端');
   if (action==='uninstall') {
     if (!old.active) throw Error('No active installation');
     notify('uninstall');
@@ -87,7 +87,6 @@ async function perform(action,{source,open=false,stamp,notify=()=>{}}={},deps) {
   }
   if (action==='rollback') {
     if (!old.previous || before.prior==='?') throw Error('No verified previous version');
-    if (!deps.idle(old.previous)) throw Error('请先正常退出当前客户端');
     notify('rollback');
     deps.main('rollback',undefined,{expectedRecord:old,expectedIdentity:buildIdentity(before.previous)});
     return {result:'restored'};
