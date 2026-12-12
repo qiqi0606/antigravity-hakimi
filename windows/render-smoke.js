@@ -24,7 +24,7 @@ footer button{width:244px;height:36px}.title{height:40px;display:flex;align-item
 <div class="@container/titlebar flex items-center title"><span>Windows · 模拟页面</span><div style="flex:1"></div><div class="shrink-0"></div></div>
 <nav role="navigation"><div>离线夹具 · 额度数据为模拟值</div><div style="flex:1"></div><footer><button>设置</button></footer></nav>
 <button id="trigger" data-testid="model-selector-trigger">Gemini 4 Neon (High)</button>
-<script src="/meter-core.js"></script><script src="/meter-renderer.js"></script>
+<script src="/localization.js"></script><script src="/meter-core.js"></script><script src="/meter-renderer.js"></script>
 <script src="/fixture.js"></script></body></html>`;
 let key,result;
 const server=http.createServer((req,res)=>{
@@ -34,6 +34,13 @@ const server=http.createServer((req,res)=>{
   if (req.url==='/'+key) {
     res.setHeader('Content-Type','text/html; charset=utf-8');
     return res.end(markup);
+  }
+  if (req.url==='/localization.js') {
+    res.setHeader('Content-Type','text/javascript; charset=utf-8');
+    const base=path.join(__dirname,'../payload/dist/i18n');
+    const dict=JSON.parse(fs.readFileSync(path.join(base,'zh-CN.json'),'utf8'));
+    return res.end('window.__AGY_I18N_DATA__='+JSON.stringify(dict)+';\n'+
+      fs.readFileSync(path.join(base,'i18n-runtime.js'),'utf8'));
   }
   if (['/meter-core.js','/meter-renderer.js','/fixture.js'].includes(req.url)) {
     res.setHeader('Content-Type','text/javascript; charset=utf-8');
@@ -72,6 +79,7 @@ async function capture(scale) {
     const screenshot=png && png.length>32 && png.readUInt32BE(0)===0x89504e47 ?
       {width:png.readUInt32BE(16),height:png.readUInt32BE(20)} : null;
     const ok=Boolean(code===0 && screenshot && result?.checks.completed && result.scale===scale &&
+      result.checks.forkLabels && result.checks.forkEvents && result.checks.forkCode &&
       result.before===38 && result.after===53 && Object.values(result.checks).every(Boolean));
     const evidence={synthetic:true,code,requestedScale:scale,result,screenshot,ok};
     fs.writeFileSync(path.join(folder,'fixture-'+scale+'.json'),JSON.stringify(evidence,null,2));

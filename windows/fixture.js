@@ -29,6 +29,41 @@
       return snapshot();
     }
     await settle();
+    // Observe a late-mounted synthetic menu through the actual translation runtime.
+    // Its buttons only record their original DOM identities, never call the host.
+    const menu=document.createElement('div');
+    menu.setAttribute('role','menu');
+    menu.style.cssText='position:fixed;top:12px;right:12px;width:330px';
+    const labels=[
+      ['Fork Conversation','派生分支会话'],['Fork in Current Folder','在当前文件夹中派生'],
+      ['Fork in Current Workspace','在当前工作区中派生'],['Fork in Shared Workspace','在共享工作区中派生'],
+      ['Fork in New Workspace','在新工作区中派生'],['Fork in New Git Worktree','在新的 Git Worktree 中派生'],
+      ['Continue as a new conversation','作为新会话继续'],['Forked from Parent 42','派生自 Parent 42'],
+    ];
+    const clicked=[];
+    const controls=labels.map(([name],index)=>{
+      const button=document.createElement('button');
+      button.textContent=name;
+      button.dataset.destination=String(index);
+      button.setAttribute('aria-label',name);
+      button.setAttribute('role','menuitem');
+      button.addEventListener('click',event=>clicked.push(event.currentTarget));
+      menu.append(button);
+      return button;
+    });
+    const code=document.createElement('code');
+    code.textContent='Fork';
+    menu.append(code);
+    document.body.append(menu);
+    menu.dispatchEvent(new Event('pointerenter'));
+    await settle();
+    checks.forkLabels=controls.every((el,i)=>visible(el) && el.textContent===labels[i][1] &&
+      el.getAttribute('aria-label')===labels[i][1] && el.getAttribute('role')==='menuitem');
+    for (const el of controls) el.click();
+    checks.forkEvents=clicked.length===controls.length && controls.every((el,i)=>
+      el.isConnected && clicked[i]===el && el.dataset.destination===String(i));
+    checks.forkCode=code.textContent==='Fork';
+    menu.remove();
     const before=inject(.62);
     const meter=document.getElementById('ag-context-meter');
     const card=document.getElementById('ag-model-quota-host');
