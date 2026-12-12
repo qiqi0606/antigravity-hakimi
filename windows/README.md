@@ -6,7 +6,7 @@
 
 以下命令说明隔离环境中的流程，均从已生成渲染层的工具根目录运行。
 
-- 在线准备使用 `node windows/official.js`。从官方清单下载到 LocalAppData 下的 HakimiDownloads，核对 SHA-512 和签名并解包，输出版本 ID。不会运行官方安装器。
+- 在线准备使用 `node windows/official.js`。从官方清单下载到 LocalAppData 下的 HakimiDownloads，核对 SHA-512 和签名并解包，输出版本 ID。不会运行官方安装器。已验证的包在暂存完成后写入单槽缓存，旧包遭修改或被占用时保留原文件。`node windows/official.js --cached` 明确仅用本地缓存，`node windows/official.js --local` 只读使用默认安装位置的官方客户端。
 - 离线准备使用 `node windows/deploy.js stage "D:\Trusted Source\Antigravity"`。仅接受可信、获授权的完整 x64 程序目录。签名仅证明 EXE 来源，无法证明外置 ASAR 或 DLL 未遭改动。不要传入个人资料目录。
 - 安装使用 `node windows/deploy.js activate <版本ID>`，或使用 `node windows/deploy.js install "D:\Trusted Source\Antigravity"` 一次执行离线准备和激活。双击桌面“哈基米”快捷方式启动。程序版本在 LocalAppData 的 HakimiDesktop，Electron 参数指向 HakimiProfile。内置服务是否遵守独立资料目录尚待核对。
 - 诊断使用 `node scripts/doctor.js` 或 `node windows/deploy.js doctor`，只读检查签名、目录和 ASAR 摘要、版本、模块入口、同路径进程与配套工具。可用 `node scripts/doctor.js --json --allow-missing` 查看安装前状况，或 `--from <官方程序目录>` 比较指定来源。缺少支持的模块或安装异常均不能证明实际渲染正常。运行时异常请先正常退出，使用 `node windows/deploy.js rollback` 切回上一次激活的版本。首次安装没有上一个版本。遇到文件占用不强杀进程。诊断发现切换中断时，正常退出后用 `node windows/deploy.js recover`，按已写入的安装记录修复快捷方式。安装、更新和换图标共用写锁，遇到冲突请等待当前操作结束。

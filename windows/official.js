@@ -4,45 +4,141 @@ const path = require('node:path');
 const os = require('node:os');
 const {execFileSync} = require('node:child_process');
 const feed = require('../payload/dist/windows-feed');
+const {desktopVersions} = require('../payload/dist/windows-products');
+const {uuid,regular} = require('../payload/dist/windows-state');
 const {guard,checkSignature,main} = require('./deploy');
+const {readCache,verifyInstaller,promote} = require('./cache');
 
-async function acquire() {
-  if (process.platform !== 'win32' || process.arch !== 'x64') throw Error('Windows x64 required');
-  const seven = path.join(process.env.ProgramFiles,'7-Zip','7z.exe');
+function progress(phase,bytes=0,total=0) {
+  if (process.connected) process.send({type:'progress',phase,bytes,total},()=>{});
+  else if (phase!=='download' || !bytes) console.error('Windows stage · '+phase);
+}
+function parseOptions(args) {
+  const options={};
+  for (let i=0;i<args.length;i++) {
+    const key=args[i];
+    if (key==='--cached') options.cached=true;
+    else if (key==='--local') options.local=true;
+    else if (key==='--base' && uuid.test(args[i+1])) options.expectedActive=args[++i];
+    else if (key==='--target' && /^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(args[i+1])) options.target=args[++i];
+    else if (key==='--sha512' && /^[A-Za-z0-9+/]{86}==$/.test(args[i+1])) options.sha512=args[++i];
+    else throw Error('Invalid staging parameters');
+  }
+  if (options.local && (options.cached || options.sha512) || options.sha512 && !options.target) throw Error('Conflicting sources');
+  return options;
+}
+function temporary(root,prefix) {
+  guard(root);
+  const dir=fs.mkdtempSync(path.join(root,prefix));
+  guard(dir);
+  return {
+    dir,remove() {
+      guard(dir);
+      if (path.relative(path.resolve(root),path.dirname(dir)) || !path.basename(dir).startsWith(prefix) ||
+          path.relative(dir,fs.realpathSync(dir))) throw Error('Unexpected staging directory');
+      fs.rmSync(dir,{recursive:true,force:true,maxRetries:2});
+    },
+  };
+}
+function extractInstaller(seven,installer,temp,asset) {
+  const extract = (file,dest,extra=[]) => execFileSync(seven,['x','-y','-o'+dest,file,...extra],
+    {windowsHide:true,stdio:'ignore',timeout:180000});
+  // The installer is only read as an archive. Do not launch setup.
+  extract(installer,temp,['-r','app-64.7z']);
+  const nested = fs.readdirSync(temp,{recursive:true}).filter(p=>path.basename(p)==='app-64.7z');
+  if (nested.length!==1) throw Error('Expected exactly one app-64.7z');
+  const inner=path.join(temp,nested[0]);
+  if (!regular(inner)) throw Error('Missing app-64.7z');
+  const source=path.join(temp,'extracted');
+  if (fs.existsSync(source)) throw Error('Unexpected extracted folder');
+  extract(inner,source);
+  const archive = path.join(source,'resources','app.asar');
+  if (!regular(archive)) throw Error('Incomplete application archive');
+  const {builtinAsar} = require('../payload/dist/asar-engine');
+  const pkg = JSON.parse(builtinAsar.extractFile(archive,'package.json').toString('utf8'));
+  if (pkg.version!==asset.version) throw Error('Version mismatch');
+  return source;
+}
+async function chooseSource(options,cache,latest=feed.latest) {
+  const exact = cache && (!options.target || cache.asset.version===options.target) &&
+    (!options.sha512 || cache.asset.sha512===options.sha512);
+  if (options.cached || (options.target && exact)) {
+    if (!exact) throw Error('没有匹配的缓存安装包');
+    return {...cache,kind:'cache'};
+  }
+  const asset=await latest();
+  if (options.target && asset.version!==options.target || options.sha512 && asset.sha512!==options.sha512) {
+    throw Error('官方版本或摘要已变化，请重新检查更新');
+  }
+  if (cache && cache.asset.version===asset.version && cache.asset.sha512===asset.sha512) {
+    return {file:cache.file,asset,kind:'cache'};
+  }
+  return {asset,kind:'download'};
+}
+
+async function acquire(options={}) {
+  if (process.platform!=='win32' || process.arch!=='x64') throw Error('Windows x64 required');
+  const stage = source=>{
+    progress('pack');
+    return main('stage',source,options);
+  };
+  if (options.local) {
+    const official=desktopVersions();
+    if (!official.officialApp || (options.target && options.target!==official.officialVersion)) throw Error('没有匹配的官方客户端');
+    return stage(official.officialApp);
+  }
+  const seven=path.join(process.env.ProgramFiles,'7-Zip','7z.exe');
   if (!fs.existsSync(seven)) throw Error('需要已安装的 64 位 7-Zip');
-  const asset = await feed.latest();
-  const cache = path.join(process.env.LOCALAPPDATA,'HakimiDownloads');
+  const cache=path.join(process.env.LOCALAPPDATA,'HakimiDownloads');
   guard(cache);
   fs.mkdirSync(cache,{recursive:true});
-  const installer = path.join(cache,'official-x64.exe');
-  guard(installer);
-  if (fs.existsSync(installer) && fs.lstatSync(installer).nlink !== 1) throw Error('Unexpected installer link');
-  const {computeFileSha512Base64} = require('../payload/dist/hakimi-builder');
-  if (!fs.existsSync(installer) || await computeFileSha512Base64(installer) !== asset.sha512) {
-    console.error('Downloading official x64 ' + asset.version);
-    await feed.download(asset,installer);
-  }
-  checkSignature(installer);
-  // Extract the signed installer as data only, never invoke NSIS.
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(),'hakimi-source-'));
-  guard(temp);
-  const source = path.join(temp,'extracted');
-  try {
-    const extract = (file,dest,extra=[]) => execFileSync(seven,['x','-y','-o'+dest,file,...extra],
-      {windowsHide:true,stdio:'ignore',timeout:180000});
-    extract(installer,temp,['-r','app-64.7z']);
-    const nested = fs.readdirSync(temp,{recursive:true}).filter(p => path.basename(p)==='app-64.7z');
-    if (nested.length!==1) throw Error('Expected exactly one app-64.7z');
-    extract(path.join(temp,nested[0]),source);
-    const {builtinAsar} = require('../payload/dist/asar-engine');
-    const pkg = JSON.parse(builtinAsar.extractFile(path.join(source,'resources','app.asar'),'package.json').toString('utf8'));
-    if (pkg.version !== asset.version) throw Error('Version mismatch');
-    main('stage',source);
-  } finally {
-    if (path.dirname(temp) === path.resolve(os.tmpdir()) && path.basename(temp).startsWith('hakimi-source-')) {
-      guard(temp);
-      fs.rmSync(temp,{recursive:true,force:true,maxRetries:2});
+  progress('manifest');
+  let choice = await chooseSource(options,readCache(cache));
+  if (choice.kind==='cache') {
+    progress('cache');
+    try { verifyInstaller(choice.file,choice.asset,checkSignature); }
+    catch (error) {
+      if (options.cached) throw error;
+      choice=await chooseSource({...options,target:choice.asset.version,sha512:choice.asset.sha512},null);
     }
   }
+  const {asset}=choice;
+  const temp = temporary(os.tmpdir(),'hakimi-source-');
+  let incoming=null;
+  try {
+    let installer=choice.file;
+    if (choice.kind==='download') {
+      incoming=temporary(cache,'incoming-');
+      installer=path.join(incoming.dir,'setup.exe');
+      progress('download',0,asset.size);
+      let last=0;
+      await feed.download(asset,installer,(bytes,total)=>{
+        if (Date.now()-last>500 || bytes===asset.size) {
+          progress('download',bytes,asset.size || total);
+          last=Date.now();
+        }
+      });
+      progress('signature');
+      verifyInstaller(installer,asset,checkSignature);
+    }
+    progress('extract');
+    const source=extractInstaller(seven,installer,temp.dir,asset);
+    const result=stage(source);
+    if (incoming) {
+      progress('promote');
+      const stored=promote(cache,installer,asset,checkSignature);
+      if (stored.previousRetained) console.error('Changed or locked previous cache retained');
+    }
+    progress('complete');
+    return result;
+  } finally {
+    try {temp.remove();} finally {incoming?.remove();}
+  }
 }
-if (require.main === module) acquire().catch(error => { console.error(error.message); process.exitCode=1; });
+if (require.main===module) {
+  Promise.resolve().then(()=>acquire(parseOptions(process.argv.slice(2)))).catch(error=>{
+    console.error(error.message);
+    process.exitCode=1;
+  });
+}
+module.exports={acquire,chooseSource,parseOptions,temporary,progress};

@@ -358,9 +358,9 @@ function defaultHttpRequest(targetUrl, options = {}) {
             }
             const dest = path.resolve(options.destFilePath);
             fs.mkdirSync(path.dirname(dest), { recursive: true });
-            const tmp = `${dest}.dl.${process.pid}.${Date.now()}`;
+            const tmp = `${dest}.dl.${process.pid}.${crypto.randomUUID()}`;
             const hash = options.computeSha512 ? crypto.createHash('sha512') : null;
-            const out = fs.createWriteStream(tmp);
+            const out = fs.createWriteStream(tmp, { flags: 'wx' });
             let bytes = 0;
             let settled = false;
             const fail = (err) => {
@@ -372,12 +372,24 @@ function defaultHttpRequest(targetUrl, options = {}) {
             };
             res.on('data', (chunk) => {
               bytes += chunk.length;
+              if (options.maxDownloadBytes && bytes > options.maxDownloadBytes) {
+                fail(new Error('Download size limit exceeded'));
+                res.destroy();
+                return;
+              }
               if (hash) hash.update(chunk);
+              if (typeof options.onDownloadProgress === 'function') {
+                try { options.onDownloadProgress(bytes, Number(res.headers['content-length']) || 0); } catch {}
+              }
             });
             res.on('error', fail);
             out.on('error', fail);
-            out.on('finish', () => {
-              if (settled) return;
+            out.on('close', () => {
+              if (settled) {
+                try { fs.unlinkSync(tmp); } catch {}
+                return;
+              }
+              if (!out.writableFinished) return fail(new Error('Incomplete HTTP download'));
               settled = true;
               try {
                 fs.renameSync(tmp, dest);

@@ -4,13 +4,13 @@ const path = require('node:path');
 const {createHash} = require('node:crypto');
 const {guard,regular} = require('./windows-state');
 
-function digest(file) {
-  const hash = createHash('sha256');
+function digest(file,algorithm='sha256',encoding='hex') {
+  const hash = createHash(algorithm);
   const fd = fs.openSync(file,'r');
   const buf = Buffer.alloc(1024*1024);
   try {
     for (let n; (n=fs.readSync(fd,buf,0,buf.length,null))>0;) hash.update(buf.subarray(0,n));
-    return hash.digest('hex');
+    return hash.digest(encoding);
   } finally { fs.closeSync(fd); }
 }
 function treeDigest(dir,{excludeBuildMeta=true}={}) {

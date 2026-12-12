@@ -116,7 +116,7 @@ function stage(root,source) {
   fs.mkdirSync(path.join(tools,'payload'));
   fs.mkdirSync(path.join(tools,'payload','dist'));
   copyTree(path.resolve(__dirname,'../payload/dist'),path.join(tools,'payload','dist'));
-  for (const file of ['windows/deploy.js','windows/official.js','windows/desktop.ps1','windows/switch.js','windows/observe.js','windows/doctor.js','scripts/doctor.js','scripts/pack-hakimi-asar.js']) {
+  for (const file of ['windows/deploy.js','windows/official.js','windows/cache.js','windows/desktop.ps1','windows/switch.js','windows/observe.js','windows/doctor.js','scripts/doctor.js','scripts/pack-hakimi-asar.js']) {
     fs.copyFileSync(path.resolve(__dirname,'..',file),path.join(tools,file));
   }
   const stamp = path.join(__dirname,'commit.txt');
