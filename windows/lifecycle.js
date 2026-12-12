@@ -16,8 +16,13 @@ if (process.platform !== 'win32' || env.GITHUB_ACTIONS !== 'true' || env.RUNNER_
 const root = path.join(env.LOCALAPPDATA,'HakimiDesktop');
 const cache = path.join(env.LOCALAPPDATA,'HakimiDownloads');
 const profile=path.join(env.LOCALAPPDATA,'HakimiProfile');
-const defaults=['antigravity','antigravity-cli'].map(name=>path.join(env.USERPROFILE,'.gemini',name));
-function defaultDataAbsent() { return defaults.every(p=>!fs.existsSync(p)); }
+const {observeDefaults,allAbsent}=require('./profile-observation');
+function sampleDefaults(phase) {
+  const row=observeDefaults(env,phase);
+  report.defaultLocations.push(row);
+  save();
+  return allAbsent(row);
+}
 function preferenceWritten(expected) {
   try {
     const file=path.join(profile,'antigravity-data','custom_plan_v1.json');
@@ -26,7 +31,7 @@ function preferenceWritten(expected) {
     return JSON.parse(fs.readFileSync(file,'utf8')).uiPreferences?.quotaDisplayMode===expected;
   } catch { return false; }
 }
-const report={authenticated:false,source:'official-download',crossVersion:false,officialInstalledCoexistence:false,steps:[],windows:[],deployment:{actions:[]}};
+const report={authenticated:false,source:'official-download',crossVersion:false,officialInstalledCoexistence:false,defaultLocations:[],steps:[],windows:[],deployment:{actions:[]}};
 const logFile=path.resolve('artifacts/verify/ci/lifecycle.json');
 function save() { fs.writeFileSync(logFile,JSON.stringify(report,null,2)); }
 function step(name) {
@@ -98,7 +103,7 @@ async function launch(id,mode) {
       sample.cleanClose=true;
       sample.preferenceWritten=(mode==='exercise' && sample.interaction?.toggled && preferenceWritten('remaining')) ||
         (mode==='restore' && sample.interaction?.restored && preferenceWritten('used')) || false;
-      report.defaultDataUntouched=report.defaultDataUntouched && defaultDataAbsent();
+      if (!sampleDefaults(mode+'Closed')) throw Error('Unexpected default profile after window close');
     } finally {proc.unref();save();}
   }
   return sample.interaction;
@@ -113,6 +118,7 @@ function activate(action,expected,input,target) {
 }
 async function run() {
   assert.ok(!fs.existsSync(root) && !fs.existsSync(profile) && !fs.existsSync(cache),'Requires empty environment');
+  assert.ok(sampleDefaults('before'),'Unexpected default profile before staging');
   step('Isolated environment confirmed');
   execFileSync(process.execPath,[path.join(__dirname,'official.js')],{stdio:'inherit',timeout:420000});
   const ids = fs.readdirSync(root).filter(id=>/^[0-9a-f-]{36}$/.test(id));
@@ -132,8 +138,7 @@ async function run() {
   report.doctor={ok:doctor.ok,checks:doctor.checks.map(({id,level})=>({id,level}))};
   save();
   report.profileInitiallyAbsent=!fs.existsSync(profile);
-  report.defaultDataUntouched=defaultDataAbsent();
-  assert.ok(report.profileInitiallyAbsent && report.defaultDataUntouched,'Unexpected existing application data');
+  assert.ok(sampleDefaults('staged') && report.profileInitiallyAbsent,'Unexpected existing application data');
   save();
   let one={},two={};
   for (let index=0;index<2;index++) {
@@ -182,7 +187,7 @@ async function run() {
   report.deployment.profileRetained=fs.existsSync(profile);
   if (!report.windowFailure) assert.ok(report.deployment.profileRetained);
   step('Both managed versions removed. Isolated profile and verified source preserved.');
-  report.defaultDataUntouched=report.defaultDataUntouched && defaultDataAbsent();
+  assert.ok(sampleDefaults('uninstalled'),'Unexpected default profile after uninstall');
   report.deploymentComplete=!report.windowFailure && doctor.ok;
   report.rendererGate=desktopGate(report);
   report.lifecycleComplete=report.rendererGate.observed;

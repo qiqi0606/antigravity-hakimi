@@ -123,6 +123,10 @@ function commandGate(plan,report) {
       issues.push(expected.id);
       continue;
     }
+    if (expected.kind==='signed-source-window-attempt') {
+      const {observedAt,runnerChecks}=require('./profile-observation');
+      if (!observedAt(report.runnerDefaults,runnerChecks)) issues.push('runnerProfile');
+    }
     if (expected.kind==='synthetic-layout' && !require('./layout-evidence').layoutGate(report.layout)) {
       issues.push('syntheticScreenshots');
     }
@@ -150,6 +154,8 @@ function rawEvidence(plan,report,folder) {
   check('lifecycle.json',()=>!!report.desktop && isDeepStrictEqual(json('lifecycle.json'),report.desktop));
   for (const [index,task] of plan.commands.entries()) {
     const row=report.commands[index];
+    if (task.kind==='signed-source-window-attempt') check('runner-profile.json',()=>
+      isDeepStrictEqual(json('runner-profile.json'),report.runnerDefaults));
     if (task.kind==='synthetic-layout') check('screenshots',()=>{
       const {readLayout,layoutGate}=require('./layout-evidence');
       const observed=readLayout(folder);

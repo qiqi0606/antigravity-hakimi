@@ -1,6 +1,10 @@
 'use strict';
 // Synthetic records for negative evidence validation only. They never enter
 // lifecycle.json, an upload step or the actual Windows qualification process.
+function profileFixture(phases) {
+  return phases.map(phase=>({phase,desktopAbsent:true,cliAbsent:true,roamingAbsent:true,
+    localAbsent:true,installationAbsent:true}));
+}
 function desktopFixture() {
   const sample=mode=>({
     mode,spawned:true,responding:true,cleanClose:true,closeExitCode:0,
@@ -16,7 +20,8 @@ function desktopFixture() {
   const actions=[['activate','initial'],['activate','cached'],['rollback','initial'],['uninstall','none']]
     .map(([action,target])=>({action,target,verified:true}));
   return {
-    deploymentComplete:true,lifecycleComplete:true,profileInitiallyAbsent:true,defaultDataUntouched:true,
+    deploymentComplete:true,lifecycleComplete:true,profileInitiallyAbsent:true,
+    defaultLocations:profileFixture(['before','staged','exerciseClosed','restoreClosed','uninstalled']),
     doctor:{ok:true,checks},
     deployment:{actions,sameVersionCache:true,cacheAndOriginalIntact:true,managedVersionsRemoved:true,profileRetained:true},
     interactions:{meter:true,tokens:true,quota:true,defaultUsed:true,panel:true,preferenceSurvivesRestart:true},
@@ -31,4 +36,4 @@ function layoutFixture() {
     screenshot:{width:1440,height:960,bytes:1024,sha256:String(index+1).repeat(64)},
   }));
 }
-module.exports={desktopFixture,layoutFixture};
+module.exports={desktopFixture,layoutFixture,profileFixture};

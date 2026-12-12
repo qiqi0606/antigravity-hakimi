@@ -9,6 +9,7 @@ const {createHash} = require('node:crypto');
 const {tapResult} = require('./ci-policy');
 const {verificationPlan,commandGate,rawEvidence}=require('./qualification');
 const {readLayout,layoutGate,captures}=require('./layout-evidence');
+const {observeDefaults,allAbsent,observedAt,runnerChecks}=require('./profile-observation');
 const {tapCases,caseCoverage,featureEvidence,desktopGate}=require('./evidence');
 const env=process.env;
 if (process.platform!=='win32' || process.arch!=='x64' || env.GITHUB_ACTIONS!=='true' ||
@@ -110,6 +111,18 @@ function run(id,args,{timeout=150000,plan,kind='tool',requiresBuild=false}={}) {
     snapshot();
     return false;
   }
+  const desktop=kind==='signed-source-window-attempt';
+  if (desktop) {
+    // Only the enclosing process observes the real runner profile. Its
+    // original location is not forwarded to the desktop or uploaded.
+    report.runnerDefaults=[observeDefaults(env,'before')];
+    write('runner-profile.json',report.runnerDefaults);
+    if (!allAbsent(report.runnerDefaults[0])) {
+      entry.reason='runner_profile_not_empty_or_inaccessible';
+      snapshot();
+      return false;
+    }
+  }
   const start=Date.now();
   try {
     const result = spawnSync(process.execPath,args,{cwd:base,env:isolatedEnv(id),encoding:'utf8',timeout,
@@ -134,6 +147,14 @@ function run(id,args,{timeout=150000,plan,kind='tool',requiresBuild=false}={}) {
   } catch (error) {
     entry.status='failed';
     entry.error=error.code || 'execution_error';
+  }
+  if (desktop) {
+    report.runnerDefaults.push(observeDefaults(env,'after'));
+    write('runner-profile.json',report.runnerDefaults);
+    if (!observedAt(report.runnerDefaults,runnerChecks)) {
+      entry.status='failed';
+      entry.reason='runner_profile_changed_or_inaccessible';
+    }
   }
   entry.ms=Date.now()-start;
   console.log(id,entry.status,'exit',entry.exit,'ms',entry.ms,entry.error||'');

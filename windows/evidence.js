@@ -65,7 +65,8 @@ function desktopGate(report) {
       item.spawned===true && item.responding===true && item.cleanClose===true &&
       item.closeExitCode===0 && item.isolatedDirectories===true && item.noProfileOverrides===true &&
       item.preferenceWritten===true && item.interaction?.available===true);
-  if (report?.profileInitiallyAbsent!==true || report?.defaultDataUntouched!==true) missing.push('profileIsolation');
+  const {observedAt,checkpoints}=require('./profile-observation');
+  if (report?.profileInitiallyAbsent!==true || !observedAt(report?.defaultLocations,checkpoints)) missing.push('profileIsolation');
   if (!pair) missing.push('twoObservableWindows');
   const checks=report?.doctor?.checks;
   const installed=['tree','header','version','vendor_signature','worker','tools','meter','language',

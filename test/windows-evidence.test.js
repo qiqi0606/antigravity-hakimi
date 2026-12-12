@@ -35,7 +35,8 @@ test('window response alone cannot qualify a Windows source update',()=>{
   }
   for (const broken of [null,{}, {...complete,windows:[]},{...complete,windows:[observed]},
     {...complete,deploymentComplete:false},{...complete,windows:[observed,{...observed,interaction:{available:false}}]},
-    {...complete,profileInitiallyAbsent:false},{...complete,defaultDataUntouched:false},
+    {...complete,profileInitiallyAbsent:false},{...complete,defaultLocations:[]},
+    {...complete,defaultLocations:complete.defaultLocations.map((r,i)=>i===2?{...r,desktopAbsent:false}:r)},
     {...complete,windows:[observed,{...restored,preferenceWritten:false}]},
     {...complete,windows:[{...observed,noProfileOverrides:false},restored]},
     {...complete,windows:[observed,observed]},
@@ -111,4 +112,29 @@ test('Windows layout records bind the exact PNG bytes and reject a missing or tr
   assert.equal(readLayout(folder)[0],null);
   fs.writeFileSync(image,png.subarray(0,-1));
   assert.equal(readLayout(folder)[0],null);
+});
+
+test('Windows profile evidence requires both isolated and runner checkpoints without emitting personal paths',()=>{
+  const {observeDefaults,observedAt,checkpoints,runnerChecks,names}=require('../windows/profile-observation');
+  const path=require('node:path');
+  const home=path.resolve('private-runner-home');
+  const env={USERPROFILE:home,APPDATA:path.join(home,'roaming'),LOCALAPPDATA:path.join(home,'local')};
+  const observe=(phase,inspect=()=>null)=>observeDefaults(env,phase,inspect);
+  const rows=checkpoints.map(phase=>observe(phase));
+  assert.equal(observedAt(rows,checkpoints),true);
+  assert.equal(observedAt(rows,runnerChecks),false);
+  assert.equal(observedAt([...rows].reverse(),checkpoints),false);
+  assert.equal(JSON.stringify(rows).includes('private-runner-home'),false);
+  for (const field of names) {
+    const changed=structuredClone(rows);
+    changed[2][field]=false;
+    assert.equal(observedAt(changed,checkpoints),false);
+  }
+  const existing=observe('after',file=>file===path.join(home,'.gemini','antigravity') ? {} : null);
+  assert.equal(existing.desktopAbsent,false);
+  assert.equal(existing.cliAbsent,true);
+  assert.equal(observedAt([rows[0],existing],runnerChecks),false);
+  assert.equal(observedAt([rows[0],observe('after')],runnerChecks),true);
+  const denied=observe('after',()=>{throw Error('inaccessible');});
+  assert.equal(observedAt([rows[0],denied],runnerChecks),false);
 });

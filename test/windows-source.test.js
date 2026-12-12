@@ -41,6 +41,7 @@ function fixture(t) {
   const report={ok:true,commit:source,ref:branch,rendererCurrent:true,
     rendererSha256:tools.sha256['payload/dist/meter-renderer.js'],rendererBuilt:true,commands,
     layout:require('./helpers/windows-observations').layoutFixture(),
+    runnerDefaults:require('./helpers/windows-observations').profileFixture(['before','after']),
     excluded:plan.excluded,missingSuites:[],powershellSyntax:plan.powershell.map(script=>({script,ok:true,errors:[]})),
     run:'https://github.com/'+repo+'/actions/runs/42/attempts/1',
     desktop:{revision:source,...require('./helpers/windows-observations').desktopFixture()}};
@@ -77,7 +78,7 @@ test('only a confirmed Windows push with current renderer and real desktop inter
   }
   for (const bad of [{ok:false},{rendererCurrent:false},{commands:[]},{commands:[{status:'not_run',exit:null}]},
     {commands:[{status:'ok',exit:0}]},{commands:report.commands.slice(1)},{missingSuites:['windows-deploy']},
-    {run:'another-job'},{powershellSyntax:[]},{excluded:[]},{rendererBuilt:false},
+    {run:'another-job'},{powershellSyntax:[]},{runnerDefaults:[]},{excluded:[]},{rendererBuilt:false},
     {desktop:{...report.desktop,lifecycleComplete:false}},
     {desktop:{...report.desktop,interactions:{}}},{rendererSha256:'0'.repeat(64)}]) {
     assert.throws(()=>buildRecord(profile,{...report,...bad},env));
