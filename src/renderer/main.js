@@ -1323,6 +1323,12 @@
       const nextPlanEmail = payload.planStatus?.email || '';
       const nextPlanTier = payload.planStatus?.tierName || '';
       const nextPlanFallback = Boolean(payload.planStatus?.isArchiveFallback);
+      if (state.windowsReceipts && !prevPlanFallback && !nextPlanFallback && prevPlanEmail &&
+          String(nextPlanEmail).trim().toLowerCase() !== String(prevPlanEmail).trim().toLowerCase()) {
+        state.windowsReceipts = null;
+        state.generation++;
+        state.route = null;
+      }
       if (
         !nextPlanFallback &&
         (nextPlanEmail !== prevPlanEmail || nextPlanTier !== prevPlanTier || prevPlanFallback) &&
@@ -1396,12 +1402,14 @@
 
 
   async function recordModelCallsRemote(calls) {
-    if (!calls || !calls.length) return;
+    if (!calls || !calls.length) return false;
     let changed = false;
+    let accepted = false;
     const hasFinalCall = calls.some(c => c?.status === 'final' && !c?.isHydratedBackfill);
     try {
       if (typeof window !== 'undefined' && typeof window.contextMeterAPI?.recordCalls === 'function') {
         const res = await window.contextMeterAPI.recordCalls(calls);
+        accepted = res?.ok === true;
         if (res && res.ok === false) {
           console.warn('Context Meter: 记录调用入账失败', res.error);
         } else if (res?.changed) {
@@ -1418,6 +1426,7 @@
           console.warn(`Context Meter: 实时通道 record-calls 响应异常 HTTP ${resp.status}`);
         } else {
           const res = await resp.json().catch(() => null);
+          accepted = res?.ok === true;
           if (res && res.ok === false) {
             console.warn('Context Meter: 实时通道 record-calls 失败', res.error);
           } else if (res?.changed) {
@@ -1431,6 +1440,7 @@
     } catch (err) {
       console.warn('Context Meter: 调用入账发生异常', err);
     }
+    return accepted;
   }
 
   async function restoreSettingsFromHost() {
@@ -2150,12 +2160,60 @@
     renderCacheSummarySection(d);
   }
 
+  // Keep only metadata for the active Windows conversation. Retain failures
+  // outside the host's three-row lookback until the next successful receipt.
+  function queueWindowsReceipts(calls, generation, hostId) {
+    if (state.disposed || generation !== state.generation || route() !== state.route ||
+        (getRemoteSshMeta()?.hostId ?? null) !== hostId) return;
+    let queue = state.windowsReceipts;
+    if (!queue || queue.generation !== generation || queue.hostId !== hostId) {
+      queue = {generation,hostId,pending:new Map(),accepted:new Map(),busy:false,retryAt:0,delay:REQUEST_POLL_VISIBLE_MS};
+      state.windowsReceipts = queue;
+    }
+    function score(call) {
+      const output = Number(call.outputTokens) || 0;
+      const total = (Number(call.inputTokens) || 0) + output + (Number(call.cacheReadTokens ?? call.cacheTokens) || 0);
+      return {output,total};
+    }
+    for (const call of calls) {
+      if (call?.status !== 'final' || !call.callId) continue;
+      const current = score(call);
+      const previous = queue.pending.get(call.callId)?.score || queue.accepted.get(call.callId);
+      if (!previous || current.output > previous.output ||
+          (current.output === previous.output && current.total > previous.total)) {
+        queue.pending.set(call.callId,{call,score:current});
+      }
+    }
+    if (!queue.pending.size || queue.busy || Date.now() < queue.retryAt) return;
+    queue.busy = true;
+    const batch = Array.from(queue.pending.values());
+    void recordModelCallsRemote(batch.map(item=>item.call)).then(accepted=>{
+      if (state.disposed || generation !== state.generation || state.windowsReceipts !== queue) return;
+      queue.busy = false;
+      if (!accepted) {
+        queue.retryAt = Date.now()+queue.delay;
+        queue.delay = Math.min(queue.delay*2,60000);
+        return;
+      }
+      queue.delay = REQUEST_POLL_VISIBLE_MS;
+      queue.retryAt = 0;
+      for (const item of batch) {
+        const id = item.call.callId;
+        queue.accepted.set(id,item.score);
+        if (queue.pending.get(id) === item) queue.pending.delete(id);
+      }
+      if (queue.pending.size) queueWindowsReceipts([],generation,hostId);
+    });
+  }
+
   async function requestPoll(generation, id) {
     state.requestBusy = true;
     const controller = new AbortController(); state.controllers.add(controller);
     let timeout = null;
     try {
       const offset = Math.max(0, state.count - 3);
+      const windowsHistory = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
+      const requestHost = windowsHistory ? (getRemoteSshMeta()?.hostId ?? null) : null;
       let data = null;
       const hasIpcMeta = typeof window !== 'undefined' && typeof window.contextMeterAPI?.getSessionMetadata === 'function';
       if (hasIpcMeta) {
@@ -2199,9 +2257,9 @@
         data = await response.json();
       }
       if (generation !== state.generation || state.disposed) return;
+      if (windowsHistory && requestHost !== (getRemoteSshMeta()?.hostId ?? null)) return;
       const rows = data.generatorMetadata || [];
       const isInitialRouteHydration = !state.routeHydrated && offset === 0;
-      const windowsHistory = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
       // A successful empty poll establishes a baseline for a new Windows chat.
       if (rows.length > 0 || (windowsHistory && Array.isArray(data.generatorMetadata))) state.routeHydrated = true;
       state.count = rows.length ? offset + rows.length : 0;
@@ -2241,7 +2299,9 @@
       }
       const parsedCalls = parsedEntries.map(entry => entry.call);
       state.sessionCalls = Array.from(state.sessionCallsMap.values());
-      if (parsedCalls.length) {
+      if (windowsHistory) {
+        queueWindowsReceipts(parsedCalls,generation,requestHost);
+      } else if (parsedCalls.length) {
         if (!state.reportedFinalCallIds) state.reportedFinalCallIds = new Set();
         if (!state.reportedFinalCallOutputs) state.reportedFinalCallOutputs = new Map();
         const callsToReport = [];
@@ -2288,7 +2348,11 @@
       renderModelQuota();
     }
     const id = route();
-    if (id !== state.route) {
+    const windowsHost = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform)
+      ? (getRemoteSshMeta()?.hostId ?? null) : null;
+    if (id !== state.route || windowsHost !== (state.windowsHost ?? null)) {
+      state.windowsHost = windowsHost;
+      state.windowsReceipts = null;
       for (const controller of state.controllers) controller.abort(); state.controllers.clear(); state.generation++;
       if (state.sessionCallsMap) state.sessionCallsMap.clear();
       if (state.reportedFinalCallIds) state.reportedFinalCallIds.clear();
@@ -2467,6 +2531,7 @@
     snapshot: () => ({ route: state.route, count: state.count, latest: state.latest, requestError: state.requestError, layoutMode: state.layoutMode, sessionCalls: state.sessionCalls }),
     dispose() {
       state.disposed = true;
+      state.windowsReceipts = null;
       for (const controller of state.controllers) controller.abort();
       clearInterval(timer);
       if (topbarTipFeedbackTimer) {

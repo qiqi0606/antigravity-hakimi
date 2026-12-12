@@ -2223,6 +2223,7 @@ test('isHydratedBackfill excludes bulk historical conversation replay from quota
     const recordedBatches = [];
     let tickFn = null;
     let pollStep = 0;
+    let acknowledge;
     const makeRow = (id, outTok) => ({
       chatModel: {
         modelDisplayName: 'Gemini 4 Neon (XHigh)',
@@ -2325,6 +2326,15 @@ test('isHydratedBackfill excludes bulk historical conversation replay from quota
           ]} };
           if (pollStep === 6) return { ok:true, data:{generatorMetadata:[]} };
           if (pollStep === 7) return { ok:true, data:{generatorMetadata:[makeRow('first-turn', 6)]} };
+          if ([8,9,11,14,15].includes(pollStep)) {
+            const row=makeRow(pollStep>=14?'in-flight':'cache-only',4);
+            row.chatModel.usage.inputTokens=15;
+            row.chatModel.usage.cacheReadTokens=[8,14].includes(pollStep)?0:5;
+            return {ok:true,data:{generatorMetadata:[row]}};
+          }
+          if (pollStep === 10) return {ok:true,data:{generatorMetadata:[]}};
+          if (pollStep === 12) return {ok:true,data:{generatorMetadata:[makeRow('failed-on-old-page',7)]}};
+          if (pollStep === 13) return {ok:true,data:{generatorMetadata:[makeRow('new-page',8)]}};
           return {
             ok: true,
             data: {
@@ -2334,6 +2344,8 @@ test('isHydratedBackfill excludes bulk historical conversation replay from quota
         },
         recordCalls: async (batch) => {
           recordedBatches.push(batch);
+          if (pollStep===9 || pollStep===12) return {ok:false,error:'offline fixture'};
+          if (pollStep===14) return new Promise(resolve=>{acknowledge=resolve;});
           return { ok: true, changed: true };
         },
       },
@@ -2391,6 +2403,23 @@ test('isHydratedBackfill excludes bulk historical conversation replay from quota
       await poll(7);
       assert.equal(recordedBatches[5][0].callId,'first-turn');
       assert.equal(recordedBatches[5][0].isHydratedBackfill,undefined);
+      await poll(8);
+      await poll(9);
+      await poll(10); // Retry the failed correction even outside the host lookback.
+      await poll(11); // Acknowledged sample must not be sent again.
+      assert.equal(recordedBatches.length,9);
+      assert.deepEqual(recordedBatches.slice(6).map(batch=>batch[0].cacheReadTokens),[0,5,5]);
+      assert.ok(recordedBatches.slice(6).every(batch=>batch[0].callId==='cache-only' &&
+        !batch[0].isHydratedBackfill && batch[0].outputTokens===4));
+      await poll(12);
+      await poll(13,'cccccccc-2222-3333-4444-555555555555');
+      assert.deepEqual(Array.from(recordedBatches[10], c=>c.callId),['new-page']);
+      await poll(14);
+      await poll(15);
+      assert.equal(recordedBatches.length,12);
+      acknowledge({ok:true,changed:true});
+      await new Promise(r=>setImmediate(r));
+      assert.deepEqual(recordedBatches.slice(11).map(batch=>batch[0].cacheReadTokens),[0,5]);
     } finally {
       Date.now = origNow;
     }
