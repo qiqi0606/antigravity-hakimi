@@ -4,6 +4,11 @@ const path = require('node:path');
 const {guard} = require('./windows-state');
 const {localDirectory} = require('./windows-local');
 
+// Keep the default CLI transcript source read-only and independent from the
+// archive destination. Renderer options and inherited AG_CLI_DIR do not
+// select the source inside the desktop application.
+let initializedSources=null;
+function historySources() { return initializedSources; }
 function initialize(app = require('electron').app, env = process.env) {
   if (!localDirectory(env.LOCALAPPDATA)) throw Error('LocalAppData unavailable');
   const base = fs.realpathSync(env.LOCALAPPDATA);
@@ -22,6 +27,8 @@ function initialize(app = require('electron').app, env = process.env) {
   app.setAppUserModelId('Hakimi.Desktop');
   env.AG_METER_STATE_DIR = meter;
   env.AG_DIR = ag;
+  const home=env.USERPROFILE || require('node:os').homedir();
+  initializedSources=Object.freeze({agDir:ag,agCliDir:path.join(home,'.gemini','antigravity-cli')});
   return profile;
 }
-module.exports = {initialize};
+module.exports = {initialize,historySources};

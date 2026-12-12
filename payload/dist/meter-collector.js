@@ -2074,8 +2074,12 @@ async function collectTokenHistoryAsync(options = {}) {
   const thisScanSeq = ++currentScanSequence;
   const runner = (async () => {
     const home = process.env.USERPROFILE || os.homedir();
-  const agDir = options.agDir || process.env.AG_DIR || path.join(home, '.gemini', 'antigravity');
-  const agCliDir = options.agCliDir || process.env.AG_CLI_DIR || path.join(home, '.gemini', 'antigravity-cli');
+  const localWindows = process.platform === 'win32' ? require('./windows-local') : null;
+  const fixedSources = localWindows && require('./windows-profile').historySources();
+  const agDir = fixedSources?.agDir || options.agDir || process.env.AG_DIR || path.join(home, '.gemini', 'antigravity');
+  const agCliDir = fixedSources?.agCliDir || options.agCliDir || process.env.AG_CLI_DIR || path.join(home, '.gemini', 'antigravity-cli');
+  const sourceDirExists = dir => localWindows ? localWindows.localDirectory(dir) : fs.existsSync(dir);
+  const sourceFileExists = file => localWindows ? localWindows.localFile(file) : fs.existsSync(file);
 
   const brainDir = path.join(agDir, 'brain');
   const convDir = path.join(agDir, 'conversations');
@@ -2130,12 +2134,13 @@ async function collectTokenHistoryAsync(options = {}) {
   const scanSessionDir = (dir, isCli = false) => {
     let count = 0;
     try {
-      if (!fs.existsSync(dir)) return 0;
+      if (!sourceDirExists(dir)) return 0;
       for (const name of fs.readdirSync(dir)) {
         if (isCompanionOrTempFile(name)) continue;
         if (!name.endsWith('.pb') && !name.endsWith('.db')) continue;
         const p = path.join(dir, name);
         try {
+          if (localWindows && !sourceFileExists(p)) continue;
           const st = fs.statSync(p);
           if (st.isFile()) {
             count++;
@@ -2149,7 +2154,7 @@ async function collectTokenHistoryAsync(options = {}) {
   };
 
   desktopPbCount = scanSessionDir(convDir, false);
-  if (fs.existsSync(path.join(agCliDir, 'conversations'))) {
+  if (sourceDirExists(path.join(agCliDir, 'conversations'))) {
     cliPbCount = scanSessionDir(path.join(agCliDir, 'conversations'), true);
   }
 
@@ -2160,7 +2165,7 @@ async function collectTokenHistoryAsync(options = {}) {
   const walkTranscripts = (dir, sourceName, depth = 0) => {
     if (depth > 4) return;
     try {
-      if (!fs.existsSync(dir)) return;
+      if (!sourceDirExists(dir)) return;
       const normDir = path.resolve(dir);
       if (visitedRealDirs.has(normDir)) return;
       visitedRealDirs.add(normDir);
@@ -2169,6 +2174,7 @@ async function collectTokenHistoryAsync(options = {}) {
         if (TRANSCRIPT_SKIP_DIRS.has(entry.name)) continue;
         const fullPath = path.join(dir, entry.name);
         if (entry.isSymbolicLink()) {
+          if (localWindows) continue;
           try {
             const realTarget = fs.realpathSync(fullPath);
             const st = fs.statSync(realTarget);
@@ -2185,18 +2191,18 @@ async function collectTokenHistoryAsync(options = {}) {
             const stdLogPath = path.join(fullPath, '.system_generated', 'logs', 'transcript.jsonl');
             const directLogPath = path.join(fullPath, 'transcript.jsonl');
             let matchedFast = false;
-            if (fs.existsSync(stdLogPath)) {
+            if (sourceFileExists(stdLogPath)) {
               transcriptJobs.push({ path: stdLogPath, source: sourceName });
               matchedFast = true;
             }
-            if (fs.existsSync(directLogPath)) {
+            if (sourceFileExists(directLogPath)) {
               transcriptJobs.push({ path: directLogPath, source: sourceName });
               matchedFast = true;
             }
             if (matchedFast) continue;
           }
           walkTranscripts(fullPath, sourceName, depth + 1);
-        } else if (entry.name === 'transcript.jsonl') {
+        } else if (entry.name === 'transcript.jsonl' && (!localWindows || sourceFileExists(fullPath))) {
           transcriptJobs.push({ path: fullPath, source: sourceName });
         }
       }
@@ -2204,7 +2210,7 @@ async function collectTokenHistoryAsync(options = {}) {
   };
 
   walkTranscripts(brainDir, 'desktop');
-  if (fs.existsSync(path.join(agCliDir, 'brain'))) {
+  if (sourceDirExists(path.join(agCliDir, 'brain'))) {
     walkTranscripts(path.join(agCliDir, 'brain'), 'cli');
   }
 
@@ -2222,6 +2228,7 @@ async function collectTokenHistoryAsync(options = {}) {
       await new Promise(resolve => setImmediate(resolve));
     }
     try {
+      if (localWindows && !sourceFileExists(job.path)) continue;
       const st = fs.statSync(job.path);
       const cachedFile = transcriptFileCache.get(job.path);
       let fileRecords = null;
@@ -2544,7 +2551,7 @@ async function collectTokenHistoryAsync(options = {}) {
         transcriptsCount: transcriptJobs.filter(j => j.source === 'desktop').length
       },
       cli: {
-        dirExists: fs.existsSync(agCliDir),
+        dirExists: sourceDirExists(agCliDir),
         conversationsCount: cliPbCount,
         transcriptsCount: transcriptJobs.filter(j => j.source === 'cli').length
       },
