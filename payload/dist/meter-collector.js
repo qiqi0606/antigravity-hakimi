@@ -1988,7 +1988,8 @@ async function collectTokenHistoryAsync(options = {}) {
     if (remoteLive) {
       const customSettingsAll = loadCustomPlanSettings(agDir);
       const currentAccountKey = remoteLive?.email || null;
-      const currentCustom = resolveAccountCustomPlan(customSettingsAll, currentAccountKey);
+      const currentCustom = process.platform === 'win32' && !currentAccountKey
+        ? null : resolveAccountCustomPlan(customSettingsAll, currentAccountKey);
       const effectivePlanStatus = resolveEffectivePlanStatus(remoteLive, currentCustom, {
         cachedLivePlan: null,
         currentEmail: currentAccountKey

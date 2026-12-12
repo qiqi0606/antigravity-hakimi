@@ -119,8 +119,20 @@ function getMeterSource(options = {}) {
   }
 }
 
+function windowsViewAdapter() {
+  return {
+    mainView:getWindowWebContents, senderBackend:getRemoteBackendForSender, windowBackend:getRemoteBackendForWindow,
+    defaultSession:require('electron').session.defaultSession,
+    isRemoteSession(session) {
+      try { return require('./remote/remoteWindowSecurity').isRemoteSession?.(session); } catch { return false; }
+    }
+  };
+}
+
 function isLocalMainFrameSender(event) {
   try {
+    if (ipcMain && process.platform === 'win32' &&
+        !require('./windows-sender').accepts(event,windowsViewAdapter())) return null;
     const rawUrl = event?.senderFrame?.url || event?.sender?.getURL?.() || '';
     const url = new URL(rawUrl);
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
@@ -256,7 +268,8 @@ async function handleToggleModule(event, moduleName, enable, extraOpts = {}) {
       status: 'install_failed',
       data: cfg,
       disk,
-      error: '主程序钩子缺失，请重新运行 bash ./build-hakimi.sh 重建 哈基米.app',
+      error: process.platform === 'win32' ? '缺少程序模块，请重新安装独立 Windows 客户端'
+        : '主程序钩子缺失，请重新运行 bash ./build-hakimi.sh 重建 哈基米.app',
       restartRequired: false
     };
   } catch (e) {
@@ -369,6 +382,7 @@ function registerIpcOnce() {
   });
 
   ipcMain.handle('context-meter:sync-overlay', async (event, options) => {
+    if (process.platform === 'win32' && !isLocalMainFrameSender(event)) return {ok:false};
     try {
       const targetWin = resolveTargetWindow(event.sender);
       if (!targetWin || targetWin.isDestroyed?.()) return { ok: false };
@@ -453,15 +467,15 @@ function registerIpcOnce() {
     }
   });
 
-  ipcMain.handle('context-meter:code-run-cwd', handleCodeBlockCwd);
-  ipcMain.handle('context-meter:code-run', handleCodeBlockRun);
-  ipcMain.handle('context-meter:code-run-stop', handleCodeBlockRunStop);
+  ipcMain.handle('context-meter:code-run-cwd', (event, payload) => handleCodeBlockCwd(event, payload));
+  ipcMain.handle('context-meter:code-run', (event, payload) => handleCodeBlockRun(event, payload));
+  ipcMain.handle('context-meter:code-run-stop', (event, payload) => handleCodeBlockRunStop(event, payload));
 
-  ipcMain.handle('context-meter:file-apps', handleFileAppsList);
-  ipcMain.handle('context-meter:file-reveal', handleFileReveal);
-  ipcMain.handle('context-meter:file-open-with', handleFileOpenWith);
-  ipcMain.handle('context-meter:file-copy', handleFileCopy);
-  ipcMain.handle('context-meter:file-resolve', handleFileResolve);
+  ipcMain.handle('context-meter:file-apps', event => handleFileAppsList(event));
+  ipcMain.handle('context-meter:file-reveal', (event, payload) => handleFileReveal(event, payload));
+  ipcMain.handle('context-meter:file-open-with', (event, payload) => handleFileOpenWith(event, payload));
+  ipcMain.handle('context-meter:file-copy', (event, payload) => handleFileCopy(event, payload));
+  ipcMain.handle('context-meter:file-resolve', (event, payload) => handleFileResolve(event, payload));
 
   ipcMain.handle('context-meter:cli-unlock-status', async (event, options) => {
     const url = isLocalMainFrameSender(event);
@@ -492,7 +506,12 @@ function registerIpcOnce() {
     }
   });
 
-  ipcMain.handle('context-meter:restart-host', handleRestartHost);
+  ipcMain.handle('context-meter:restart-host', event => {
+    if (process.platform === 'win32' && getRemoteBackendForSender(event?.sender)) {
+      return {ok:false,supported:false,error:'请在本机窗口重启客户端'};
+    }
+    return handleRestartHost(event);
+  });
 
   ipcMain.handle('context-meter:network-settings', handleNetworkSettings);
   ipcMain.handle('context-meter:sleep-blocker-settings', handleSleepBlockerSettings);
@@ -526,6 +545,7 @@ function registerIpcOnce() {
     const url = isLocalMainFrameSender(event);
     if (!url) throw new Error('仅允许本机主聊天窗口');
     try {
+      if (process.platform === 'win32') return {ok:false,supported:false,error:'Windows 请通过客户端重启服务'};
       const { restartLanguageServers } = require('./meter-enhance');
       return restartLanguageServers();
     } catch (e) {
@@ -533,12 +553,19 @@ function registerIpcOnce() {
     }
   });
 
-  ipcMain.handle('context-meter:modules-status', handleModulesStatus);
-  ipcMain.handle('context-meter:toggle-module', handleToggleModule);
+  ipcMain.handle('context-meter:modules-status', (event, customAsar) =>
+    handleModulesStatus(event, process.platform === 'win32' ? null : customAsar));
+  ipcMain.handle('context-meter:toggle-module', (event, name, enabled, input) => {
+    if (process.platform !== 'win32') return handleToggleModule(event,name,enabled,input);
+    if (getRemoteBackendForSender(event?.sender)) return {ok:false,error:'请在本机窗口配置模块'};
+    if (!['meter','chinese'].includes(name)) return {ok:false,error:'未知模块'};
+    return handleToggleModule(event,name,enabled,{language:input?.language});
+  });
 
   const rejectIfRemoteAccountMutationSender = (event) => {
     const url = isLocalMainFrameSender(event);
     if (!url) throw new Error('仅允许本机主聊天窗口');
+    if (process.platform === 'win32') return unsupportedWindowsAccounts(false);
     if (getRemoteBackendForSender(event?.sender)) {
       return {
         ok: false,
@@ -668,6 +695,7 @@ function registerIpcOnce() {
     if (denied) return denied;
     try {
       const { getIconStatus } = require('./hakimi-icon-manager');
+      if (process.platform === 'win32') return await getIconStatus();
       return getIconStatus(options && typeof options === 'object' ? options : {});
     } catch (e) {
       return { ok: false, error: e.message };
@@ -806,6 +834,9 @@ async function ensureMeterInjected(win, options = {}) {
       return false;
     }
 
+    if (ipcMain && process.platform === 'win32') {
+      if (!boundWindows.has(win) || !require('./windows-sender').bind(win,wc,windowsViewAdapter())) return false;
+    }
     const remote = getRemoteBackendForWindow(win) || getRemoteBackendForSender(wc);
     if (!remote) {
       try { require('./local-api').setLastKnownOrigin(new URL(url).origin); } catch {}
@@ -1334,6 +1365,10 @@ async function probeRemoteAccountIdentity(sender, remote, expectedOrigin, fallba
   };
 }
 
+function unsupportedWindowsAccounts(query) {
+  return {ok:query,supported:false,accounts:[],error:'Windows 暂无受支持的账号快照与切换接口'};
+}
+
 async function handleAccountsStatus(event, options = {}, deps = {}) {
   const checkSender = typeof deps.isLocalMainFrameSender === 'function'
     ? deps.isLocalMainFrameSender
@@ -1341,6 +1376,7 @@ async function handleAccountsStatus(event, options = {}, deps = {}) {
   const url = checkSender(event);
   if (!url) throw new Error('仅允许本机主聊天窗口');
 
+  if ((deps.platform || process.platform) === 'win32') return unsupportedWindowsAccounts(true);
   const opts = options && typeof options === 'object' ? options : {};
   const getRemote = typeof deps.getRemoteBackendForSender === 'function'
     ? deps.getRemoteBackendForSender
@@ -1381,6 +1417,7 @@ async function handleAccountsSwitch(event, payload = {}, deps = {}) {
   const url = checkSender(event);
   if (!url) throw new Error('仅允许本机主聊天窗口');
 
+  if ((deps.platform || process.platform) === 'win32') return unsupportedWindowsAccounts(false);
   const req = payload && typeof payload === 'object' ? payload : {};
   const getRemote = typeof deps.getRemoteBackendForSender === 'function'
     ? deps.getRemoteBackendForSender
@@ -2040,9 +2077,17 @@ async function handleTokenHistory(event, force, deps = {}) {
   const getSyncState = typeof deps.getRemoteTokenSyncState === 'function'
     ? deps.getRemoteTokenSyncState
     : getRemoteTokenSyncState;
-  const collectHistory = typeof deps.collectTokenHistoryAsync === 'function'
+  const collect = typeof deps.collectTokenHistoryAsync === 'function'
     ? deps.collectTokenHistoryAsync
     : collectTokenHistoryAsync;
+  const windows = (deps.platform || process.platform) === 'win32';
+  const collectHistory = async options => {
+    const data = await collect(options);
+    if (!windows || !data) return data;
+    const {customPlanSettings,uiPreferences,...result} = data;
+    result.uiPreferences = require('./windows-preferences').uiProjection(uiPreferences,Boolean(options.remoteUserStatusOptions));
+    return result;
+  };
 
   try {
     const remote = getRemote(event?.sender);
@@ -2068,8 +2113,11 @@ async function handleTokenHistory(event, force, deps = {}) {
               getRemoteTokenSyncStateFn: (hid) => getSyncState(hid),
             }),
           };
-        } catch {}
+        } catch {
+          if (windows) return {ok:false,code:'REMOTE_HISTORY_UNAVAILABLE',error:'SSH 远端统计暂时不可用'};
+        }
       }
+      if (windows) return {ok:false,code:'REMOTE_SESSION_NOT_READY',error:'SSH 远端会话尚未就绪'};
     }
     return {
       ok: true,

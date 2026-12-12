@@ -1760,6 +1760,7 @@ test('meter-main routes SSH accounts status & switch while keeping local Vault m
       { sender: {} },
       { consumeLastResult: true, platform: 'darwin', stateDir, keychain: kc },
       {
+        platform: 'darwin',
         isLocalMainFrameSender: () => new URL('https://127.0.0.1:22401/'),
         getRemoteBackendForSender: () => remoteMeta,
         probeRemoteAccountIdentity: async () => ({ known: true, signedIn: true, email: 'alice@gmail.com', tierName: 'Pro' }),
@@ -1786,6 +1787,7 @@ test('meter-main routes SSH accounts status & switch while keeping local Vault m
       { sender: {} },
       { targetId: 'bob@gmail.com' },
       {
+        platform: 'darwin',
         isLocalMainFrameSender: () => new URL('https://127.0.0.1:22401/'),
         getRemoteBackendForSender: () => remoteMeta,
         probeRemoteAccountIdentity: async () => ({ known: true, signedIn: true, email: 'alice@gmail.com', tierName: 'Pro' }),
