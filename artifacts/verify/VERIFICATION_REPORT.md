@@ -6,7 +6,7 @@
 | AC-1 | 未通过 | feature_list.json 和 windows/PARITY.md 已索引 292 项，含逐条核对要点，默认值、交互与错误行为仍需实测。 |
 | AC-2 | 未运行 | 个人 fork 已核实，Windows GitHub CLI 未授权。没有 CI run、远端执行 SHA、退出码或产物。未在本地编译或测试。 |
 | AC-3 | 未运行 | Edge 回环页面为模拟宿主。lifecycle 计划观察托管机窗口响应、可用控件、偏好重启、同版本切换与卸载。真实登录、额度刷新、历史、SSH、跨版本升级、回滚及原安装共存未验证。 |
-| AC-4 | 未通过 | 独立子代理完成 65c3116、a52a09b、b36af8f、7e7bace、bcb27af 五轮只读评审，见 [发现与修正记录](REVIEW.md)。新提交未复核。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
+| AC-4 | 未通过 | 独立子代理完成 65c3116、a52a09b、b36af8f、7e7bace、bcb27af、ffc7e6e 六轮只读评审，见 [发现与修正记录](REVIEW.md)。新提交未复核。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
 
 远端工作流 .github/workflows/windows-parity.yml 在公开个人 fork 运行。windows/verify.ps1 保存 Windows 镜像、架构、提交、Node 与 PowerShell 版本、命令及退出码到 ci/results.md，逐套件保留 TAP 和模拟页面截图。零退出码不能替代依赖平台的用例审计，特别是原测试内直接 return 的情形。
 
@@ -59,6 +59,12 @@
 | 86aca4f | windows-deploy、asar-and-pruning、codesign | 仅 macOS 用例不计，临时目录联接与非 macOS 进程断言 |
 | f1fc39c | windows-ci、windows-evidence | 原始 TAP、桌面及 PowerShell 与报告相符，跨倍率 PNG 不复用 |
 | d18d5e0 | windows-evidence、render-smoke、lifecycle | 模拟各档布局，真实两次打开 Token 面板、确认可见热力图分页并关闭 |
+| d77a638、d2a9fd0 | windows-profile、windows-evidence、windows-source、lifecycle | 独立日志与崩溃目录，五个阶段及 runner 外层默认目录检查 |
+| 158a9b4 | windows-history、ssh-remote | SSH 共享两套本机目录时，排除已同步和新增调用，缓存更新一致 |
+| 03b3d38、26d1e77 | quota-cycle、windows-history | 短会话、带时间的加载、空会话首轮、两种入账顺序、保留真实时间 |
+| 073311e、85c27e0 | windows-history、windows-preferences | 实时来源与账号、未识别账号、页面变化、SSH 共享来源、跨会话和过期配对 |
+| 7e57f99 | windows-history | 更正用量、匿名分叉、混入损坏行和重复扫描 |
+| 7dea1c1 | windows-evidence、lifecycle | 额度开关不可用时重启仍操作 Token，两个窗口与偏好证据分开核对 |
 
 以上入口均未在远端执行。不得把提交、候选入口或文本审查视为成功的测试结果。
 
