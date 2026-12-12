@@ -41,3 +41,48 @@ test('stage is tied to the installed build and cannot downgrade the official cli
     fs.rmSync(root,{recursive:true,force:true});
   }
 });
+
+test('Windows version-only checks stay quiet and Hakimi-only preparation requests the full clean source',async()=>{
+  const feed=require('../payload/dist/windows-feed');
+  const {chooseSource}=require('../windows/official');
+  const sha=Buffer.alloc(64,2).toString('base64');
+  const version='2.40.0';
+  const full=['version: '+version,'path: Setup-x64.exe','sha512: '+sha].join('\n');
+  const calls=[];
+  const request=async(url,options)=>{
+    assert.ok(url.endsWith('/latest-x64-win.yml'));
+    assert.equal(options.allowUrlFn(url),true);
+    calls.push(options.headers);
+    return {status:200,text:options.headers['x-app-version'] ? 'version: '+version : full};
+  };
+  const check=await feed.latest(request,{currentVersion:version});
+  assert.equal(check.upToDate,true);
+  assert.throws(()=>feed.checkAsset(check));
+  assert.deepEqual(calls,[{'x-app-version':version}]);
+  const selected=await chooseSource({target:version},null,(_,options)=>feed.latest(request,{currentVersion:version,...options}));
+  assert.equal(selected.kind,'download');
+  assert.equal(selected.asset.sha512,sha);
+  assert.deepEqual(calls,[{'x-app-version':version},{}]);
+});
+
+test('Windows retries a newer minimal response once and never trusts an incomplete installer',async()=>{
+  const {latest}=require('../payload/dist/windows-feed');
+  const sha=Buffer.alloc(64,7).toString('base64');
+  const options={currentVersion:'2.40.0'};
+  const responses=['version: 2.41.0','version: 2.41.0\npath: setup-x64.exe\nsha512: '+sha];
+  const calls=[];
+  const newer=await latest(async(_,opts)=>{
+    calls.push(opts.headers);
+    return {status:200,text:responses.shift()};
+  },options);
+  assert.deepEqual(calls,[{'x-app-version':'2.40.0'},{}]);
+  assert.equal(newer.upToDate,false);
+  assert.equal(newer.sha512,sha);
+  let count=0;
+  await assert.rejects(latest(async()=>{count++;return {status:200,text:'version: 2.41.0'};},options));
+  assert.equal(count,2);
+  const noSource=async()=>({status:200,text:'version: 2.40.0'});
+  await assert.rejects(latest(noSource,{...options,requireDownload:true}));
+  await assert.rejects(latest(noSource,{currentVersion:'2.40.0\r\nextra'}));
+  await assert.rejects(latest(async()=>({status:200,text:'version: 2.40.0\npath: setup-arm64.exe'}),options));
+});

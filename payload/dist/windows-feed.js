@@ -19,7 +19,9 @@ function checkAsset(asset) {
   return asset;
 }
 function parse(text) {
-  const data = builder.parseLatestMacYml(text);
+  return select(builder.parseLatestMacYml(text));
+}
+function select(data) {
   const files = [...(data.files || []),{url:data.path,sha512:data.sha512}];
   const candidates = files.filter(f=>{
     if (typeof f.url!=='string' || !f.url) return false;
@@ -35,10 +37,31 @@ function parse(text) {
   const sha512 = asset.sha512 || (asset.url === data.path && data.sha512);
   return checkAsset({version:data.version,url,sha512,size:asset.size??0});
 }
-async function latest(request=builder.defaultHttpRequest) {
-  const response = await request(manifest,{allowUrlFn:allowed,maxBytes:256*1024,timeoutMs:30000});
-  if (response.status !== 200 || response.truncated) throw Error('官方清单 HTTP '+response.status);
-  return parse(response.text);
+async function latest(request=builder.defaultHttpRequest,{currentVersion='',requireDownload=false}={}) {
+  const versionPattern=/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/;
+  if (typeof currentVersion!=='string' || (currentVersion && !versionPattern.test(currentVersion))) {
+    throw Error('当前版本无效');
+  }
+  const read=async includeVersion=>{
+    const headers=includeVersion ? {'x-app-version':currentVersion} : {};
+    const response=await request(manifest,{headers,allowUrlFn:allowed,maxBytes:256*1024,timeoutMs:30000});
+    if (response.status!==200 || response.truncated) throw Error('官方清单 HTTP '+response.status);
+    const data=builder.parseLatestMacYml(response.text);
+    if (!versionPattern.test(data.version)) throw Error('官方清单版本无效');
+    return data;
+  };
+  const conditional=Boolean(currentVersion && !requireDownload);
+  let data=await read(conditional);
+  if (conditional && !data.files.length && !data.path && !data.sha512) {
+    if (builder.compareSemver(data.version,currentVersion)<=0) {
+      // A version-only response can settle a check but never authorize a download.
+      return {version:data.version,upToDate:true,url:'',sha512:'',size:0};
+    }
+    data=await read(false);
+  }
+  const asset=select(data);
+  if (currentVersion) asset.upToDate=builder.compareSemver(asset.version,currentVersion)<=0;
+  return asset;
 }
 async function download(asset,file,onDownloadProgress,request=builder.defaultHttpRequest) {
   checkAsset(asset);

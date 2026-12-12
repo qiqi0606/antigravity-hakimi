@@ -245,7 +245,7 @@ function create({getContext=current,latest=feed.latest,checkSource=builder.check
       ctx=getContext();
       const previous=readHistory(ctx);
       const [ag,hk]=await Promise.allSettled([
-        latest(),checkSource({githubOwner:'qiqi0606',githubRepo:'antigravity-hakimi',
+        latest(undefined,{currentVersion:ctx.info.version}),checkSource({githubOwner:'qiqi0606',githubRepo:'antigravity-hakimi',
           githubBranch:ctx.info.branch,installedCommit:ctx.info.revision}),
       ]);
       const official=ag.status==='fulfilled'?ag.value:null;

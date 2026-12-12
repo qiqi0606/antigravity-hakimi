@@ -69,7 +69,7 @@ async function chooseSource(options,cache,latest=feed.latest) {
     if (!exact) throw Error('没有匹配的缓存安装包');
     return {...cache,kind:'cache'};
   }
-  const asset=await latest();
+  const asset=await latest(undefined,{requireDownload:true});
   if (options.target && asset.version!==options.target || options.sha512 && asset.sha512!==options.sha512) {
     throw Error('官方版本或摘要已变化，请重新检查更新');
   }
