@@ -121,6 +121,44 @@
       quota('display-mode').getAttribute('aria-label')==='顯示剩餘額度';
     await api.setPanelLanguage('zh-CN',{persist:false});
     checks.chinese=snapshot().primaryTitle==='本周';
+    // Exercise the real shortcuts dialog inside the synthetic Edge document.
+    // These are DOM events only. No operating-system keystrokes are generated.
+    checks.keyOpen=cardAction('shortcuts-btn') && snapshot().shortcutsPopoverOpen &&
+      quota('shortcuts-btn').getAttribute('aria-expanded')==='true';
+    await settle();
+    const shortcuts=document.getElementById('ag-model-shortcuts-host')?.shadowRoot;
+    if (shortcuts) {
+      const pane=shortcuts.getElementById('model-shortcuts-popover');
+      const note=shortcuts.getElementById('ms-status-note');
+      const record=name=>shortcuts.querySelector('[data-ms-record-action="'+name+'"]');
+      const actions=()=>api.getModelShortcutsForTest().actions;
+      const key=(key,code=key,options={})=>{
+        const event=new KeyboardEvent('keydown',{key,code,cancelable:true,bubbles:true,...options});
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      const chord=()=>key('K','KeyK',{ctrlKey:true,shiftKey:true});
+      const bounds=pane.getBoundingClientRect();
+      checks.keyBounds=visible(pane) && bounds.top>=0 && bounds.bottom<=innerHeight &&
+        bounds.left>=0 && bounds.right<=innerWidth && hit(shortcuts.getElementById('ms-close'));
+      checks.keyEmpty=snapshot().shortcutsCount===0 && !snapshot().shortcutsDotVisible &&
+        Object.values(actions()).every(value=>!value) && api.getModelShortcutsForTest().presets.length===0;
+      checks.keyPrompt=press(record('effortUp')) && visible(note) &&
+        note.getAttribute('role')==='status' && /Ctrl.*Alt.*Win/.test(note.textContent);
+      checks.keyIme=!key('Process','KeyK',{ctrlKey:true,isComposing:true}) && !actions().effortUp;
+      checks.keyBind=chord() && actions().effortUp==='Ctrl+Shift+KeyK' &&
+        record('effortUp').textContent==='Ctrl+Shift+K' && snapshot().shortcutsDotVisible;
+      checks.keyConflict=press(record('effortDown')) && chord() && !actions().effortUp &&
+        actions().effortDown==='Ctrl+Shift+KeyK' && snapshot().shortcutsCount===1 &&
+        visible(note) && note.getAttribute('data-tone')==='warn' && note.textContent.includes('替换');
+      checks.keyCancel=press(record('effortDown')) && key('Escape') && snapshot().shortcutsPopoverOpen &&
+        actions().effortDown==='Ctrl+Shift+KeyK';
+      checks.keyClear=press(record('effortDown')) && key('Backspace') &&
+        !snapshot().shortcutsDotVisible && snapshot().shortcutsCount===0 &&
+        JSON.parse(localStorage.getItem('ag_model_shortcuts_v1'))?.actions?.effortDown==='';
+      checks.keyClose=key('Escape') && !snapshot().shortcutsPopoverOpen && !visible(pane) &&
+        quota('shortcuts-btn').getAttribute('aria-expanded')==='false';
+    }
     const after=inject(.47);
     metrics.after=after.progressValue;
     checks.refresh=after.progressValue===53 && after.cardVisible && after.show5hRow;

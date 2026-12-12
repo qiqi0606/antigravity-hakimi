@@ -594,6 +594,19 @@
     clearAllBtn: msEl('ms-btn-clear-all'),
     toast: msEl('model-switch-toast')
   };
+  const windowsShortcuts = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
+  if (windowsShortcuts && msDom.popover && msDom.statusNote) {
+    // Keep recording instructions and reassignment warnings outside the
+    // scrolling list on a short or scaled Windows display.
+    const footer = msDom.footerHint?.parentElement;
+    if (footer?.parentElement === msDom.popover) {
+      msDom.popover.insertBefore(msDom.statusNote,footer);
+      msDom.statusNote.style.margin = '0 11px 7px';
+      msDom.statusNote.style.flexShrink = '0';
+    }
+    msDom.statusNote.setAttribute('role','status');
+    msDom.statusNote.setAttribute('aria-live','polite');
+  }
 
   function qSetText(node, text) {
     if (node && node.textContent !== text) node.textContent = text;
@@ -1166,6 +1179,11 @@
         if (left + popWidth > vw - 12) {
           left = Math.max(10, Math.min(vw - popWidth - 10, Math.round(rect.left)));
           bottom = Math.max(12, Math.round(vh - rect.top + 8));
+        }
+        if (windowsShortcuts) {
+          if (vh - bottom < 252) bottom = 12;
+          msDom.popover.style.boxSizing = 'border-box';
+          msDom.popover.style.maxHeight = Math.max(0,Math.min(460,vh - bottom - 12)) + 'px';
         }
         msDom.popover.style.left = `${Math.round(left)}px`;
         msDom.popover.style.bottom = `${Math.max(10, Math.min(vh - 140, bottom))}px`;

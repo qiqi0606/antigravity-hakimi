@@ -11,6 +11,7 @@ const checks=[
   'renderer','forkLabels','forkHit','forkEvents','forkCode','forkScene','placement','week','hour',
   'defaultShare','remaining','used','collapse','singleRing','restoreSingle','expandHours','doubleRing',
   'restoreDouble','english','traditional','chinese','refresh',
+  'keyOpen','keyBounds','keyEmpty','keyPrompt','keyIme','keyBind','keyConflict','keyCancel','keyClear','keyClose',
   'compactEntry','menuEntry','menuHistory','ringOnly','widthRestore','directEntry','closeHistory',
   'light','dark','panel','history','daily','weekly','monthly','yearly','cum','topbar','card','unique','completed',
 ];
