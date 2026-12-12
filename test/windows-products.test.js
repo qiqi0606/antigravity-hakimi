@@ -57,3 +57,38 @@ test('Windows compares client ASAR versions without relying on Mac plist or retu
   assert.equal(readDesktopVersion(desktop('ide','9.9.9',true)),null);
   assert.equal(compare(path.join(root,'missing'),b).outdated,false);
 });
+
+test('Windows metadata lookup rejects UNC and stops at a junction before reading descendants',()=>{
+  const {inspectLocal}=require('../payload/dist/windows-local');
+  const calls=[];
+  const opts={path:path.win32,io:{lstatSync(file) {
+    calls.push(file);
+    return {isDirectory:()=>true,isSymbolicLink:()=>file.endsWith('\\link')};
+  }}};
+  assert.throws(()=>inspectLocal('\\\\server\\share\\package.json',opts),/local/);
+  assert.deepEqual(calls,[]);
+  assert.throws(()=>inspectLocal('D:\\根目录\\link\\child\\package.json',opts),/Linked/);
+  assert.deepEqual(calls,['D:\\根目录','D:\\根目录\\link']);
+  calls.length=0;
+  opts.io.lstatSync=file=>{calls.push(file);return undefined;};
+  assert.equal(inspectLocal('D:\\missing\\child.exe',opts),null);
+  assert.deepEqual(calls,['D:\\missing']);
+});
+
+test('Windows CLI and editor discovery ignore junctions and hard-linked metadata',t=>{
+  const root=fixture(t);
+  const local=path.join(root,'local');
+  const home=path.join(root,'account');
+  const source=path.join(root,'elsewhere');
+  fs.mkdirSync(path.join(source,'bin'),{recursive:true});
+  fs.writeFileSync(path.join(source,'bin','agy.exe'),'fixture');
+  fs.mkdirSync(local);
+  fs.symlinkSync(source,path.join(local,'agy'),'junction');
+  const ext=path.join(home,'.vscode','extensions','google.google-antigravity-1.2.3');
+  fs.mkdirSync(ext,{recursive:true});
+  const meta=path.join(root,'package.json');
+  fs.writeFileSync(meta,JSON.stringify({name:'google-antigravity',publisher:'Google',version:'1.2.3'}));
+  fs.linkSync(meta,path.join(ext,'package.json'));
+  assert.deepEqual(companions({homeDir:home,env:{LOCALAPPDATA:local}}),
+    {status:'windows_products',cli:false,vscode:null,insiders:null});
+});

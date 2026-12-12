@@ -12,12 +12,8 @@ const marker = 'hakimi-windows-x64-v1';
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 
 function guard(file) {
+  require('./windows-local').inspectLocal(file);
   assertNotOfficialAntigravityApp(file,'manage Windows installation');
-  for (let p=path.resolve(file); ; p=path.dirname(p)) {
-    const st = fs.lstatSync(p,{throwIfNoEntry:false});
-    if (st?.isSymbolicLink()) throw Error('Linked installation path rejected');
-    if (p===path.dirname(p)) break;
-  }
 }
 function regular(file) {
   guard(file);

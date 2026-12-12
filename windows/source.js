@@ -17,7 +17,7 @@ const packingInputs=Object.freeze([
   'scripts/pack-hakimi-asar.js','windows/toolset.js','windows/deploy.js','windows/publication.js',
   'payload/dist/hakimi-asar-packer.js','payload/dist/asar-engine.js',
   'payload/dist/modular-installer.js','payload/dist/modules-config.js',
-  'payload/dist/windows-integrity.js','payload/dist/windows-state.js',
+  'payload/dist/windows-integrity.js','payload/dist/windows-state.js','payload/dist/windows-local.js',
 ]);
 const sha256=data=>createHash('sha256').update(data).digest('hex');
 const rawUrl=(revision,file)=>'https://raw.githubusercontent.com/'+repo+'/'+revision+'/'+file;

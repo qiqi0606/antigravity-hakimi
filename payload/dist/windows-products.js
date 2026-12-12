@@ -5,6 +5,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const {localFile,localDirectory} = require('./windows-local');
 const { builtinAsar, withNoAsar } = require('./asar-engine');
 
 const CLI_HELP = 'https://antigravity.google/docs/cli/getting-started/';
@@ -21,11 +22,7 @@ function fileAt(dir, ...parts) {
   if (!isLocalAbsolute(dir)) return null;
   try {
     const filename = path.join(dir, ...parts);
-    for (let p = filename; p !== path.dirname(p); p = path.dirname(p)) {
-      const stat = fs.lstatSync(p);
-      if (stat.isSymbolicLink() || (p === filename && !stat.isFile())) return null;
-    }
-    return filename;
+    return localFile(filename) ? filename : null;
   } catch { return null; }
 }
 
@@ -66,9 +63,7 @@ function extensionVersion(homeDir, editor) {
   const directory = path.join(homeDir,editor,'extensions');
   let entries;
   try {
-    for (let p = directory; p !== path.dirname(p); p = path.dirname(p)) {
-      if (fs.lstatSync(p).isSymbolicLink()) return null;
-    }
+    if (!localDirectory(directory)) return null;
     entries = fs.readdirSync(directory,{withFileTypes:true});
   } catch { return null; }
   const found = [];
