@@ -7,16 +7,29 @@ permissions:
   contents: read
 jobs:
   windows:
-    if: github.repository == 'qiqi0606/antigravity-hakimi' && github.event.repository.private == false
+    if: >-
+      github.repository == 'qiqi0606/antigravity-hakimi' &&
+      github.event.repository.private == false &&
+      github.ref_type == 'branch' &&
+      (github.ref_name == 'windows-parity' || startsWith(github.ref_name, 'windows-parity-'))
+    env:
+      HK_PUBLIC: ${{ github.event.repository.private == false && 'true' || 'false' }}
     runs-on: windows-2022
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+        env:
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Build renderer and run regression suites
         shell: pwsh
         run: ./windows/verify.ps1
@@ -31,6 +44,7 @@ jobs:
         if: success()
         with:
           name: windows-build-tools-${{ github.sha }}
+          if-no-files-found: error
           path: |
             windows/
             payload/dist/

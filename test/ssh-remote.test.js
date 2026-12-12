@@ -1452,7 +1452,8 @@ test('decorateBootstrapScript supports macOS (Darwin) target: priority live desk
 });
 
 test('remote Python3 read-only transcript aggregator handles TZ conversion, dedup, skip dirs, symlink loops, and CLI source', (t) => {
-  const pyCheck = spawnSync('python3', ['--version'], { encoding: 'utf8' });
+  const python = process.platform === 'win32' ? 'python' : 'python3';
+  const pyCheck = spawnSync(python, ['--version'], { encoding: 'utf8' });
   if (pyCheck.status !== 0) {
     t.skip('python3 not available in test environment');
     return;
@@ -1473,7 +1474,7 @@ test('remote Python3 read-only transcript aggregator handles TZ conversion, dedu
     fs.writeFileSync(path.join(agDir, 'conversations', 'conv-1.db-shm'), 'shm-ignore');
 
     // Symlink cycle inside brain/ must not loop infinitely
-    fs.symlinkSync(path.join(agDir, 'brain'), path.join(agDir, 'brain', 'self-loop'));
+    fs.symlinkSync(path.join(agDir, 'brain'), path.join(agDir, 'brain', 'self-loop'), 'dir');
 
     // conv-1 transcript: UTC 2026-12-08T17:30:00Z -> 2026-12-09 under UTC+8 (+480 min)
     const conv1Lines = [
@@ -1524,7 +1525,7 @@ test('remote Python3 read-only transcript aggregator handles TZ conversion, dedu
       'utf8'
     );
 
-    const run = spawnSync('python3', ['-W', 'error::DeprecationWarning', '-', '--tz-offset-min', '480', '--home', tmp], {
+    const run = spawnSync(python, ['-W', 'error::DeprecationWarning', '-', '--tz-offset-min', '480', '--home', tmp], {
       input: sshMod.getRemoteTokenUsagePythonSource(),
       encoding: 'utf8',
     });

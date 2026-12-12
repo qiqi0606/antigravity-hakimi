@@ -1,36 +1,26 @@
 $ErrorActionPreference = 'Stop'
-if (!$IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or $env:GITHUB_REPOSITORY -ne 'qiqi0606/antigravity-hakimi') {
-    throw 'Only run on the authorized Windows Actions runner'
+if (!$IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
+    $env:GITHUB_REPOSITORY -ne 'qiqi0606/antigravity-hakimi' -or $env:HK_PUBLIC -ne 'true' -or
+    $env:GITHUB_REF_NAME -notmatch '^windows-parity(-[a-z0-9._-]+)?$' -or $env:GITHUB_SHA -notmatch '^[0-9a-f]{40}$') {
+    throw 'Only the authorized public Windows Actions runner is supported'
 }
 $PSNativeCommandUseErrorActionPreference = $false
-Set-Content -LiteralPath windows/commit.txt -Value $env:GITHUB_SHA -Encoding utf8NoBOM
+$env:HK_PS_VERSION = $PSVersionTable.PSVersion.ToString()
 $dir = New-Item -ItemType Directory -Path artifacts/verify/ci -Force
+$checks = foreach ($file in Get-ChildItem -LiteralPath windows -File -Filter '*.ps1') {
+    $errorsFound = $null
+    [void][Management.Automation.Language.Parser]::ParseFile($file.FullName,[ref]$null,[ref]$errorsFound)
+    [pscustomobject]@{
+        script = $file.Name
+        errors = @($errorsFound | ForEach-Object { $_.ErrorId })
+        ok = !$errorsFound
+    }
+}
+ConvertTo-Json -InputObject @($checks) -Depth 5 | Set-Content -LiteralPath (Join-Path $dir.FullName 'powershell.json') -Encoding utf8NoBOM
+node windows/ci.js
+$exitCode = $LASTEXITCODE
 $summary = Join-Path $dir.FullName 'results.md'
-@(
-    '# Windows CI'
-    "Commit $env:GITHUB_SHA"
-    "Image $env:ImageOS $env:ImageVersion on $([Environment]::OSVersion) $env:PROCESSOR_ARCHITECTURE"
-    "Node $(node --version), PowerShell $($PSVersionTable.PSVersion)"
-    'Synthetic renderer and regression suites are separate from the signed desktop lifecycle attempt. No authenticated evidence.'
-) | Set-Content -LiteralPath $summary
-$env:AG_METER_STATE_DIR = Join-Path $env:RUNNER_TEMP 'Hakimi 试验'
-$script:failed = $false
-function Invoke-RecordedNode([string]$Name,[string[]]$Parameters) {
-    $log = Join-Path $dir.FullName ($Name + '.txt')
-    & node @Parameters 2>&1 | Tee-Object -FilePath $log
-    $code = $LASTEXITCODE
-    $skipped = Select-String -LiteralPath $log -Pattern '^# (skipped|todo|cancelled) [1-9]' -Quiet
-    Add-Content -LiteralPath $summary -Value ("- node " + ($Parameters -join ' ') + " → exit $code, skipped/pending $skipped")
-    if ($code -ne 0 -or $skipped) { $script:failed = $true }
+if (Test-Path -LiteralPath $summary) {
+    Get-Content -LiteralPath $summary | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8NoBOM
 }
-Invoke-RecordedNode 'renderer' @('scripts/build-renderer.js')
-Invoke-RecordedNode 'sync' @('scripts/sync-python-patchers.js')
-Invoke-RecordedNode 'layout' @('windows/render-smoke.js')
-$parseErrors = $null
-[void][Management.Automation.Language.Parser]::ParseFile((Resolve-Path windows/desktop.ps1).Path,[ref]$null,[ref]$parseErrors)
-if ($parseErrors) { $script:failed = $true; $parseErrors | Out-File (Join-Path $dir.FullName 'powershell-errors.txt') }
-foreach ($file in Get-ChildItem -Path test -Filter '*.test.js' -File | Sort-Object Name) {
-    Invoke-RecordedNode $file.BaseName @('--test','--test-reporter=tap',('test/' + $file.Name))
-}
-Invoke-RecordedNode 'lifecycle' @('windows/lifecycle.js')
-if ($script:failed) { throw 'Failures or missing evidence. Review per-suite TAP logs.' }
+if ($exitCode -ne 0) { throw "Windows verification incomplete. See results.md and each suite log. Exit $exitCode" }
