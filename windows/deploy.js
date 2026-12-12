@@ -1,0 +1,179 @@
+'use strict';
+// User-owned, side-by-side builds only. Never rewrite a vendor executable.
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { randomUUID, createHash } = require('node:crypto');
+const { assertNotOfficialAntigravityApp, builtinAsar, computeAsarHeaderSha256 } = require('../payload/dist/asar-engine');
+const { packHakimiAsar } = require('../scripts/pack-hakimi-asar');
+const exe = 'Antigravity.exe';
+const archive = path.join('resources','app.asar');
+const marker = 'hakimi-windows-x64-v1';
+function guard(file) {
+  assertNotOfficialAntigravityApp(file, 'manage Windows installation');
+  for (let p = path.resolve(file); ; p = path.dirname(p)) {
+    const st = fs.lstatSync(p,{throwIfNoEntry:false});
+    if (st?.isSymbolicLink()) throw Error('Linked installation path rejected');
+    if (p === path.dirname(p)) break;
+  }
+}
+function separate(a,b) {
+  for (const [x,y] of [[a,b],[b,a]]) {
+    const rel = path.relative(x,y);
+    if (!path.isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + path.sep)) throw Error('Overlapping source and installation');
+  }
+}
+function digest(file) {
+  const hash = createHash('sha256');
+  const fd = fs.openSync(file,'r');
+  const buf = Buffer.alloc(1024*1024);
+  try {
+    for (let n; (n=fs.readSync(fd,buf,0,buf.length,null))>0;) hash.update(buf.subarray(0,n));
+    return hash.digest('hex');
+  } finally { fs.closeSync(fd); }
+}
+function powershell(script, vars) {
+  const result = spawnSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),
+    ['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; " + script],
+    { windowsHide:true, encoding:'utf8', env:{...process.env,...vars} });
+  if (result.status !== 0) throw Error(result.stderr || 'Windows integration failed');
+}
+function checkVendor(binary) {
+  powershell("$s=Get-AuthenticodeSignature -LiteralPath $env:HK_BINARY; if ($s.Status -ne 'Valid' -or $s.SignerCertificate.GetNameInfo('SimpleName',$false) -ne 'Google LLC') {throw 'Expected valid Google LLC signature'}", {HK_BINARY:binary});
+  const fd = fs.openSync(binary,'r');
+  const header = Buffer.alloc(64);
+  try {
+    fs.readSync(fd,header,0,64,0);
+    const offset = header.readUInt32LE(60);
+    fs.readSync(fd,header,0,6,offset);
+    if (header.readUInt32LE(0)!==0x4550 || header.readUInt16LE(4)!==0x8664) throw Error('Expected x64 executable');
+  } finally { fs.closeSync(fd); }
+}
+function readJson(file) { return JSON.parse(fs.readFileSync(file,'utf8')); }
+function atomic(file, data) {
+  guard(file);
+  const temp = file + '.' + randomUUID();
+  fs.writeFileSync(temp,JSON.stringify(data,null,2),{flag:'wx'});
+  fs.renameSync(temp,file);
+}
+function versionPath(root,id) {
+  if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)) throw Error('Invalid version ID');
+  const dir = path.join(root,id);
+  guard(dir);
+  return dir;
+}
+function verify(root,id) {
+  const dir = versionPath(root,id);
+  const info = readJson(path.join(dir,'hakimi-build.json'));
+  if (info.id !== id || info.marker !== marker) throw Error('Foreign installation');
+  for (const file of [exe,archive]) {
+    const target = path.join(dir,file);
+    guard(target);
+    if (digest(target) !== info.hashes[file]) throw Error('File changed: ' + file);
+  }
+  return info;
+}
+function stage(root,source) {
+  if (!source || !path.isAbsolute(source)) throw Error('Provide an absolute trusted application directory');
+  const src = fs.realpathSync(source);
+  separate(src,root);
+  const id = randomUUID();
+  const dir = versionPath(root,id);
+  const original = path.join(src,archive);
+  checkVendor(path.join(src,exe));
+  const before = digest(original);
+  fs.mkdirSync(dir);
+  // Copy ordinary files only, never follow junctions from the source tree.
+  function copyTree(from,to) {
+    for (const item of fs.readdirSync(from,{withFileTypes:true})) {
+      const a = path.join(from,item.name), b = path.join(to,item.name);
+      if (item.isSymbolicLink()) throw Error('Links in source tree are unsupported');
+      if (item.isDirectory()) { fs.mkdirSync(b); copyTree(a,b); }
+      else if (item.isFile()) fs.copyFileSync(a,b,fs.constants.COPYFILE_EXCL);
+      else throw Error('Unsupported entry');
+    }
+  }
+  copyTree(src,dir);
+  checkVendor(path.join(dir,exe));
+  const dest = path.join(dir,archive);
+  if (digest(dest) !== before) throw Error('Original changed during copy');
+  const pkg = JSON.parse(builtinAsar.extractFile(dest,'package.json').toString('utf8'));
+  const packed = path.join(dir,'resources','hakimi.new.asar');
+  if (fs.existsSync(packed)) throw Error('Staging conflict');
+  const result = packHakimiAsar({srcAsar:dest,destAsar:packed,skipConfig:true,preserveOfficialBootstrap:true});
+  if (computeAsarHeaderSha256(packed) !== result.sha256 || digest(original)!==before) throw Error('Archive verification failed');
+  fs.renameSync(packed,dest);
+  const hashes = {[exe]:digest(path.join(dir,exe)),[archive]:digest(dest)};
+  const info = { marker,id,version:pkg.version,sourceSha256:before,header:result.sha256,hashes };
+  atomic(path.join(dir,'hakimi-build.json'),info);
+  return verify(root,id);
+}
+module.exports = { guard,separate,versionPath,verify,digest,stage };
+
+function shortcut(root, state) {
+  const target = state.active ? path.join(versionPath(root,state.active),exe) : '';
+  const profile = path.join(process.env.LOCALAPPDATA,'HakimiProfile');
+  guard(profile);
+  const icon = state.icon ? path.join(root,state.icon) : target;
+  if (state.icon && !/^[a-f0-9]{64}\.ico$/.test(state.icon)) throw Error('Invalid icon');
+  powershell(fs.readFileSync(path.join(__dirname,'desktop.ps1'),'utf8'),{
+    HK_ROOT:root, HK_OWNER:marker, HK_TARGET:target, HK_PROFILE:profile,
+    HK_MODE:target ? 'install' : 'remove', HK_ICON:icon,
+  });
+}
+function main(action,input) {
+  if (process.platform !== 'win32' || process.arch !== 'x64') throw Error('Windows x64 required');
+  const root = path.join(process.env.LOCALAPPDATA,'HakimiDesktop');
+  guard(root);
+  const stateFile = path.join(root,'installation.json');
+  const installing = ['stage','install'].includes(action);
+  if (!fs.existsSync(root) && installing) {
+    if (!input || !path.isAbsolute(input)) throw Error('Absolute source directory required');
+    separate(fs.realpathSync(input),root);
+    fs.mkdirSync(root);
+    atomic(stateFile,{marker,active:null,previous:null});
+  }
+  guard(stateFile);
+  const old = readJson(stateFile);
+  if (old.marker !== marker) throw Error('Unmanaged directory');
+  const next = {...old};
+  if (installing) {
+    const info = stage(root,input);
+    console.log(JSON.stringify(info));
+    if (action === 'stage') return;
+    next.active = info.id;
+    next.previous = old.active;
+  } else if (action === 'rollback' || action === 'activate') {
+    next.active = action === 'rollback' ? old.previous : input;
+    if (!next.active) throw Error('No selected version');
+    next.previous = old.active;
+  } else if (action === 'doctor') {
+    console.log(JSON.stringify(verify(root,old.active)));
+    return;
+  } else if (action === 'icon') {
+    if (!old.active) throw Error('No active version');
+    next.icon = null;
+    if (input !== 'default') {
+      const bytes = fs.readFileSync(input);
+      if (bytes.length > 4194304 || bytes.readUInt32LE(0)!==65536 || !bytes.readUInt16LE(4)) throw Error('Expected ICO');
+      next.icon = createHash('sha256').update(bytes).digest('hex') + '.ico';
+      const dest = path.join(root,next.icon);
+      guard(dest);
+      if (!fs.existsSync(dest)) fs.writeFileSync(dest,bytes,{flag:'wx'});
+      if (digest(dest) + '.ico' !== next.icon) throw Error('Icon changed');
+    }
+  } else if (action === 'uninstall') {
+    if (!old.active) throw Error('No active installation');
+    next.previous = old.active;
+    next.active = null;
+  } else throw Error('Expected install, stage, activate, rollback, doctor, icon or uninstall');
+  if (next.active) verify(root,next.active);
+  shortcut(root,next);
+  try { atomic(stateFile,next); }
+  catch (error) { shortcut(root,old); throw error; }
+  console.log(JSON.stringify(next));
+}
+if (require.main === module) {
+  try { main(...process.argv.slice(2)); }
+  catch (error) { console.error(error.message); process.exitCode=1; }
+}
