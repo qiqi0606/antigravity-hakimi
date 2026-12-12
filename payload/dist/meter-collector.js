@@ -1631,7 +1631,9 @@ function aggregateRemoteTokenUsage(store, options = {}) {
     ...(Array.isArray(options.localInstallationIds) ? options.localInstallationIds : [])]
     .filter(id => typeof id === 'string' && id.trim()).map(id => id.trim()));
   const todayKey = typeof options.todayKey === 'string' ? options.todayKey : formatLocalDateKey(new Date());
-  const ledgerCalls = Array.isArray(options.ledgerCalls) ? options.ledgerCalls : [];
+  const rawCalls = Array.isArray(options.ledgerCalls) ? options.ledgerCalls : [];
+  const ledgerCalls = process.platform === 'win32' && require('./windows-profile').historySources()
+    ? require('./windows-usage').uniqueRemoteCalls(rawCalls,rawHosts) : rawCalls;
 
   // Deduplicate hosts pointing to the same physical remote installation_id (keep latest syncedAt),
   // and skip any host whose installation_id matches this local machine (e.g. ssh localhost / shared NFS HOME).
@@ -1820,11 +1822,11 @@ function aggregateRemoteTokenUsage(store, options = {}) {
   };
 }
 
-function sharedWindowsHosts(agDir) {
+function sharedWindowsHosts(agDir, hosts) {
   const localIds = new Set(readLocalInstallationIds(agDir));
   const sharedHosts = new Set();
   if (localIds.size) {
-    for (const host of Object.values(loadRemoteTokenUsageStore(agDir).hosts)) {
+    for (const host of hosts || Object.values(loadRemoteTokenUsageStore(agDir).hosts)) {
       if (host?.hostId && typeof host.installationId === 'string' && localIds.has(host.installationId.trim())) {
         sharedHosts.add(host.hostId);
       }
@@ -1839,9 +1841,11 @@ function prepareCycleCalls(calls, agDir) {
   if (!roots || !agDir || path.relative(roots.agDir, agDir) ||
       !calls.some(c => c?.remoteHostId || c?.source === 'ssh')) return calls;
   // An SSH snapshot may identify a shared installation after ledger writes.
-  const sharedHosts = sharedWindowsHosts(agDir);
+  const hosts = Object.values(loadRemoteTokenUsageStore(agDir).hosts);
+  const sharedHosts = sharedWindowsHosts(agDir,hosts);
   const local = new Map();
-  const prepared = calls.map((c,i) => {
+  const unique = require('./windows-usage').uniqueRemoteCalls(calls,hosts);
+  const prepared = unique.map((c,i) => {
     if (c?.desktopTranscript) local.set(c.callId,i);
     return c?.remoteHostId || c?.source === 'ssh'
       ? {...c, sharedLocalDesktop:sharedHosts.has(c.remoteHostId)} : c;

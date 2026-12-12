@@ -612,3 +612,57 @@ test('Windows keeps indexed same-day siblings while one log is temporarily missi
     await scan(6,20);
     await scan(6,20);
   });
+
+test('Windows live SSH aliases count a receipt once before and after syncing and during the quota cycle',
+  {skip:process.platform!=='win32'},async t=>{
+    const root=fs.mkdtempSync(path.join(os.tmpdir(),'同机 别名 '));
+    t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+    initialize({setPath(){},setAppLogsPath(){},setAppUserModelId(){}},{LOCALAPPDATA:root,USERPROFILE:root});
+    const {agDir}=historySources();
+    const start=Date.parse('2026-12-01T11:00:00Z');
+    const day=collector.formatLocalDateKey(new Date(start));
+    const email='current@example.invalid';
+    const quotaGroups=[{displayName:'Gemini Models',buckets:[{
+      window:'weekly',remainingFraction:1,resetTime:'2026-12-08T11:00:00Z'
+    }]}];
+    const cycle=require('../payload/dist/meter-quota-cycle');
+    const store=cycle.loadQuotaCycleStore(agDir);
+    cycle.reconcileAccountQuotaCycles(store,email,quotaGroups,{now:start-1000,multiAccountDetected:true,calls:[]});
+    assert.ok(cycle.saveQuotaCycleStore(store,agDir).ok);
+    const sync=(hostId,installationId,ms,amount=0)=>assert.ok(collector.upsertRemoteHostTokenUsage({
+      hostId,installationId,syncedAt:new Date(start+ms).toISOString(),desktop:{dailyMap:amount?{
+        [day]:{total:amount,input:8,output:4,cache:amount-12,steps:1}
+      }:{}},cli:{dailyMap:{}}
+    },agDir).ok);
+    const put=(hostId,cacheReadTokens=0)=>{
+      const receipt=require('../payload/dist/meter-core').parseGeneratorCall({
+        created_at:new Date(start+2000).toISOString(),chatModel:{modelDisplayName:'Gemini 4 Neon (High)',
+          finishReason:'STOP',usage:{responseId:'same',inputTokens:8,outputTokens:4,cacheReadTokens}}
+      },'conversation','ssh');
+      assert.ok(collector.recordModelCalls([receipt],{agDir,remoteHostId:hostId,accountEmail:email}).ok);
+    };
+    const check=async (total,steps)=>{
+      const report=await collector.collectTokenHistoryAsync({agDir,force:true,userStatus:null});
+      assert.equal(report.dailyMapBySource.ssh[day].total,total);
+      assert.equal(report.dailyMapBySource.ssh[day].input,8*steps);
+      assert.equal(report.dailyMapBySource.ssh[day].cache,total-12*steps);
+      assert.equal(report.summary.grandTotalTokens,total);
+      const share=collector.saveQuotaCycleConfig({groups:{'gemini-models':{warnThresholdPct:50}}},
+        {agDir,accountEmail:email,quotaGroups,now:start+10000}).summary.groups[0].bySource.ssh;
+      assert.equal(share.totalTokens,total);
+      assert.equal(share.callsCount,steps);
+    };
+    sync('alpha','shared',0);
+    sync('beta','shared',1);
+    put('alpha');
+    put('beta');
+    await check(12,1);
+    put('alpha',5);
+    await check(17,1);
+    sync('beta','shared',5000,17);
+    await check(17,1);
+    sync('other','different',0);
+    put('other');
+    put('unidentified');
+    await check(41,3);
+  });

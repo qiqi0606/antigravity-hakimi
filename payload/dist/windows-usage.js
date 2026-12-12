@@ -79,6 +79,44 @@ function mergeSharedReceipt(local, remote) {
   copyMeasurement(combined, compare(remote,local)>0 ? remote : local);
   return combined;
 }
+// Host aliases share a snapshot. Fold their live receipts with the same
+// identity rules before quota accounting and before the post-sync overlay.
+function uniqueRemoteCalls(calls, hosts) {
+  const installations = new Map();
+  for (const host of hosts) {
+    const id = typeof host?.installationId === 'string' ? host.installationId.trim() : '';
+    if (id && host.hostId) installations.set(host.hostId,id);
+  }
+  if (installations.size < 2) return calls;
+  const keys = new Map();
+  const result = [];
+  const time = call => Date.parse(call.created_at) || Number(call.timestamp) || 0;
+  for (const call of calls) {
+    const installation = installations.get(call?.remoteHostId);
+    const email = String(call?.accountEmail || '').trim().toLowerCase();
+    if (!installation || !email || !call.callId || !call.cascadeId ||
+        call.status !== 'final' || call.isHydratedBackfill) {
+      result.push(call);
+      continue;
+    }
+    const key = JSON.stringify([installation,email,call.cascadeId,call.callId]);
+    const candidates = keys.get(key) || [];
+    const position = candidates.find(i => result[i].remoteHostId !== call.remoteHostId &&
+      compatibleModels(result[i],call));
+    if (position === undefined) {
+      candidates.push(result.length);
+      keys.set(key,candidates);
+      result.push(call);
+      continue;
+    }
+    const previous = result[position];
+    const winner = compare(call,previous)>0 ? call : previous;
+    const earlier = time(call)>0 && (!time(previous) || time(call)<time(previous)) ? call : previous;
+    result[position] = {...winner,created_at:earlier.created_at,timestamp:earlier.timestamp,date:earlier.date};
+  }
+  return result;
+}
+
 function digest(value) {
   return require('node:crypto').createHash('sha256').update(value).digest('hex');
 }
@@ -159,4 +197,4 @@ function desktopArchive(v2, legacyDaily) {
   }
   return {desktop,legacy,index,select,retainMissing,get changed() {return changed;}};
 }
-module.exports = {total,compare,copyMeasurement,transcriptModel,compatibleModels,keyPrefix,remoteKey,mergeSharedReceipt,desktopArchive};
+module.exports = {total,compare,copyMeasurement,transcriptModel,compatibleModels,keyPrefix,remoteKey,mergeSharedReceipt,uniqueRemoteCalls,desktopArchive};
