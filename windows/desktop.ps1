@@ -19,6 +19,10 @@ function Read-HakimiShortcut {
     return $existing
 }
 $old = Read-HakimiShortcut
+if ($env:HK_MODE -eq 'preflight') {
+    if ($old -and $old.TargetPath -ne $env:HK_TARGET) { throw 'Existing shortcut differs from the active installation' }
+    return
+}
 if ($env:HK_MODE -eq 'verify') {
     if (!$env:HK_TARGET) {
         if (Test-Path -LiteralPath $link) { throw 'Shortcut not removed' }

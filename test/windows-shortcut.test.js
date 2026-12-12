@@ -5,8 +5,8 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {spawnSync}=require('node:child_process');
 const {randomUUID}=require('node:crypto');
-const {shortcut,digest,guard}=require('../windows/deploy');
-const {marker,regular}=require('../payload/dist/windows-state');
+const {shortcut,commitShortcut,digest,guard}=require('../windows/deploy');
+const {marker,regular,atomic,journalFile,readState}=require('../payload/dist/windows-state');
 const env=process.env;
 const hosted=process.platform==='win32' && env.GITHUB_ACTIONS==='true' && env.RUNNER_ENVIRONMENT==='github-hosted' &&
   env.HK_PUBLIC==='true' && env.GITHUB_REPOSITORY==='qiqi0606/antigravity-hakimi';
@@ -41,6 +41,12 @@ test('Windows shortcut refuses unrelated desktop entries and cleans its own fail
       }
       fs.writeFileSync(link,sentinel,{flag:'wx'});
       fixture=true;
+      atomic(path.join(root,'installation.json'),inactive);
+      let checks=0;
+      assert.throws(()=>commitShortcut(root,inactive,first,null,{check(){checks++;}}));
+      assert.equal(checks,0);
+      assert.equal(regular(journalFile(root)),undefined);
+      assert.deepEqual(readState(root),inactive);
       assert.throws(()=>shortcut(root,first));
       assert.throws(()=>shortcut(root,inactive));
       assert.deepEqual(fs.readFileSync(link),sentinel);

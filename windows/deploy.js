@@ -176,7 +176,7 @@ function stage(root,source,toolRoot=path.resolve(__dirname,'..'),expected={}) {
     }
   }
 }
-module.exports = { main,shortcut,treeDigest,removeBuild,checkSignature,guard,separate,versionPath,verify,verifyForActivation,digest,stage };
+module.exports = { main,shortcut,commitShortcut,treeDigest,removeBuild,checkSignature,guard,separate,versionPath,verify,verifyForActivation,digest,stage };
 
 function shortcut(root, record,verifyOnly=false) {
   const desktop = powershell("[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); [Environment]::GetFolderPath('DesktopDirectory')",{});
@@ -187,10 +187,24 @@ function shortcut(root, record,verifyOnly=false) {
   guard(profile);
   if (record.icon && !/^[a-f0-9]{64}\.ico$/.test(record.icon)) throw Error('Invalid icon');
   const icon = record.icon ? path.join(root,record.icon) : target;
-  if (target && record.icon && (!state.regular(icon) || digest(icon)+'.ico'!==record.icon)) throw Error('Icon changed');
+  if (verifyOnly!=='preflight' && target && record.icon && (!state.regular(icon) || digest(icon)+'.ico'!==record.icon)) throw Error('Icon changed');
   powershell(fs.readFileSync(path.join(__dirname,'desktop.ps1'),'utf8'),{
     HK_ROOT:root, HK_OWNER:marker, HK_TARGET:target, HK_PROFILE:profile,
-    HK_DESKTOP:desktop, HK_MODE:verifyOnly ? 'verify' : target ? 'install' : 'remove', HK_ICON:icon,
+    HK_DESKTOP:desktop, HK_MODE:verifyOnly==='preflight' ? 'preflight' : verifyOnly ? 'verify' : target ? 'install' : 'remove', HK_ICON:icon,
+  });
+}
+function commitShortcut(root,before,after,expectedIdentity,{apply=shortcut,check=verifyForActivation}={}) {
+  // A collision must not create an activation journal or own the foreign link.
+  apply(root,before,'preflight');
+  if (after.active) check(root,after.active,expectedIdentity);
+  return state.commit(root,before,after,(base,record)=>{
+    if (record!==after) {
+      // Recovery follows a fresh read of installation.json. Re-verify the
+      // committed build, even if it is a previous version on rollback.
+      if (record.active) check(base,record.active);
+      try { apply(base,record,true); return; } catch {}
+    }
+    apply(base,record);
   });
 }
 function main(action,input,options={}) {
@@ -292,10 +306,12 @@ function mutate(root,action,input,installing,old,options) {
     next.previous = old.active;
     next.active = null;
   } else throw Error('Expected install, stage, activate, rollback, doctor, recover, isolate-stage, icon, remove-version or uninstall');
-  if (next.active) verifyForActivation(root,next.active,options.expectedIdentity);
-  if (action === 'activate' && next.active === old.active) return;
+  if (action === 'activate' && next.active === old.active) {
+    verifyForActivation(root,next.active,options.expectedIdentity);
+    return;
+  }
   if (old.active!==next.active) next.operation=options.switchId || randomUUID();
-  const committed=state.commit(root,old,next,shortcut);
+  const committed=commitShortcut(root,old,next,options.expectedIdentity);
   if (committed.cleanupPending) console.warn('Activation confirmed. Retry journal cleanup with recover.');
   if (old.active!==next.active) {
     // Invalidate a consumed stage even when rolling back to its former base.

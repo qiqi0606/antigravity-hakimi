@@ -117,3 +117,41 @@ test('Windows cold worker reserves the rollback version until window observation
   assert.equal(state.checkSwitch(root),null);
   assert.throws(()=>state.checkSwitch(root,id),/Missing/);
 });
+
+test('Windows checks desktop ownership before journaling and rechecks the old signature on failed activation',t=>{
+  const {root,before,after}=setup(t);
+  const {commitShortcut}=require('../windows/deploy');
+  const seen=[];
+  const check=(_root,id,identity)=>seen.push([id,identity]);
+  assert.throws(()=>commitShortcut(root,before,after,'new',{check,apply:(_,record,mode)=>{
+    assert.equal(mode,'preflight');
+    assert.deepEqual(record,before);
+    throw Error('foreign shortcut');
+  }}),/foreign/);
+  assert.equal(fs.existsSync(state.journalFile(root)),false);
+  assert.deepEqual(seen,[]);
+  let applied=before.active;
+  assert.throws(()=>commitShortcut(root,before,after,'new',{check,apply:(_,record,mode)=>{
+    if (mode==='preflight') return;
+    if (mode===true) { if (applied!==record.active) throw Error('mismatch'); return; }
+    applied=record.active;
+    if (applied===after.active) throw Error('interrupted after replace');
+  }}),/after replace/);
+  assert.deepEqual(seen,[[after.active,'new'],[before.active,undefined]]);
+  assert.equal(applied,before.active);
+  assert.equal(fs.existsSync(state.journalFile(root)),false);
+  assert.deepEqual(state.readState(root),before);
+});
+
+test('Windows does not rewrite an unchanged shortcut when the replacement fails before writing',t=>{
+  const {root,before,after}=setup(t);
+  const {commitShortcut}=require('../windows/deploy');
+  const calls=[];
+  const apply=(_,record,mode)=>{
+    calls.push([record.active,mode]);
+    if (!mode) throw Error('locked');
+  };
+  assert.throws(()=>commitShortcut(root,before,after,null,{apply,check(){}}),/locked/);
+  assert.deepEqual(calls,[[before.active,'preflight'],[after.active,undefined],[before.active,true]]);
+  assert.equal(fs.existsSync(state.journalFile(root)),false);
+});
