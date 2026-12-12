@@ -2,7 +2,7 @@
 const path = require('path');
 const fs = require('node:fs');
 const records = require('./windows-state');
-const {verifyWorker,readBuild,buildIdentity} = require('./windows-integrity');
+const {verifyWorker,readBuild,buildIdentity,sourceMatches} = require('./windows-integrity');
 const {spawn} = require('child_process');
 const read = records.readJson;
 const builder = require('./hakimi-builder');
@@ -30,6 +30,7 @@ function pending({root,info}) {
     if (record.base!==info.id || record.id===info.id || !records.uuid.test(record.id)) return null;
     const target = readBuild(root,record.id);
     if (target.id!==record.id || target.marker!==info.marker || builder.compareSemver(target.version,info.version)<0) return null;
+    if (target.version===info.version && !sourceMatches(info,target)) return null;
     if (!plan.versionPattern.test(target.version) || plan.samePair(info,target) ||
         (info.revision && (!plan.revisionPattern.test(target.revision) || target.branch!==info.branch))) return null;
     return target;

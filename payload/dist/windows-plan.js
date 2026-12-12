@@ -42,8 +42,8 @@ function stageArgs(info,target,{cached=false,local=false}={}) {
   if (!target.officialChanged) {
     // --target already prefers a matching cache. Reserve --cached for an
     // explicit offline request so an invalid file cannot pin automatic updates.
-    if (!cached && local) args.push('--local');
-    else if (info.installerSha512) args.push('--sha512',info.installerSha512);
+    if (!cached && local && info.sourceTree && info.sourceSha256) args.push('--prefer-local');
+    if (info.installerSha512) args.push('--sha512',info.installerSha512);
   }
   return args;
 }

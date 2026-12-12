@@ -17,7 +17,7 @@ function separate(a,b) {
     if (!path.isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + path.sep)) throw Error('Overlapping source and installation');
   }
 }
-const {digest,treeDigest,sealTools,receiptPath,readBuild,buildIdentity} = require('../payload/dist/windows-integrity');
+const {digest,treeDigest,sourceMatches,sealTools,receiptPath,readBuild,buildIdentity} = require('../payload/dist/windows-integrity');
 function powershell(script, vars) {
   const result = spawnSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),
     ['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; " + script],
@@ -135,6 +135,19 @@ function stage(root,source,toolRoot=path.resolve(__dirname,'..'),expected={}) {
   const dest = path.join(dir,archive);
   if (digest(dest) !== before) throw Error('Original changed during copy');
   const pkg = JSON.parse(builtinAsar.extractFile(dest,'package.json').toString('utf8'));
+  const sourceTree=treeDigest(dir,{excludeBuildMeta:false});
+  const provenance={version:pkg.version,sourceSha256:before,sourceTree,installerSha512:expected.sha512 || null};
+  if (expected.expectedActive) {
+    const current=readBuild(root,expected.expectedActive);
+    if (!sourceMatches(current,provenance)) {
+      const error=Error('官方来源与原始受管记录不匹配，请重新检查安装包');
+      error.code='SOURCE_CHANGED';
+      throw error;
+    }
+    if (!provenance.installerSha512 && current.installerSha512) {
+      provenance.installerSha512=current.installerSha512;
+    }
+  }
   const packed = path.join(dir,'resources','hakimi.new.asar');
   if (fs.existsSync(packed)) throw Error('Staging conflict');
 
@@ -161,7 +174,7 @@ function stage(root,source,toolRoot=path.resolve(__dirname,'..'),expected={}) {
   if (computeAsarHeaderSha256(packed) !== result.sha256 || digest(original)!==before) throw Error('Archive verification failed');
   fs.renameSync(packed,dest);
   const hashes = {[exe]:digest(path.join(dir,exe)),[archive]:digest(dest)};
-  const info = { marker,id,version:pkg.version,sourceSha256:before,installerSha512:expected.sha512 || null,header:result.sha256,hashes,
+  const info = { marker,id,...provenance,header:result.sha256,hashes,
     revision,branch,node:process.execPath,nodeHash:seal.nodeHash,toolsHash:seal.toolsHash,created:new Date().toISOString(),
     stagedFor:expected.expectedActive || null };
   info.tree = treeDigest(dir);

@@ -90,6 +90,21 @@ function readBuild(root,id,expected) {
   return info;
 }
 
+// Reusing a same-version local application for a source-only update requires
+// an identical original tree. A separately verified installer may omit local
+// setup metadata, but may never substitute a different same-version ASAR.
+function sourceMatches(current,candidate) {
+  const hash=value=>typeof value==='string' && /^[a-f0-9]{64}$/.test(value);
+  if (!current || !candidate || !hash(candidate.sourceSha256) || !hash(candidate.sourceTree)) return false;
+  const digest=candidate.installerSha512;
+  const verifiedPackage=typeof digest==='string' && /^[A-Za-z0-9+/]{86}==$/.test(digest) &&
+    Buffer.from(digest,'base64').toString('base64')===digest;
+  if (current.version!==candidate.version) return verifiedPackage;
+  if (candidate.sourceSha256!==current.sourceSha256) return false;
+  if (digest!=null) return verifiedPackage && (!current.installerSha512 || digest===current.installerSha512);
+  return current.sourceTree===candidate.sourceTree;
+}
+
 function sealTools(tools,node,revision,branch) {
   return {schema:1,revision,branch,nodeHash:digest(node),toolsHash:treeDigest(tools,{excludeBuildMeta:false})};
 }
@@ -109,4 +124,4 @@ function verifyWorker(dir,info,seal,script) {
   }
   return {file,node};
 }
-module.exports = {digest,treeDigest,sealTools,verifyWorker,receiptPath,buildIdentity,writeReceipt,readBuild,moveExclusive};
+module.exports = {digest,treeDigest,sourceMatches,sealTools,verifyWorker,receiptPath,buildIdentity,writeReceipt,readBuild,moveExclusive};

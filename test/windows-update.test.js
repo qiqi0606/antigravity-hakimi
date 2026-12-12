@@ -10,7 +10,8 @@ const {planUpdates,stageArgs,progress}=require('../payload/dist/windows-plan');
 const revision='a'.repeat(40),latestSha='b'.repeat(40);
 const ag={version:'2.41.0',sha512:Buffer.alloc(64).toString('base64')};
 const hk={latestSha,status:'ahead',updateAvailable:true};
-const installed={marker:state.marker,version:'2.40.0',revision,branch:'windows-parity',id:randomUUID()};
+const installed={marker:state.marker,version:'2.40.0',revision,branch:'windows-parity',id:randomUUID(),
+  sourceSha256:'1'.repeat(64),sourceTree:'2'.repeat(64)};
 
 function fixture(t) {
   const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'双源 Windows '));
@@ -57,7 +58,10 @@ test('Windows branch is pinned and forced sync only follows a manual request',()
   const pinned='A'.repeat(86)+'==';
   const pinnedArgs=stageArgs({...installed,installerSha512:pinned},target,{cached:true});
   assert.equal(pinnedArgs[pinnedArgs.indexOf('--sha512')+1],pinned);
-  assert.ok(stageArgs(installed,target,{local:true}).includes('--local'));
+  const localArgs=stageArgs(installed,target,{local:true});
+  assert.ok(localArgs.includes('--prefer-local'));
+  assert.equal(require('../windows/official').parseOptions(localArgs).preferLocal,true);
+  assert.ok(!stageArgs({...installed,sourceTree:null},target,{local:true}).includes('--prefer-local'));
   assert.equal(args[args.indexOf('--branch')+1],installed.branch);
   assert.equal(args[args.indexOf('--base')+1],installed.id);
   assert.equal(planUpdates(installed,none,{...hk,latestSha:'bad'}).tasks.length,0);

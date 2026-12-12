@@ -19,6 +19,7 @@ function parseOptions(args) {
     const key=args[i];
     if (key==='--cached') options.cached=true;
     else if (key==='--local') options.local=true;
+    else if (key==='--prefer-local') options.preferLocal=true;
     else if (key==='--revision' && args[i+1]) options.revision=args[++i];
     else if (key==='--branch' && args[i+1]) options.branch=args[++i];
     else if (key==='--base' && uuid.test(args[i+1])) options.expectedActive=args[++i];
@@ -27,7 +28,10 @@ function parseOptions(args) {
     else throw Error('Invalid staging parameters');
   }
   if ((options.local && (options.cached || options.sha512)) || (options.sha512 && !options.target) ||
-      (options.cached && options.revision)) throw Error('Conflicting sources');
+      (options.cached && options.revision) || (options.preferLocal &&
+      (options.local || options.cached || !options.expectedActive || !options.revision || !options.target))) {
+    throw Error('Conflicting sources');
+  }
   if (options.revision || options.branch) require('./toolset').identify(options.revision,options.branch);
   return options;
 }
@@ -114,10 +118,15 @@ async function prepareInstaller(options) {
     progress('pack');
     return main('stage',source,{...options,sha512});
   };
-  if (options.local) {
+  if (options.local || options.preferLocal) {
     const official=desktopVersions();
-    if (!official.officialApp || (options.target && options.target!==official.officialVersion)) throw Error('没有匹配的官方客户端');
-    return stage(official.officialApp);
+    if (official.officialApp && (!options.target || options.target===official.officialVersion)) {
+      try { return stage(official.officialApp); }
+      catch (error) {
+        if (!options.preferLocal || error.code!=='SOURCE_CHANGED') throw error;
+        console.error('Local source differs from the original receipt. Checking the signed installer.');
+      }
+    } else if (options.local) throw Error('没有匹配的官方客户端');
   }
   const seven=path.join(process.env.ProgramFiles,'7-Zip','7z.exe');
   if (!fs.existsSync(seven)) throw Error('需要已安装的 64 位 7-Zip');
