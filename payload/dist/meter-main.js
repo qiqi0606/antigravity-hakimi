@@ -1828,6 +1828,10 @@ async function invokeScopedQuotaCycleMutation(event, payload, deps, defaultFn) {
         return { ok: false, error: '当前 SSH 远端未识别到已登录账号' };
       }
       const remoteEmail = remoteStatus.email.trim().toLowerCase();
+      if ((deps.platform || process.platform) === 'win32' && payload?.accountEmail &&
+          String(payload.accountEmail).trim().toLowerCase() !== remoteEmail) {
+        return {ok:false,error:'SSH 远端账号已变更，请先刷新额度'};
+      }
       const remoteTier = remoteStatus.tierName || null;
       const remoteGroups = Array.isArray(remoteStatus.modelQuotaGroups) ? remoteStatus.modelQuotaGroups : [];
       const safePayload = (deps.platform || process.platform) === 'win32'

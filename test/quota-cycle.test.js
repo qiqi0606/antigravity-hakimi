@@ -622,6 +622,9 @@ test('meter-main IPC handlers enforce local main frame and scope Remote SSH send
     modelQuotaGroups: [{ displayName: 'Gemini Models', buckets: [{ window: 'weekly', remainingFraction: 0.8 }] }],
   };
   const sshVerifiedDeps = {
+    // Preserve the upstream platform's account pinning contract. Windows
+    // additionally rejects stale account selections in windows-preferences.
+    platform: 'darwin',
     isLocalMainFrameSender: allowLocal,
     getRemoteBackendForSender: isSsh,
     getCachedRemoteHostUserStatus: () => remoteStatus,

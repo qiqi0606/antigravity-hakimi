@@ -82,3 +82,28 @@ test('Windows SSH cycle mutation declines stale cached identity when the host is
   assert.equal((await main.handleQuotaCycleReset({},{},deps)).ok,false);
   assert.equal(invoked,false);
 });
+
+test('Windows SSH account changes invalidate every action from the old quota panel',async()=>{
+  const changes=[];
+  const write=(input,opts)=>{
+    changes.push({input,opts});
+    return {ok:true};
+  };
+  const deps={...local,getRemoteBackendForSender:()=>({hostId:'fixture'}),
+    getCachedRemoteHostUserStatus:()=>({email:'old@example.invalid'}),
+    getRemoteSession:()=>({csrfToken:'fixture'}),createRemoteSessionRequester:()=>({call:async()=>({})}),
+    fetchUserStatusFromHost:async opts=>opts.requireLive && opts.force && {email:'new@example.invalid'},
+    saveQuotaCycleConfig:write,resetQuotaCycleManual:write,calibrateQuotaCycleGroup:write};
+  for (const handle of [main.handleQuotaCycleSaveConfig,main.handleQuotaCycleReset,main.handleQuotaCycleCalibrate]) {
+    const stale=await handle({},{accountEmail:'old@example.invalid',groupKey:'pool'},deps);
+    assert.equal(stale.ok,false);
+    assert.match(stale.error,/刷新/);
+    assert.equal((await handle({},{accountEmail:'NEW@example.invalid',groupKey:'pool',agDir:'untrusted'},deps)).ok,true);
+  }
+  assert.equal(changes.length,3);
+  for (const {input,opts} of changes) {
+    assert.equal(input.accountEmail,'new@example.invalid');
+    assert.equal(opts.isRemoteScope,true);
+    assert.equal(input.agDir,undefined);
+  }
+});
