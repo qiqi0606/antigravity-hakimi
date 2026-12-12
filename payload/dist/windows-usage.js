@@ -22,4 +22,26 @@ function copyMeasurement(target, source) {
   }
   target.totalTokens = total(source);
 }
-module.exports = {total,compare,copyMeasurement};
+function compatibleModels(a,b) {
+  const {groupModelProduct,normalizeModelId} = require('./meter-core');
+  const value = x => String(x || '').trim().toLowerCase();
+  const exactA = value(a.modelExactId), exactB = value(b.modelExactId);
+  if (exactA && exactB && exactA !== exactB) return false;
+  const product = entry => groupModelProduct({
+    modelId:entry.modelExactId || entry.modelKey || entry.model,
+    label:entry.modelLabel || entry.model,
+    effort:entry.effort
+  });
+  const left = product(a), right = product(b);
+  if (left.effort && right.effort && left.effort !== right.effort) return false;
+  if (exactA && exactB) return true;
+  const modelA = value(a.model || a.modelLabel || a.modelKey || exactA);
+  const modelB = value(b.model || b.modelLabel || b.modelKey || exactB);
+  if (!modelA || !modelB) return false;
+  if (left.productKey === right.productKey) return true;
+  const family = normalizeModelId(modelA);
+  if (family && family === normalizeModelId(modelB)) return true;
+  const compact = name => name.replace(/[^\p{L}\p{N}]+/gu,'');
+  return !!compact(modelA) && compact(modelA) === compact(modelB);
+}
+module.exports = {total,compare,copyMeasurement,compatibleModels};

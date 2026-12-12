@@ -354,4 +354,20 @@ test('Windows mirrored desktop usage chooses one corrected measurement and keeps
     fs.appendFileSync(desktop,line(28,'correction'));
     await check(28);
     await check(28);
+    // Real scan output has a label and sometimes a family key, no modelExactId.
+    const anonymous=Object.values(collector.loadPricingLedger(agDir).calls).find(c=>c.inputTokens===5);
+    assert.equal(anonymous.modelExactId,undefined);
+    const {parseGeneratorCall}=require('../payload/dist/meter-core');
+    const {deduplicateCycleCalls}=require('../payload/dist/meter-quota-cycle');
+    const merge=modelDisplayName=>{
+      const receipt=parseGeneratorCall({created_at:new Date(stamp.getTime()+2000).toISOString(),
+        chatModel:{modelDisplayName,finishReason:'STOP',usage:{responseId:'live',inputTokens:5}}},'same','desktop');
+      return deduplicateCycleCalls([anonymous,{...receipt,accountEmail:'current@example.invalid'}]);
+    };
+    for (const label of ['Gemini 4 Argon (High)','Gemini 4 Neon (Low)','Claude Opus']) {
+      const distinct=merge(label);
+      assert.equal(distinct.length,2);
+      assert.equal(distinct[0].accountEmail,undefined);
+    }
+    assert.equal(merge('Gemini 4 Neon (High)').length,1);
   });

@@ -358,7 +358,7 @@ function deduplicateCycleCalls(calls) {
         if (!(Number(call.timestamp) > 0 || Date.parse(call.created_at) > 0) ||
             !(Number(cand.call.timestamp) > 0 || Date.parse(cand.call.created_at) > 0) ||
             !liveTs || !cand.ts || absDiff > LIVE_BEFORE_TRANSCRIPT_SKEW_MS) continue;
-        if (call.modelExactId && cand.call.modelExactId && call.modelExactId !== cand.call.modelExactId) continue;
+        if (!require('./windows-usage').compatibleModels(call,cand.call)) continue;
       }
       if (absDiff < bestAbs) {
         bestAbs = absDiff;
