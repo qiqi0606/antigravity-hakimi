@@ -218,16 +218,43 @@ function recoverSwitch(root,{observe=require('./observe').observe,apply=shortcut
   if (current.active!==row.from && current.active!==row.to) throw Error('Switch state changed');
   if (current.active===row.to) state.switchTarget(row,current,row.from);
   else state.switchTarget(row,current,row.to);
-  state.recover(root,(base,record)=>{
-    if (record.active) check(base,record.active);
-    apply(base,record);
-  });
+  const pending=state.journalFile(root);
+  const hasJournal=!!state.regular(pending);
+  const journal=hasJournal ? readJson(pending) : null;
+  if (hasJournal) {
+    const moved=state.switchedState(row);
+    const matches=(a,b)=>isDeepStrictEqual(journal.before,a) && isDeepStrictEqual(journal.after,b);
+    if (journal?.marker!==marker || journal.kind!=='shortcut' ||
+        !(matches(row.before,moved) || matches(moved,row.before))) throw Error('Unrelated activation journal');
+  }
   if (!publication.finishSwitch(root,row)) {
     const previous=state.switchTarget(row,current,row.from);
-    commitShortcut(root,current,previous,row.originIdentity || undefined,{apply,check});
+    if (journal) {
+      // Both journals already describe the same switch. The unconfirmed
+      // candidate may be damaged. Never require it to launch or verify in
+      // order to restore the pinned origin. The link can be on either side.
+      if (!row.originIdentity) throw Error('Missing original build identity');
+      check(root,previous.active,row.originIdentity);
+      try { apply(root,current,'preflight'); }
+      catch { apply(root,previous,'preflight'); }
+      const unchanged=()=>isDeepStrictEqual(readJson(pending),journal) &&
+        isDeepStrictEqual(state.readSwitch(root),row) && isDeepStrictEqual(state.readState(root),current);
+      if (!unchanged()) throw Error('Switch state changed');
+      apply(root,previous);
+      if (!unchanged()) throw Error('Switch state changed');
+      atomic(path.join(root,'installation.json'),previous);
+      fs.unlinkSync(pending);
+    } else {
+      commitShortcut(root,current,previous,row.originIdentity || undefined,{apply,check});
+    }
     state.atomic(path.join(root,'switch-result.json'),{
       marker,operation:row.operation,from:row.from,to:row.to,ok:false,reason:'launch',
       recovery:'restored',at:new Date().toISOString(),
+    });
+  } else if (journal) {
+    state.recover(root,(base,record)=>{
+      if (record.active) check(base,record.active,record.active===row.from ? row.originIdentity || undefined : undefined);
+      apply(base,record);
     });
   }
   fs.unlinkSync(state.switchFile(root));

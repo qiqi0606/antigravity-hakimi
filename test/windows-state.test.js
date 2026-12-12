@@ -208,3 +208,83 @@ test('Windows explicit recovery requires a stopped worker, idle builds and the r
   assert.equal(state.readSwitch(root),null);
   assert.equal(restore(),false);
 });
+
+test('Windows concurrent switch and shortcut journals recover a pinned origin even when the unconfirmed candidate is damaged',t=>{
+  const {root,file,before,after}=setup(t);
+  const {recoverSwitch}=require('../windows/deploy');
+  const original={...before,previous:randomUUID(),operation:randomUUID()};
+  const identity='4'.repeat(64);
+  state.atomic(file,original);
+  state.reserveSwitch(root,original.active,after.active,identity);
+  const row=state.readSwitch(root);
+  const moved=state.switchedState(row);
+  const pending=state.journalFile(root);
+  const journal={marker:state.marker,kind:'shortcut',before:original,after:moved};
+  state.atomic(file,moved);
+  let link=moved.active;
+  const attempts=[];
+  const restore=(overrides={})=>state.withLock(root,()=>recoverSwitch(root,{
+    alive:()=>false,observe:()=>({count:0}),
+    check:(_,id,pin)=>{
+      attempts.push([id,pin]);
+      if (id===moved.active) throw Error('damaged candidate');
+      assert.equal(pin,identity);
+    },
+    apply:(_,record,mode)=>{
+      if (mode==='preflight') {
+        if (record.active!==link) throw Error('foreign link');
+      } else link=record.active;
+    },
+    ...overrides,
+  }));
+  for (const other of [null,{...journal,before:{...original,previous:randomUUID()}},
+    {...journal,after:{...moved,operation:randomUUID()}}]) {
+    state.atomic(pending,other);
+    assert.throws(()=>restore(),/Unrelated/);
+    assert.deepEqual(state.readJson(pending),other);
+  }
+  assert.deepEqual(attempts,[]);
+  state.atomic(pending,journal);
+  link=randomUUID();
+  assert.throws(()=>restore(),/foreign link/);
+  link=moved.active;
+  assert.throws(()=>restore({check(){throw Error('origin changed');}}),/origin changed/);
+  assert.throws(()=>restore({apply:(_,record,mode)=>{
+    if (!mode) {link=record.active;throw Error('interrupted again');}
+  }}),/interrupted again/);
+  assert.equal(link,original.active);
+  assert.deepEqual(state.readState(root),moved);
+  assert.deepEqual(state.readJson(pending),journal);
+  assert.deepEqual(state.readSwitch(root),row);
+  assert.equal(restore(),true);
+  assert.ok(attempts.length>0);
+  for (const attempt of attempts) assert.deepEqual(attempt,[original.active,identity]);
+  assert.equal(link,original.active);
+  assert.deepEqual(state.readState(root),original);
+  assert.equal(fs.existsSync(pending),false);
+  assert.equal(state.readSwitch(root),null);
+  assert.equal(state.readJson(path.join(root,'switch-result.json')).recovery,'restored');
+  assert.equal(restore(),false);
+});
+
+test('Windows confirmed switch with leftover activation journal still verifies the actual destination',t=>{
+  const {root,file,before,after}=setup(t);
+  const {recoverSwitch}=require('../windows/deploy');
+  const operation=state.reserveSwitch(root,before.active,after.active,'5'.repeat(64));
+  const row=state.readSwitch(root);
+  const moved=state.switchedState(row);
+  state.atomic(file,moved);
+  state.atomic(state.journalFile(root),{marker:state.marker,kind:'shortcut',before,after:moved});
+  state.atomic(path.join(root,'switch-result.json'),{
+    marker:state.marker,operation,from:row.from,to:row.to,ok:true,reason:'ready',
+  });
+  const verified=[];
+  const restore=()=>state.withLock(root,()=>recoverSwitch(root,{
+    alive:()=>false,observe:()=>({count:0}),
+    check:(_,id)=>verified.push(id),apply:(_,record)=>assert.deepEqual(record,moved),
+  }));
+  assert.equal(restore(),true);
+  assert.deepEqual(verified,[moved.active]);
+  assert.deepEqual(state.readState(root),moved);
+  assert.equal(fs.existsSync(state.journalFile(root)),false);
+});
