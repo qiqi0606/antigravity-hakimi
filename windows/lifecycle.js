@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const {main,shortcut,verify,versionPath,guard,digest} = require('./deploy');
 const {readCache} = require('./cache');
 const {observe} = require('./observe');
-const {desktopGate,desktopEnvironment} = require('./evidence');
+const {desktopGate,desktopEnvironment,tokenAccess} = require('./evidence');
 const {waitForWindow,waitForExit} = require('./switch');
 const {readState} = require('../payload/dist/windows-state');
 const env = process.env;
@@ -152,7 +152,7 @@ async function run() {
   }
   report.interactions={
     meter:one.meter && two.meter || false,
-    tokens:one.tokens && two.tokens || false,
+    tokens:tokenAccess(one) && tokenAccess(two),
     defaultUsed:one.defaultUsed===true,
     quota:one.quota && two.quota || false,
     panel:one.panel && one.closePanel || false,

@@ -17,7 +17,8 @@
     if (!visible(node)) return false;
     const {left,top,right,bottom}=node.getBoundingClientRect();
     if (left<0 || top<0 || right>innerWidth || bottom>innerHeight) return false;
-    return node.contains(document.elementFromPoint((left+right)/2,(top+bottom)/2));
+    const root=node.getRootNode();
+    return node.contains(root.elementFromPoint((left+right)/2,(top+bottom)/2));
   }
   try {
     const api=globalThis.__AGContextMeter;
@@ -108,19 +109,37 @@
     checks.light=api.theme()==='light';
     api.setTheme('dark');
     checks.dark=api.theme()==='dark';
-    top('badge').click();
+    const activate=id=>{
+      const node=top(id);
+      if (!node || node.disabled || !hit(node)) return false;
+      node.click();
+      return true;
+    };
+    const layout=width=>api.setAvailableWidthForTest(width);
+    checks.compactEntry=layout(250)==='compact' && hit(top('badge-tokens')) && !visible(top('badge-overflow'));
+    checks.menuEntry=layout(180)==='minimal' && !visible(top('badge-tokens')) &&
+      activate('badge-overflow') && visible(top('overflow-menu')) &&
+      top('badge-overflow').getAttribute('aria-expanded')==='true' &&
+      top('overflow-tokens-btn').getAttribute('aria-label')===top('badge-tokens').getAttribute('aria-label') &&
+      activate('overflow-tokens-btn') && top('overflow-menu').hidden;
     await settle();
-    checks.panel=visible(top('panel'));
-    top('badge-tokens').click();
+    checks.menuHistory=visible(top('panel-tokens')) && activate('close-tokens') && top('panel-tokens').hidden;
+    checks.ringOnly=layout(55)==='ring-only' && !visible(top('badge-tokens')) &&
+      !visible(top('badge-overflow')) && hit(top('badge')) && layout(75)==='ring-only';
+    checks.widthRestore=layout(82)==='minimal' && layout(226)==='compact' && layout(300)==='wide';
+    const opened=activate('badge');
+    await settle();
+    checks.panel=opened && visible(top('panel'));
+    checks.directEntry=activate('badge-tokens');
     await settle();
     checks.history=visible(top('panel-tokens')) && top('panel').hidden;
     for (const view of ['daily','weekly','monthly','yearly','cum']) {
       const btn=top('h-tab-'+view);
-      btn.click();
-      checks[view]=api.getActiveHeatView()===view && btn.getAttribute('aria-selected')==='true' &&
+      btn.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+      checks[view]=activate(btn.id) && api.getActiveHeatView()===view && btn.getAttribute('aria-selected')==='true' &&
         getComputedStyle(top('h-'+view+'-box')).display!=='none';
     }
-    top('badge-tokens').click();
+    checks.closeHistory=activate('close-tokens') && top('panel-tokens').hidden;
     await settle();
     api.ensureAlive();
     checks.topbar=visible(top('badge')) && visible(meter);

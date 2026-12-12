@@ -43,12 +43,17 @@ function desktopEnvironment(env) {
 
 // A responsive process or a synthetic Edge page alone cannot qualify the
 // renderer in the installed client. Only the known controls are observed.
+function tokenAccess(sample) {
+  const direct=sample?.tokenDirect===true && sample.tokenOverflow===false && sample.tokenMenuOpened===false;
+  const overflow=sample?.tokenDirect===false && sample.tokenOverflow===true && sample.tokenMenuOpened===true;
+  return (direct || overflow) && sample.tokens===true && sample.tokenPanel===true && sample.tokenPanelClosed===true;
+}
 function desktopGate(report) {
   const windows=report?.windows;
   const first=windows?.[0]?.interaction || {},second=windows?.[1]?.interaction || {};
   const both=name=>first[name]===true && second[name]===true;
   const controls={
-    meter:both('meter'),tokens:both('tokens'),quota:both('quota'),
+    meter:both('meter'),tokens:tokenAccess(first) && tokenAccess(second),quota:both('quota'),
     defaultUsed:first.defaultUsed===true && first.remainingSelected===false,
     panel:first.panel===true && first.closePanel===true,
     preferenceSurvivesRestart:first.toggled===true && second.remainingSelected===true &&
@@ -77,4 +82,4 @@ function desktopGate(report) {
         .every(k=>deploy[k]===true)) missing.push('deployment');
   return {observed:missing.length===0,missing};
 }
-module.exports={tapCases,caseCoverage,featureEvidence,desktopGate,desktopEnvironment};
+module.exports={tapCases,caseCoverage,featureEvidence,desktopGate,desktopEnvironment,tokenAccess};

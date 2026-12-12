@@ -6,6 +6,8 @@ function desktopFixture() {
     mode,spawned:true,responding:true,cleanClose:true,closeExitCode:0,
     isolatedDirectories:true,noProfileOverrides:true,preferenceWritten:true,
     interaction:{available:true,meter:true,tokens:true,quota:true,defaultUsed:mode==='exercise',
+      tokenDirect:mode==='exercise',tokenOverflow:mode==='restore',tokenMenuOpened:mode==='restore',
+      tokenPanel:true,tokenPanelClosed:true,
       remainingSelected:mode==='restore',panel:mode==='exercise',closePanel:mode==='exercise',
       toggled:mode==='exercise',restored:mode==='restore'},
   });

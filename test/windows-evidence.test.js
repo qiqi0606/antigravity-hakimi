@@ -49,7 +49,7 @@ test('window response alone cannot qualify a Windows source update',()=>{
   }
   for (const [index,keys] of [[0,['meter','tokens','quota','defaultUsed','toggled','panel','closePanel','remainingSelected']],
     [1,['meter','tokens','quota','remainingSelected','defaultUsed','restored']]]) {
-    for (const key of keys) {
+    for (const key of [...keys,'tokenDirect','tokenOverflow','tokenMenuOpened','tokenPanel','tokenPanelClosed']) {
       const altered=structuredClone(complete);
       const row=altered.windows[index].interaction;
       row[key]=!row[key];
@@ -79,6 +79,7 @@ test('Windows layout evidence requires both scenes at each scale and every under
     list=>{list[1].screenshot=list[0].screenshot;},list=>{list[4].screenshot.width=1;},
     list=>{list[4].screenshot=list[0].screenshot;},list=>{list[3].screenshot=list[1].screenshot;},
     list=>{list[3].result.scale=1;},list=>{list[3].result.scene='dashboard';},
+    list=>{list[0].result.checks.menuEntry=false;},list=>{list[0].result.checks.ringOnly=false;},
     list=>{list[1].result.checks.forkHit=false;},list=>{delete list[3].result.checks.forkScene;},
     list=>{list[3].result.checks.card=false;},list=>{list[0].result.after=38;},
     list=>{list[5].synthetic=false;},list=>{list[0].code=1;},

@@ -11,10 +11,11 @@ if ($process.Path -ne $expected -or !$process.Responding -or $process.MainWindow
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 $window = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
-function Find-HakimiVisibleControl([string[]]$Labels) {
+function Find-HakimiVisibleControl([string[]]$Labels, [bool]$ButtonOnly = $false) {
     foreach ($label in $Labels) {
         $condition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $label)
         foreach ($element in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
+            if ($ButtonOnly -and $element.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) { continue }
             if (!$element.Current.IsOffscreen -and $element.Current.BoundingRectangle.Width -gt 0 -and $element.Current.BoundingRectangle.Height -gt 0) {
                 return $element
             }
@@ -23,7 +24,7 @@ function Find-HakimiVisibleControl([string[]]$Labels) {
     return $null
 }
 function Invoke-HakimiVisibleButton($Element) {
-    if ($null -eq $Element -or !$Element.Current.IsEnabled -or $Element.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) { return $false }
+    if ($null -eq $Element -or $Element.Current.IsOffscreen -or !$Element.Current.IsEnabled -or $Element.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) { return $false }
     $pattern = $null
     if (!$Element.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { return $false }
     $pattern.Invoke()
@@ -31,7 +32,11 @@ function Invoke-HakimiVisibleButton($Element) {
     return $true
 }
 $meter = Find-HakimiVisibleControl @('会话与上下文统计', '工作階段與上下文統計', 'Session and context statistics')
-$tokens = Find-HakimiVisibleControl @('Token 用量一览', 'Token 用量一覽', 'Token usage overview')
+$tokenLabels = @('Token 用量一览', 'Token 用量一覽', 'Token usage overview')
+$tokens = Find-HakimiVisibleControl $tokenLabels $true
+$moreLabels = @('更多统计指标', '更多統計指標', 'More metrics')
+$more = Find-HakimiVisibleControl $moreLabels $true
+$heatLabels = @('热力图时间维度', '熱力圖時間維度', 'Heatmap time dimension')
 $remainingLabels = @('显示剩余额度', '顯示剩餘額度', 'Show remaining quota')
 $usedLabels = @('显示已用额度', '顯示已用額度', 'Show quota used')
 $remaining = Find-HakimiVisibleControl $remainingLabels
@@ -39,6 +44,11 @@ $used = Find-HakimiVisibleControl $usedLabels
 $evidence = [ordered]@{
     meter = $null -ne $meter
     tokens = $null -ne $tokens
+    tokenDirect = $null -ne $tokens
+    tokenOverflow = $null -ne $more
+    tokenMenuOpened = $false
+    tokenPanel = $false
+    tokenPanelClosed = $false
     # Observations only. These are not evidence that a conversation was created.
     forkCommandVisible = $null -ne (Find-HakimiVisibleControl @('Fork Conversation','Fork','派生分支会话','派生'))
     # Do not enumerate arbitrary titles. A title suffix may prevent a match.
@@ -69,5 +79,26 @@ if ($null -ne $meter -and $env:HK_PROBE_MODE -eq 'exercise') {
 }
 if ($null -ne $meter -and $env:HK_PROBE_MODE -eq 'restore' -and $null -ne $used) {
     if (Invoke-HakimiVisibleButton $used) { $evidence.restored = $null -ne (Find-HakimiVisibleControl $remainingLabels) }
+}
+# Follow the visible route. An unavailable token entry in ring-only mode
+# remains unverified. Never invoke off-screen or hidden controls.
+if ($null -ne $meter -and $env:HK_PROBE_MODE -in @('exercise','restore')) {
+    if ($evidence.tokenOverflow -and !$evidence.tokenDirect) {
+        $more = Find-HakimiVisibleControl $moreLabels $true
+        if (Invoke-HakimiVisibleButton $more) {
+            $tokens = Find-HakimiVisibleControl $tokenLabels $true
+            $evidence.tokenMenuOpened = $null -ne $tokens
+            $evidence.tokens = $evidence.tokenMenuOpened
+        }
+    } elseif ($evidence.tokenDirect) {
+        $tokens = Find-HakimiVisibleControl $tokenLabels $true
+    }
+    if ($null -ne $tokens -and (Invoke-HakimiVisibleButton $tokens)) {
+        $close = Find-HakimiVisibleControl @('收起详情', '收起詳情', 'Close panel') $true
+        $evidence.tokenPanel = $null -ne $close -and $null -ne (Find-HakimiVisibleControl $heatLabels)
+        if ($evidence.tokenPanel -and (Invoke-HakimiVisibleButton $close)) {
+            $evidence.tokenPanelClosed = $evidence.tokenPanel -and $null -eq (Find-HakimiVisibleControl $heatLabels)
+        }
+    }
 }
 $evidence | ConvertTo-Json -Compress
