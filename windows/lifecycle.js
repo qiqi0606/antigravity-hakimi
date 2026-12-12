@@ -77,7 +77,7 @@ async function launch(id,mode) {
     sample.missingControls=['meter','tokens','quota'].filter(id=>sample.interaction[id]!==true);
     save();
     assert.equal(proc.exitCode,null);
-    for (const dir of [profile,path.join(profile,'meter'),path.join(profile,'antigravity-data')]) {
+    for (const dir of [profile,...['meter','antigravity-data','logs','Crashpad'].map(name=>path.join(profile,name))]) {
       guard(dir);
       assert.ok(fs.lstatSync(dir).isDirectory() && !path.relative(dir,fs.realpathSync(dir)),
         'Managed profile initialization not observed');

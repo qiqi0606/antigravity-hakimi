@@ -25,7 +25,9 @@ function initialize(app = require('electron').app, env = process.env) {
   const profile = path.join(base,'HakimiProfile');
   const meter = path.join(profile,'meter');
   const ag = path.join(profile,'antigravity-data');
-  for (const dir of [profile,meter,ag]) {
+  const logs=path.join(profile,'logs');
+  const crashes=path.join(profile,'Crashpad');
+  for (const dir of [profile,meter,ag,logs,crashes]) {
     guard(dir);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir);
     if (!localDirectory(dir) || path.relative(dir,fs.realpathSync(dir))) {
@@ -34,6 +36,8 @@ function initialize(app = require('electron').app, env = process.env) {
   }
   app.setPath('userData',profile);
   app.setPath('sessionData',profile);
+  app.setPath('crashDumps',crashes);
+  app.setAppLogsPath(logs);
   app.setAppUserModelId('Hakimi.Desktop');
   env.AG_METER_STATE_DIR = meter;
   env.AG_DIR = ag;

@@ -15,7 +15,7 @@ test('Windows reads current user CLI usage only, rejects redirected transcripts 
     const source=path.join(home,'.gemini','antigravity-cli');
     const redirected=path.join(root,'other');
     const env={LOCALAPPDATA:root,USERPROFILE:home,AG_CLI_DIR:redirected};
-    initialize({setPath(){},setAppUserModelId(){}},env);
+    initialize({setPath(){},setAppLogsPath(){},setAppUserModelId(){}},env);
     const {agDir,agCliDir}=historySources();
     assert.equal(agCliDir,source);
     const at=new Date().toISOString();
@@ -66,7 +66,7 @@ test('Windows settings, cycle and archive writers leave outside files, linked ba
   {skip:process.platform!=='win32'},t=>{
     const root=fs.mkdtempSync(path.join(os.tmpdir(),'资料 安全 '));
     t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
-    initialize({setPath(){},setAppUserModelId(){}},{USERPROFILE:root,LOCALAPPDATA:root});
+    initialize({setPath(){},setAppLogsPath(){},setAppUserModelId(){}},{USERPROFILE:root,LOCALAPPDATA:root});
     const {agDir}=historySources();
     const {safeWriteJsonSync,safeReadJsonSync,copyStorageFileSync}=require('../payload/dist/meter-storage');
     const other=path.join(root,'other');
@@ -102,7 +102,7 @@ test('Windows counts existing desktop usage read-only and merges mirrored transc
     const root=fs.mkdtempSync(path.join(os.tmpdir(),'双目录 记录 '));
     t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
     const home=path.join(root,'用户 甲');
-    initialize({setPath(){},setAppUserModelId(){}},{LOCALAPPDATA:root,USERPROFILE:home});
+    initialize({setPath(){},setAppLogsPath(){},setAppUserModelId(){}},{LOCALAPPDATA:root,USERPROFILE:home});
     const roots=historySources();
     const {agDir,agDesktopDir}=roots;
     assert.equal(agDesktopDir,path.join(home,'.gemini','antigravity'));
