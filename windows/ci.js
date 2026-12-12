@@ -7,6 +7,7 @@ const os = require('node:os');
 const {spawnSync} = require('node:child_process');
 const {createHash} = require('node:crypto');
 const {suitePlan,tapResult,exclusions} = require('./ci-policy');
+const {tapCases,featureEvidence}=require('./evidence');
 const env=process.env;
 if (process.platform!=='win32' || process.arch!=='x64' || env.GITHUB_ACTIONS!=='true' ||
     env.HK_PUBLIC!=='true' || env.RUNNER_ENVIRONMENT!=='github-hosted' ||
@@ -98,7 +99,10 @@ function run(id,args,{timeout=150000,plan,kind='tool',requiresBuild=false}={}) {
     const safe=log.replace(/(https?:\/\/[^\s?#]+)\?[^\s]+/gi,'$1?[omitted]')
       .replace(/^.*(?:authorization\s*:|set-cookie\s*:|access_token\s*[:=]|refresh_token\s*[:=]).*$/gim,'[omitted]');
     write(id+'.txt',safe);
-    if (plan) entry.tap=tapResult(result.stdout||'',plan.minimum);
+    if (plan) {
+      entry.tap=tapResult(result.stdout||'',plan.minimum);
+      entry.cases=tapCases(safe);
+    }
     entry.status=entry.exit===0 && !entry.error && (!plan || entry.tap.complete) ? 'ok' : 'failed';
   } catch (error) {
     entry.status='failed';
@@ -115,12 +119,18 @@ if (report.rendererBuilt) {
   const generated=fs.readFileSync(rendererPath);
   report.rendererSha256=createHash('sha256').update(generated).digest('hex');
   report.rendererCurrent=originalRenderer.equals(generated);
+  // Keep only this generated, project-owned file, even if a later check fails.
+  // The tools archive and the source updater still require their own gates.
+  if (!report.rendererCurrent) fs.copyFileSync(rendererPath,path.join(output,'meter-renderer.js'),fs.constants.COPYFILE_EXCL);
   require('./toolset').writeManifest(base,env.GITHUB_SHA,env.GITHUB_REF_NAME);
   snapshot();
 }
 run('sync',['scripts/sync-python-patchers.js','--check']);
 for (const name of fs.readdirSync('windows').filter(n=>n.endsWith('.js')).sort()) {
   run('syntax-'+name,['--check','windows/'+name]);
+}
+for (const file of fs.readdirSync('payload/dist').filter(name=>/^windows-.*\.js$/.test(name)).sort()) {
+  run('syntax-payload-'+file,['--check','payload/dist/'+file]);
 }
 run('doctor-empty',['scripts/doctor.js','--json','--allow-missing']);
 const files = fs.readdirSync('test').filter(n=>n.endsWith('.test.js')).sort();
@@ -143,13 +153,7 @@ try {report.desktop=JSON.parse(read(desktopEvidence));} catch {report.desktop=nu
 report.finished=stamp();
 report.ok=report.desktop?.lifecycleComplete===true && report.powershellSyntax.length>0 && report.powershellSyntax.every(c=>c.ok) &&
   files.length>0 && !report.missingSuites.length && report.commands.every(c=>c.status==='ok');
-const index=features.map(item=>{
-  const match=report.commands.filter(c=>c.kind==='regression' ? item.verify_cmd.includes('test/'+c.id+'.test.js')
-    : c.args?.length===1 && item.verify_cmd==='node '+c.args[0]);
-  return {id:item.id,declared:item.verify_cmd,scenario:item.expected||item.title,
-    relatedCommands:match.map(c=>({id:c.id,exit:c.exit,status:c.status})),verified:false,
-    needs:['source-and-behavior-comparison','live-window','independent-review']};
-});
+const index=featureEvidence(features,report.commands);
 write('feature-evidence.json',index);
 snapshot();
 if (!report.ok) process.exitCode=1;

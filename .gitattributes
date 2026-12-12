@@ -1,0 +1,6 @@
+# Keep the renderer reproducible on Windows, including checkouts with autocrlf.
+src/renderer/*.js text eol=lf
+src/renderer/*.css text eol=lf
+src/renderer/*.html text eol=lf
+payload/dist/meter-renderer.js text eol=lf
+scripts/build-renderer.js text eol=lf
