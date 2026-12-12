@@ -1313,6 +1313,7 @@
 
   if (typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform)) {
     Object.assign(PANEL_I18N, {
+      'windowTabs.newWindow': { 'zh-CN': "新建本机窗口", 'zh-TW': "新增本機視窗", en: "New local window" },
       'icon.meta.previewIcns': { 'zh-CN': "{name} · ICNS\n使用最大的 PNG 图层生成多尺寸 Windows 图标", 'zh-TW': "{name} · ICNS\n使用最大的 PNG 圖層產生多尺寸 Windows 圖示", en: "{name} · ICNS\nUse the largest PNG layer for a multi-size Windows icon" },
       'upgrade.stage.source_check': { 'zh-CN': "核对 Windows 分支和 CI 结果", 'zh-TW': "核對 Windows 分支與 CI 結果", en: "Checking Windows branch and CI results" },
       'upgrade.stage.source_download': { 'zh-CN': "下载并核对哈基米文件", 'zh-TW': "下載並核對哈基米檔案", en: "Downloading and verifying Hakimi files" },

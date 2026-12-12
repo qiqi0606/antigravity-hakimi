@@ -252,6 +252,7 @@
     const send = (action,id) => api.windowsTabs(action,id).then(draw).catch(() => draw([]));
     function draw(items) {
       if (state.disposed) return;
+      if (!Array.isArray(items)) items = [];
       tabs = items;
       nav.replaceChildren();
       bar.hidden = !items.length;
@@ -277,6 +278,14 @@
           close.onclick = () => send('close');
           nav.appendChild(close);
         }
+      }
+      if (items.some(item=>item.current && item.canCreate)) {
+        const add = document.createElement('button');
+        add.textContent = '+';
+        add.title = t('windowTabs.newWindow');
+        add.setAttribute('aria-label',add.title);
+        add.onclick = () => send('new');
+        nav.appendChild(add);
       }
     }
     function cycle(e) {

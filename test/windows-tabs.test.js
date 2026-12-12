@@ -26,3 +26,102 @@ test('Windows tabs wait for renderer, scope SSH groups, restore hidden peers', (
   tabs.configure({...config,mode:'off'});
   assert.equal(b.isVisible(),true);
 });
+
+function fixture(id,title) {
+  const view = new EventEmitter();
+  const messages = [];
+  view.send = (_channel,rows) => messages.push(rows);
+  const win = Object.assign(new EventEmitter(),{
+    id, visible:true, focused:false, closed:false, bounds:{x:id*10,y:1,width:800,height:700},
+    isDestroyed(){return this.closed;},getTitle(){return title;},
+    isVisible(){return this.visible;},isFocused(){return this.focused;},
+    hide(){this.visible=false;this.focused=false;},showInactive(){this.visible=true;},
+    getNormalBounds(){return this.bounds;},setBounds(b){this.bounds={...b};},
+    isFullScreen(){return this.full===true;},setFullScreen(value){this.full=value;},
+    isMaximized(){return this.max===true;}, maximize(){this.max=true;},unmaximize(){this.max=false;},
+    isMinimized(){return false;},show(){this.visible=true;},focus(){this.focused=true;this.emit('focus');},
+    close(){this.closed=true;this.emit('closed');}
+  });
+  return {view,win,messages};
+}
+test('BaseWindow supports a late main view and drops the previous sender after view replacement', () => {
+  const tabs = createWindowsTabs();
+  const config = {mode:'all',alwaysShowTabBar:true};
+  const a = fixture(1,'local workspace'), b = fixture(2,'remote workspace');
+  tabs.attach(a.win,false,config,null);
+  tabs.attach(b.win,true,config,null);
+  assert.deepEqual(tabs.request(undefined,'list'),[]);
+  assert.equal(tabs.status().tabbedWindowCount,0);
+  tabs.attach(a.win,false,config,a.view);
+  tabs.attach(a.win,false,config,a.view);
+  assert.equal(a.win.listenerCount('focus'),1);
+  assert.equal(a.view.listenerCount('destroyed'),1);
+  a.win.focus();
+  assert.equal(tabs.request(a.view,'list').length,1);
+  tabs.attach(b.win,true,config,b.view);
+  const remote = tabs.request(b.view,'list');
+  assert.equal(remote.length,2);
+  assert.equal(remote[0].title,'哈基米 1');
+  assert.equal(a.messages.at(-1)[1].title,'SSH 2');
+  assert.equal(tabs.hasPeer(a.win),true);
+  const replacement = fixture(3,'replacement').view;
+  tabs.attach(a.win,false,config,replacement);
+  assert.deepEqual(tabs.request(a.view,'close'),[]);
+  assert.equal(a.win.closed,false);
+  assert.equal(a.view.listenerCount('destroyed'),0);
+  assert.equal(tabs.request(replacement,'list').length,2);
+  replacement.emit('destroyed');
+  assert.deepEqual(tabs.request(replacement,'list'),[]);
+  assert.equal(b.win.isVisible(),true);
+  assert.equal(tabs.hasPeer(b.win),false);
+});
+test('Windows tab selection carries size and full screen, restores remaining member after detach or close', () => {
+  const tabs = createWindowsTabs();
+  const config = {mode:'all',alwaysShowTabBar:false};
+  const [a,b,c] = [1,2,3].map(id=>fixture(id,'view '+id));
+  let created = 0;
+  a.win.focus();
+  for (const {win,view} of [a,b,c]) {
+    tabs.attach(win,false,config,view,()=>{created++;});
+    tabs.request(view,'list');
+  }
+  tabs.request(b.view,'new');
+  assert.equal(created,0);
+  tabs.request(a.view,'new');
+  assert.equal(created,1);
+  a.win.maximize();
+  tabs.request(a.view,'select',b.win.id);
+  assert.equal(b.win.isFocused(),true);
+  assert.equal(b.win.isMaximized(),true);
+  assert.deepEqual(b.win.bounds,a.win.bounds);
+  b.win.setFullScreen(true);
+  tabs.request(b.view,'select',c.win.id);
+  assert.equal(c.win.isFullScreen(),true);
+  tabs.request(c.view,'detach');
+  assert.equal(c.win.isVisible(),true);
+  assert.equal(b.win.isVisible(),true);
+  assert.equal(tabs.status().tabbedWindowCount,2);
+  b.win.focus();
+  tabs.request(b.view,'close');
+  assert.equal(a.win.isVisible(),true);
+  assert.equal(b.win.closed,true);
+  assert.deepEqual(tabs.request(a.view,'list'),[]);
+  assert.equal(tabs.hasPeer(a.win),false);
+});
+test('Windows tabs deny cross-host titles and new local window requests from SSH', () => {
+  const tabs = createWindowsTabs();
+  const config = {mode:'ssh-only',alwaysShowTabBar:true};
+  const a = fixture(11,'project 1'), b = fixture(12,'project 2');
+  a.win.focus();
+  for (const {win,view} of [a,b]) {
+    tabs.attach(win,true,config,view,()=>assert.fail('unexpected local window'));
+    tabs.request(view,'list');
+  }
+  const rows = tabs.request(a.view,'new');
+  assert.equal(rows[0].canCreate,false);
+  assert.equal(rows[1].title,'SSH 2');
+  const previous = a.messages.length;
+  a.view.emit('did-start-navigation',{},'https://example.invalid/',false,true);
+  tabs.configure(config);
+  assert.equal(a.messages.length,previous);
+});

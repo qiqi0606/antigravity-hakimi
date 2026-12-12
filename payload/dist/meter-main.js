@@ -173,6 +173,7 @@ const boundWebContents = new WeakSet();
 const injectionTimers = new WeakMap();
 const inFlightInjections = new WeakMap();
 const wcProbeTimers = new WeakMap();
+const windowsViewBinders = new WeakMap();
 
 function setAppQuitting(val = true) {
   isAppQuitting = Boolean(val);
@@ -836,8 +837,12 @@ async function ensureMeterInjected(win, options = {}) {
 
     if (ipcMain && process.platform === 'win32') {
       if (!boundWindows.has(win) || !require('./windows-sender').bind(win,wc,windowsViewAdapter())) return false;
+      windowsViewBinders.get(win)?.(wc);
     }
     const remote = getRemoteBackendForWindow(win) || getRemoteBackendForSender(wc);
+    if (process.platform === 'win32' && remote) {
+      try { require('./hakimi-window-tabs').bindWindowsMainView(win,wc,true); } catch {}
+    }
     if (!remote) {
       try { require('./local-api').setLastKnownOrigin(new URL(url).origin); } catch {}
     }
@@ -1008,6 +1013,12 @@ exports.installContextMeter = function (win) {
   const bindToWc = (wc) => {
     if (!wc || boundWebContents.has(wc)) return;
     boundWebContents.add(wc);
+    if (process.platform === 'win32') {
+      try {
+        const ssh = Boolean(getRemoteBackendForWindow(win) || getRemoteBackendForSender(wc));
+        require('./hakimi-window-tabs').bindWindowsMainView(win,wc,ssh);
+      } catch {}
+    }
     if (shouldConfigureWindowProxySession(win, wc)) {
       Promise.resolve(require('./hakimi-network').configureProxySession(wc.session)).catch(() => {});
     }
@@ -1034,9 +1045,14 @@ exports.installContextMeter = function (win) {
       try {
         require('./meter-shell-runner').stopAllRunsForOwner(String(wc.id));
       } catch {}
+      if (process.platform === 'win32') setImmediate(() => {
+        if (isAppQuitting || win.isDestroyed?.()) return;
+        void ensureMeterInjected(win,{force:true});
+      });
     });
   };
 
+  if (process.platform === 'win32') windowsViewBinders.set(win,bindToWc);
   const initialWc = getWindowWebContents(win);
   if (initialWc) {
     bindToWc(initialWc);

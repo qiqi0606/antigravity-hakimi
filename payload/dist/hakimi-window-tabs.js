@@ -845,9 +845,11 @@ function wrapSshTabTitle(win, sshLabel) {
 
 function attachWindowToTabGroup(win, ctx = {}) {
   hookPatched = true;
-  if ((ctx.platform || process.platform) === 'win32' && win?.webContents) {
-    require('./windows-tabs').attach(win, isSshWindowOptions(ctx.options, ctx.windowOptions), readStoredConfigSafe());
-    return true;
+  if ((ctx.platform || process.platform) === 'win32') {
+    if (!win || typeof win !== 'object' || win.isDestroyed?.()) return false;
+    const view = require('./meter-main').getWindowWebContents(win);
+    return require('./windows-tabs').attach(win, isSshWindowOptions(ctx.options, ctx.windowOptions),
+      readStoredConfigSafe(),view,ctx.openNewLocalWindow);
   }
   if (!isSupportedPlatform(ctx.platform)) return false;
   if (!win || typeof win !== 'object' || win.isDestroyed?.()) return false;
@@ -1050,6 +1052,10 @@ module.exports = {
   findTabGroupAnchor,
   applyWindowTabOptions,
   attachWindowToTabGroup,
+  bindWindowsMainView(win, view, ssh) {
+    hookPatched = true;
+    return require('./windows-tabs').attach(win,ssh,readStoredConfigSafe(),view);
+  },
   getWindowTabsSettings,
   saveWindowTabsSettings,
   resetWindowTabsStateForTest,

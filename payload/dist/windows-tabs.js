@@ -1,40 +1,56 @@
 'use strict';
 
 function createWindowsTabs() {
-  const members = new Map();
+  const members = new Map(); // BaseWindow lives longer than its main view.
   const hidden = new Set();
-  let config = { mode: 'off', alwaysShowTabBar: true };
-  const eligible = row => row.ready && !row.detached && !row.win.isDestroyed() &&
+  let config = {mode:'off',alwaysShowTabBar:true};
+  const alive = row => Boolean(row && !row.win.isDestroyed?.() && members.get(row.win) === row);
+  const included = row => alive(row) && !row.detached &&
     (config.mode === 'all' || (config.mode === 'ssh-only' && row.ssh));
+  const eligible = row => included(row) && row.ready && row.view && !row.view.isDestroyed?.();
   const group = () => [...members.values()].filter(eligible);
   function list(row) {
-    if (!row || !eligible(row)) return [];
+    if (!eligible(row)) return [];
     const rows = group();
     if (!config.alwaysShowTabBar && rows.length === 1) return [];
-    return rows.map(item => ({
-      id: item.win.id, current:item === row,
-      title: String(item.win.getTitle() || (item.ssh ? 'SSH' : '哈基米')).slice(0,100),
-    }));
+    return rows.map((item,index) => {
+      const neutral = (item.ssh ? 'SSH' : '哈基米')+' '+(index+1);
+      const canReadTitle = item === row || (!item.ssh && !row.ssh);
+      return {
+        id:item.win.id, current:item === row,
+        title:canReadTitle ? String(item.win.getTitle?.() || neutral).slice(0,100) : neutral,
+        canCreate:item === row && !row.ssh && typeof row.openLocal === 'function',
+      };
+    });
+  }
+  function restore(row) {
+    if (alive(row) && hidden.delete(row)) row.win.showInactive();
+  }
+  function showFallback(preferredIndex) {
+    const rows = group();
+    if (rows.some(r=>r.win.isVisible())) return;
+    const candidates = rows.filter(r=>hidden.has(r));
+    const next = candidates[Math.min(Math.max(0,preferredIndex),candidates.length-1)];
+    if (next) restore(next);
   }
   function publish() {
     for (const row of members.values()) {
-      if (row.win.isDestroyed()) continue;
-      if (!eligible(row) && hidden.delete(row)) row.win.showInactive();
-      try { row.win.webContents.send('context-meter:windows-tabs-changed', list(row)); } catch {}
+      if (!alive(row)) continue;
+      if (!included(row)) restore(row);
+      if (!row.ready || !row.view || row.view.isDestroyed?.()) continue;
+      try { row.view.send('context-meter:windows-tabs-changed',list(row)); } catch {}
     }
   }
   function select(row,from) {
-    if (!eligible(row)) return;
+    if (!eligible(row) || !eligible(from) || row === from) return;
     const win = row.win;
     if (win.isMinimized()) win.restore();
-    if (from && from !== row && !from.win.isDestroyed()) {
-      if (!win.isFullScreen() && !from.win.isFullScreen()) {
-        if (win.isMaximized() && !from.win.isMaximized()) win.unmaximize();
-        win.setBounds(from.win.getNormalBounds());
-        if (from.win.isMaximized()) win.maximize();
-      }
-      if (win.isFullScreen() !== from.win.isFullScreen()) win.setFullScreen(from.win.isFullScreen());
+    if (!win.isFullScreen() && !from.win.isFullScreen()) {
+      if (win.isMaximized()) win.unmaximize();
+      win.setBounds(from.win.getNormalBounds());
+      if (from.win.isMaximized()) win.maximize();
     }
+    if (win.isFullScreen() !== from.win.isFullScreen()) win.setFullScreen(from.win.isFullScreen());
     hidden.delete(row);
     win.show();
     win.focus();
@@ -52,60 +68,93 @@ function createWindowsTabs() {
     publish();
   }
   function configure(next) {
-    config = next;
+    if (next) config = next;
     const rows = group();
-    const active = rows.find(r => r.win.isFocused()) || rows.find(r => r.win.isVisible());
+    const active = rows.find(r => r.win.isFocused() && r.win.isVisible()) || rows.find(r => r.win.isVisible());
     if (active) reconcile(active);
-    else publish();
+    else { showFallback(0); publish(); }
   }
-  function attach(win,ssh,next) {
-    if (members.has(win.webContents)) return;
-    const key = win.webContents;
-    const row = {win,ssh,detached:false};
-    members.set(key,row);
-    win.on('focus', () => reconcile(row));
-    win.on('page-title-updated', () => setImmediate(publish));
-    win.once('closed', () => {
-      const wasHidden = hidden.delete(row);
-      members.delete(key);
-      const fallback = group().find(r => hidden.has(r));
-      if (!wasHidden && !row.detached && fallback && !group().some(r => r.win.isVisible())) {
-        hidden.delete(fallback);
-        fallback.win.showInactive();
-      }
+  function bindView(row,view) {
+    if (row.view === view) return;
+    row.cleanup?.();
+    row.view = view;
+    row.ready = false;
+    if (!view || view.isDestroyed?.()) return;
+    const onNavigation = (_event,_url,sameDocument,mainFrame) => {
+      if (!mainFrame || sameDocument || row.view !== view) return;
+      row.ready = false;
       publish();
-    });
+    };
+    const onDestroy = () => {
+      if (!alive(row) || row.view !== view) return;
+      bindView(row,null);
+      showFallback(0);
+      publish();
+    };
+    view.on?.('did-start-navigation',onNavigation);
+    view.once?.('destroyed',onDestroy);
+    row.cleanup = () => {
+      view.removeListener?.('did-start-navigation',onNavigation);
+      view.removeListener?.('destroyed',onDestroy);
+      row.cleanup = null;
+    };
+  }
+  function attach(win,ssh,next,view = win?.webContents,openLocal) {
+    if (!win || win.isDestroyed?.()) return false;
+    let row = members.get(win);
+    if (!row) {
+      row = {win,ssh:!!ssh,detached:false,ready:false,view:null};
+      members.set(win,row);
+      win.on('focus', () => reconcile(row));
+      win.on('page-title-updated', () => setImmediate(publish));
+      win.once('closed', () => {
+        const index = [...members.keys()].indexOf(win);
+        row.cleanup?.();
+        hidden.delete(row);
+        members.delete(win);
+        showFallback(index);
+        publish();
+      });
+    }
+    if (typeof openLocal === 'function') row.openLocal = openLocal;
+    // The early attach hook may know only the SSH partition. Never downgrade
+    // an SSH window during a later main-view replacement.
+    row.ssh ||= !!ssh;
+    bindView(row,view || null);
     configure(next);
+    return true;
   }
   function request(sender,action,id) {
-    const row = members.get(sender);
-    if (row && action === 'list') {
+    if (!sender || sender.isDestroyed?.()) return [];
+    const row = [...members.values()].find(member=>member.view === sender);
+    if (!alive(row)) return [];
+    if (action === 'list') {
       row.ready = true;
       configure(config);
     }
-    if (!row || !eligible(row)) return [];
+    if (!eligible(row)) return [];
     const dest = group().find(r => r.win.id === id);
-    // Only the focused window can change the group and only close itself.
-    if (row.win.isFocused()) {
+    if (row.win.isFocused() && row.win.isVisible()) {
       if (action === 'select' && dest) select(dest,row);
-      if (action === 'close') { row.win.close(); return []; }
+      if (action === 'new' && !row.ssh) row.openLocal?.();
+      if (action === 'close') { row.win.close(); return list(row); }
       if (action === 'detach') {
+        const index = group().indexOf(row);
         row.detached = true;
-        const fallback = group().find(r => hidden.has(r));
-        if (fallback) { hidden.delete(fallback); fallback.win.showInactive(); }
+        showFallback(index);
         publish();
       }
     }
     return list(row);
   }
   function status() {
-    return { openSshCount:[...members.values()].filter(r => r.ssh).length,
-      tabbedWindowCount:group().length, restartRequired:false };
+    return {openSshCount:[...members.values()].filter(r=>alive(r) && r.ssh).length,
+      tabbedWindowCount:group().length,restartRequired:false};
   }
   function hasPeer(win) {
-    const row = members.get(win?.webContents);
-    return !!row && eligible(row) && group().some(other => other !== row);
+    const row = members.get(win);
+    return !!eligible(row) && group().some(other => other !== row);
   }
-  return { attach, configure, request, status, hasPeer };
+  return {attach,configure,request,status,hasPeer};
 }
-module.exports = { ...createWindowsTabs(), createWindowsTabs };
+module.exports = {...createWindowsTabs(),createWindowsTabs};
