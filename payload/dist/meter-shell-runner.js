@@ -20,6 +20,7 @@ const os = require('os');
 const path = require('path');
 const { fileURLToPath } = require('url');
 const { spawn } = require('child_process');
+const { StringDecoder } = require('string_decoder');
 
 const MAX_COMMAND_BYTES = 64 * 1024;
 const MAX_OUTPUT_BYTES = 256 * 1024;
@@ -45,6 +46,37 @@ const activeRuns = new Map();
 
 function stripAnsi(text) {
   return String(text || '').replace(ANSI_ESCAPE_RE, '');
+}
+
+// Terminal control sequences and UTF-8 characters can span multiple chunks.
+// Keep only parser state, not an unbounded pending OSC string.
+function createOutputFilter() {
+  const decoder = new StringDecoder('utf8');
+  let mode = 'plain';
+  return raw => {
+    const value = Buffer.isBuffer(raw) ? decoder.write(raw) : String(raw || '');
+    if (mode === 'plain' && !value.includes('\x1b')) return value;
+    let out = '';
+    for (const ch of value) {
+      if (mode === 'osc' || mode === 'osc-escape') {
+        if (ch === '\x07' || (mode === 'osc-escape' && ch === '\\')) mode = 'plain';
+        else mode = ch === '\x1b' ? 'osc-escape' : 'osc';
+      } else if (ch === '\x1b') {
+        mode = 'escape';
+      } else if (mode === 'escape') {
+        if (ch === '[') mode = 'csi';
+        else if (ch === ']') mode = 'osc';
+        else {
+          mode = 'plain';
+          if (!/[@-Z\\-_]/.test(ch)) out += ch;
+        }
+      } else if (mode === 'csi') {
+        if (/[@-~]/.test(ch)) mode = 'plain';
+        else if (!/[ -?]/.test(ch)) { mode = 'plain'; out += ch; }
+      } else out += ch;
+    }
+    return out;
+  };
 }
 
 function shellQuotePosix(str) {
@@ -442,15 +474,16 @@ function startCodeBlockRun(payload = {}, options = {}) {
     }
   };
 
+  const filters = {stdout:createOutputFilter(),stderr:createOutputFilter()};
   const enqueueChunk = (stream, rawBuf) => {
     if (entry.finished || entry.truncated) return;
-    const clean = stripAnsi(Buffer.isBuffer(rawBuf) ? rawBuf.toString('utf8') : String(rawBuf || ''));
+    const clean = filters[stream](rawBuf);
     if (!clean) return;
     const bytes = Buffer.byteLength(clean, 'utf8');
     let textToSend = clean;
     if (entry.totalBytes + bytes > maxOutputBytes) {
       const remaining = Math.max(0, maxOutputBytes - entry.totalBytes);
-      textToSend = remaining > 0 ? Buffer.from(clean, 'utf8').subarray(0, remaining).toString('utf8') : '';
+      textToSend = remaining > 0 ? new StringDecoder('utf8').write(Buffer.from(clean, 'utf8').subarray(0, remaining)) : '';
       entry.totalBytes = maxOutputBytes;
       entry.truncated = true;
     } else {
@@ -583,6 +616,7 @@ module.exports = {
   MAX_OUTPUT_BYTES,
   MAX_CONCURRENT_PER_WINDOW,
   stripAnsi,
+  createOutputFilter,
   shellQuotePosix,
   uriOrPathToDirectory,
   extractWorkspaceCandidatesFromSummary,

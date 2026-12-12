@@ -458,7 +458,7 @@ test('meter-main IPC handlers enforce local window guard, block Remote SSH windo
       void meterMain
         .handleCodeBlockRun(
           localEvent,
-          { command: 'printf "ipc-ok\\n"', cascadeId: ACTIVE_ID, mode: 'inline' },
+          { command: process.platform === 'win32' ? "Write-Output 'ipc-ok'" : 'printf "ipc-ok\\n"', cascadeId: ACTIVE_ID, mode: 'inline' },
           {
             isLocalMainFrameSender: () => new URL('https://127.0.0.1:51234/'),
             getRemoteBackendForSender: () => null,
