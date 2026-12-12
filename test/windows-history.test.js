@@ -96,3 +96,73 @@ test('Windows settings, cycle and archive writers leave outside files, linked ba
     assert.equal(fs.existsSync(path.join(other,'custom_plan_v1.json')),false);
     assert.equal(fs.readFileSync(sentinel,'utf8'),'{"keep":true}');
   });
+
+test('Windows counts existing desktop usage read-only and merges mirrored transcripts without guessing an account',
+  {skip:process.platform!=='win32'},async t=>{
+    const root=fs.mkdtempSync(path.join(os.tmpdir(),'双目录 记录 '));
+    t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+    const home=path.join(root,'用户 甲');
+    initialize({setPath(){},setAppUserModelId(){}},{LOCALAPPDATA:root,USERPROFILE:home});
+    const roots=historySources();
+    const {agDir,agDesktopDir}=roots;
+    assert.equal(agDesktopDir,path.join(home,'.gemini','antigravity'));
+    const put=(base,name,contents)=>{
+      const file=path.join(base,name);
+      fs.mkdirSync(path.dirname(file),{recursive:true});
+      fs.writeFileSync(file,contents);
+      return file;
+    };
+    const at=new Date().toISOString();
+    const line=(input_tokens,callId)=>JSON.stringify({created_at:at,input_tokens,callId,
+      model:'Gemini 4 Neon (High)',text:'sensitive fixture content'})+'\n';
+    const mirrored='brain/session-A/transcript.jsonl';
+    put(agDir,mirrored,line(12)+line(15,'desktop-r1'));
+    put(agDir,'conversations/same.pb','metadata');
+    put(agDesktopDir,'conversations/SAME.pb','metadata');
+    put(agDesktopDir,'conversations/older.db','metadata');
+    put(agDesktopDir,'conversations/older.db-shm','ignored');
+    const original=put(agDesktopDir,mirrored,line(12)+line(15,'desktop-r1')+line(7,'desktop-r2'));
+    const old=put(agDesktopDir,'brain/session-B/.system_generated/logs/transcript.jsonl',line(20,'desktop-r3'));
+    const unrelated=put(root,'unrelated/transcript.jsonl',line(600,'must-not-count'));
+    fs.symlinkSync(path.dirname(unrelated),path.join(agDesktopDir,'brain','redirect'),'junction');
+    const archive=put(agDesktopDir,'token_usage_archive_v2.json','existing unrelated data');
+    const unchanged=[original,old,archive].map(file=>[file,fs.readFileSync(file,'utf8')]);
+    const scan=()=>collector.collectTokenHistoryAsync({agDir,force:true,userStatus:{email:'now@example.invalid'}});
+    const report=await scan();
+    assert.equal(report.summary.grandTotalTokens,54);
+    assert.equal(report.summary.totalConversations,2);
+    assert.equal(report.sources.desktop.conversationsCount,2);
+    assert.equal(report.sources.desktop.transcriptsCount,2);
+    assert.equal((await scan()).summary.grandTotalTokens,54);
+    for (const [file,content] of unchanged) assert.equal(fs.readFileSync(file,'utf8'),content);
+    assert.deepEqual(fs.readdirSync(agDesktopDir).sort(),['brain','conversations','token_usage_archive_v2.json']);
+    const calls=Object.values(collector.loadPricingLedger(agDir).calls);
+    assert.equal(calls.length,4);
+    assert.ok(calls.every(call=>call.requiresAccountMatch===true && !call.accountEmail));
+    assert.ok(calls.every(call=>!call.callId.includes(root)));
+    assert.ok(!JSON.stringify(calls).includes('sensitive fixture content'));
+    assert.throws(()=>require('../payload/dist/windows-profile').transcriptName(unrelated,'desktop',roots),/Unknown/);
+    fs.appendFileSync(old,line(3,'desktop-r4'));
+    assert.equal((await scan()).summary.grandTotalTokens,57);
+  });
+
+test('Windows unknown historical ownership is excluded from even the initial single-account quota cycle',()=>{
+  const {reconcileAccountQuotaCycles,buildQuotaCycleSummary}=require('../payload/dist/meter-quota-cycle');
+  const email='current@example.invalid',start=Date.parse('2026-12-01T00:00:00Z');
+  const store={version:'1.0.0',updatedAt:'',accounts:{}};
+  const groups=remainingFraction=>[{displayName:'Gemini Models',
+    buckets:[{window:'weekly',remainingFraction,resetTime:'2026-12-08T00:00:00Z'}]}];
+  reconcileAccountQuotaCycles(store,email,groups(1),{now:start,multiAccountDetected:false,calls:[]});
+  const group=()=>store.accounts[email].groups['gemini-models'];
+  assert.equal(group().allowUnassignedLegacy,true);
+  const historical={callId:'older-1',source:'desktop',model:'Gemini 4 Neon (High)',inputTokens:7200,
+    outputTokens:1100,cacheReadTokens:150,timestamp:start+60000,requiresAccountMatch:true};
+  const calls=[historical,{...historical,callId:'other',accountEmail:'another@example.invalid'}];
+  reconcileAccountQuotaCycles(store,email,groups(.95),{now:start+120000,calls});
+  assert.equal(group().observedLocalDrop,0);
+  const summarize=()=>buildQuotaCycleSummary({accountEmail:email,tierName:'Pro',quotaGroups:groups(.95),
+    calls,store,now:start+120000}).groups[0];
+  assert.equal(summarize().inputTokens,0);
+  calls.push({...historical,callId:'matched',accountEmail:email});
+  assert.equal(summarize().inputTokens,7200);
+});

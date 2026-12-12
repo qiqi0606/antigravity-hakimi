@@ -537,7 +537,7 @@ function recordModelCalls(newCalls = [], options = {}) {
       : '';
     const incomingEmail = callRemoteHostId
       ? normalizeEmailKey(call.accountEmail || call.email || remoteFallbackEmail)
-      : normalizeEmailKey(call.accountEmail || call.email || fallbackEmail);
+      : normalizeEmailKey(call.accountEmail || call.email || (call.requiresAccountMatch ? '' : fallbackEmail));
 
     const existing = draftCalls[call.callId];
     if (!existing) {
@@ -2131,6 +2131,7 @@ async function collectTokenHistoryAsync(options = {}) {
   // 3. 扫描桌面端与 CLI 会话文件（忽略 -wal/-shm/-journal 等伴生文件）
   let desktopPbCount = 0;
   let cliPbCount = 0;
+  const desktopFiles = fixedSources ? new Set() : null;
   const scanSessionDir = (dir, isCli = false) => {
     let count = 0;
     try {
@@ -2143,6 +2144,7 @@ async function collectTokenHistoryAsync(options = {}) {
           if (localWindows && !sourceFileExists(p)) continue;
           const st = fs.statSync(p);
           if (st.isFile()) {
+            if (!isCli && desktopFiles) desktopFiles.add(name.toLowerCase());
             count++;
             const ts = st.birthtimeMs && st.birthtimeMs > 946684800000 ? Math.min(st.birthtimeMs, st.mtimeMs) : st.mtimeMs;
             if (ts > 946684800000) registerDate(formatLocalDateKey(new Date(ts)));
@@ -2154,6 +2156,10 @@ async function collectTokenHistoryAsync(options = {}) {
   };
 
   desktopPbCount = scanSessionDir(convDir, false);
+  if (fixedSources) {
+    scanSessionDir(path.join(fixedSources.agDesktopDir,'conversations'));
+    desktopPbCount = desktopFiles.size;
+  }
   if (sourceDirExists(path.join(agCliDir, 'conversations'))) {
     cliPbCount = scanSessionDir(path.join(agCliDir, 'conversations'), true);
   }
@@ -2161,6 +2167,12 @@ async function collectTokenHistoryAsync(options = {}) {
   // 4. 双目录遍历扫描 transcript.jsonl（跳过 steps/scratch 重型目录，软链接与环路去重）
   const visitedRealDirs = new Set();
   const transcriptJobs = [];
+  const desktopTranscripts = fixedSources ? new Set() : null;
+  const queueTranscript = (file,source) => {
+    const name=fixedSources ? require('./windows-profile').transcriptName(file,source,fixedSources) : file;
+    if (desktopTranscripts && source==='desktop') desktopTranscripts.add(name);
+    transcriptJobs.push({path:file,source,name});
+  };
 
   const walkTranscripts = (dir, sourceName, depth = 0) => {
     if (depth > 4) return;
@@ -2183,7 +2195,7 @@ async function collectTokenHistoryAsync(options = {}) {
                 walkTranscripts(realTarget, sourceName, depth + 1);
               }
             } else if (entry.name === 'transcript.jsonl') {
-              transcriptJobs.push({ path: realTarget, source: sourceName });
+              queueTranscript(realTarget,sourceName);
             }
           } catch {}
         } else if (entry.isDirectory()) {
@@ -2192,24 +2204,25 @@ async function collectTokenHistoryAsync(options = {}) {
             const directLogPath = path.join(fullPath, 'transcript.jsonl');
             let matchedFast = false;
             if (sourceFileExists(stdLogPath)) {
-              transcriptJobs.push({ path: stdLogPath, source: sourceName });
+              queueTranscript(stdLogPath,sourceName);
               matchedFast = true;
             }
             if (sourceFileExists(directLogPath)) {
-              transcriptJobs.push({ path: directLogPath, source: sourceName });
+              queueTranscript(directLogPath,sourceName);
               matchedFast = true;
             }
             if (matchedFast) continue;
           }
           walkTranscripts(fullPath, sourceName, depth + 1);
         } else if (entry.name === 'transcript.jsonl' && (!localWindows || sourceFileExists(fullPath))) {
-          transcriptJobs.push({ path: fullPath, source: sourceName });
+          queueTranscript(fullPath,sourceName);
         }
       }
     } catch {}
   };
 
   walkTranscripts(brainDir, 'desktop');
+  if (fixedSources) walkTranscripts(path.join(fixedSources.agDesktopDir,'brain'),'desktop');
   if (sourceDirExists(path.join(agCliDir, 'brain'))) {
     walkTranscripts(path.join(agCliDir, 'brain'), 'cli');
   }
@@ -2277,12 +2290,15 @@ async function collectTokenHistoryAsync(options = {}) {
 
           const tot = inp + outp + cap;
           if (tot > 0 && dateKey) {
-            const eventId = event.callId || event.responseId || event.chatModel?.usage?.responseId || `${job.path}#${event.step_index ?? i}`;
+            const eventId = event.callId || event.responseId || event.chatModel?.usage?.responseId || `${job.name}#${event.step_index ?? i}`;
             const modelKey = normalizeModelId(model);
             const brainConvMatch = String(job.path || '').match(/[\\/]brain[\\/]([^\\/]+)[\\/]/);
             const transcriptCascadeId = event.cascadeId || (brainConvMatch && brainConvMatch[1]) || path.basename(job.path, '.jsonl');
             const reqObj = {
               callId: eventId,
+              // A transcript may predate login or belong to another profile.
+              // Only a matching live call can establish an account for it.
+              ...(fixedSources ? {requiresAccountMatch:true} : {}),
               source: job.source,
               cascadeId: transcriptCascadeId,
               model,
@@ -2438,9 +2454,11 @@ async function collectTokenHistoryAsync(options = {}) {
     }
   }
 
+  const cliTranscriptCount = transcriptJobs.filter(job => job.source === 'cli').length;
+  const desktopTranscriptCount = desktopTranscripts?.size ?? (transcriptJobs.length - cliTranscriptCount);
   const localTotalConversations = Math.max(
     legacyV1Archive.maxConversations || 0,
-    transcriptJobs.length,
+    desktopTranscriptCount + cliTranscriptCount,
     desktopPbCount + cliPbCount
   );
   const totalConversations = localTotalConversations + (remoteAgg.conversationsCount || 0);
@@ -2548,12 +2566,12 @@ async function collectTokenHistoryAsync(options = {}) {
     sources: {
       desktop: {
         conversationsCount: desktopPbCount,
-        transcriptsCount: transcriptJobs.filter(j => j.source === 'desktop').length
+        transcriptsCount: desktopTranscriptCount
       },
       cli: {
         dirExists: sourceDirExists(agCliDir),
         conversationsCount: cliPbCount,
-        transcriptsCount: transcriptJobs.filter(j => j.source === 'cli').length
+        transcriptsCount: cliTranscriptCount
       },
       ssh: {
         hostsCount: remoteAgg.hosts.length,

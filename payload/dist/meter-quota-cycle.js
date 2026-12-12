@@ -419,7 +419,7 @@ function collectGroupWeightedStatsForCycle(calls, email, groupKey, rawGroups, st
     if (!ts || ts < startedAt) continue;
     const callEmail = normalizeEmailKey(call.accountEmail || call.email || '');
     if (callEmail && callEmail !== email) continue;
-    if (!callEmail && (call.remoteHostId || !allowUnassignedLegacy)) continue;
+    if (!callEmail && (call.requiresAccountMatch || call.remoteHostId || !allowUnassignedLegacy)) continue;
     const candidates = [call.modelLabel, call.model, call.modelExactId, call.modelKey].filter(Boolean);
     if (!candidates.length) continue;
     const matched = findMatchedQuotaGroup(candidates, rawGroups);
@@ -1224,7 +1224,7 @@ function buildQuotaCycleSummary(options = {}) {
 
     // Unassigned legacy records are only included during initial single-account local cycle;
     // remote SSH calls must always carry a verified matching accountEmail.
-    if (!callEmail && (call.remoteHostId || !acc.persisted?.allowUnassignedLegacy)) continue;
+    if (!callEmail && (call.requiresAccountMatch || call.remoteHostId || !acc.persisted?.allowUnassignedLegacy)) continue;
     if (ts < acc.startedAt) continue;
 
     const inp = Math.max(0, Number(call.inputTokens ?? call.input_tokens ?? 0) || 0);
