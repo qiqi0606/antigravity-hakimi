@@ -745,3 +745,19 @@ test('Windows settings translate version drift and local companion status withou
     remote.meter.dispose();
   }
 });
+
+test('Windows update settings retain actionable recovery messages in each panel language', async () => {
+  const local = mountRendererForSettings({platform:'Win32'});
+  try {
+    await new Promise(setImmediate);
+    for (const [lang,title,advice] of [['zh-CN','未显示可响应','正常退出'],['zh-TW','未顯示可回應','正常結束'],['en','responsive window','Close all windows']]) {
+      await local.meter.setPanelLanguage(lang,{persist:false});
+      local.meter.setHakimiUpgradeStateForTest({
+        windows:true,ok:true,supported:true,status:'idle',installed:{antigravityVersion:'2.40.0'},
+        lastUpgradeResult:{ok:false,reason:'no_window',recovery:'close_first'},
+      });
+      const message=local.shadow.getElementById('hakimi-upgrade-meta').textContent;
+      assert.ok(message.includes(title) && message.includes(advice),message);
+    }
+  } finally {local.meter.dispose();}
+});

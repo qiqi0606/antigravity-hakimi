@@ -4,7 +4,7 @@
 // or try to repair a broken installation. Avoid personal paths in exports.
 const fs = require('node:fs');
 const path = require('node:path');
-const {spawnSync} = require('node:child_process');
+const {observe} = require('./observe');
 const {builtinAsar,computeAsarHeaderSha256} = require('../payload/dist/asar-engine');
 const {inspectDiskModules,checkAppVersionSync} = require('../payload/dist/modules-config');
 const {companions,desktopVersions} = require('../payload/dist/windows-products');
@@ -12,15 +12,8 @@ const {TAGS} = require('../payload/dist/modular-installer');
 const records = require('../payload/dist/windows-state');
 const {guard,verify,versionPath,separate,checkSignature,digest} = require('./deploy');
 
-function processCount(appPath) {
-  const binary = path.join(appPath,'Antigravity.exe');
-  const shell = path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe');
-  const script = '@(Get-Process -Name Antigravity -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:HK_INSPECT_EXE }).Count';
-  const result = spawnSync(shell,['-NoProfile','-NonInteractive','-Command',script],{
-    windowsHide:true,encoding:'utf8',env:{...process.env,HK_INSPECT_EXE:binary},timeout:10000,
-  });
-  if (result.status !== 0 || !/^\d+$/.test(result.stdout.trim())) return null;
-  return Number(result.stdout.trim());
+function processCount(dir) {
+  try { return observe(dir).count; } catch { return null; }
 }
 
 function runWindowsDoctor(options={}) {

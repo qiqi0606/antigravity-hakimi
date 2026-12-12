@@ -1313,6 +1313,19 @@
 
   if (typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform)) {
     Object.assign(PANEL_I18N, {
+      'upgrade.previous.preflight': { 'zh-CN': "上次更新未通过安装校验。", 'zh-TW': "上次更新未通過安裝驗證。", en: "The previous update failed verification." },
+      'upgrade.previous.handshake': { 'zh-CN': "上次更新未收到退出确认。", 'zh-TW': "上次更新未收到結束確認。", en: "No confirmation was received for the last update." },
+      'upgrade.previous.exit_timeout': { 'zh-CN': "上次更新等待退出超时。", 'zh-TW': "上次更新等待結束逾時。", en: "The last update timed out waiting for the app to close." },
+      'upgrade.previous.activate': { 'zh-CN': "上次更新未能切换桌面入口。", 'zh-TW': "上次更新無法切換桌面捷徑。", en: "Could not switch the desktop shortcut." },
+      'upgrade.previous.launch': { 'zh-CN': "新版未能启动。", 'zh-TW': "新版無法啟動。", en: "The new version could not start." },
+      'upgrade.previous.early_exit': { 'zh-CN': "新版启动后异常退出。", 'zh-TW': "新版啟動後意外結束。", en: "The new version exited during startup." },
+      'upgrade.previous.no_window': { 'zh-CN': "新版未显示可响应的窗口。", 'zh-TW': "新版未顯示可回應的視窗。", en: "The new version did not show a responsive window." },
+      'upgrade.previous.switching': { 'zh-CN': "切换尚未确认完成。若持续出现，请运行诊断。", 'zh-TW': "切換尚未確認完成。若持續出現，請執行診斷。", en: "The switch has not been confirmed. Run diagnostics if this persists." },
+      'upgrade.recovery.unchanged': { 'zh-CN': "保留原版本。", 'zh-TW': "保留原版本。", en: "Kept the original version." },
+      'upgrade.recovery.restored': { 'zh-CN': "已重新打开上一版本。", 'zh-TW': "已重新開啟上一版本。", en: "Reopened the previous version." },
+      'upgrade.recovery.close_first': { 'zh-CN': "请正常退出所有窗口，再从桌面打开上一版本。", 'zh-TW': "請正常結束所有視窗，再從桌面開啟上一版本。", en: "Close all windows normally, then open the previous version from the desktop." },
+      'upgrade.recovery.state_changed': { 'zh-CN': "安装记录已改变，请运行诊断。", 'zh-TW': "安裝記錄已變更，請執行診斷。", en: "Installation state changed. Run diagnostics." },
+      'upgrade.recovery.manual': { 'zh-CN': "自动恢复未完成，请运行诊断。", 'zh-TW': "自動還原未完成，請執行診斷。", en: "Automatic recovery did not complete. Run diagnostics." },
       'settings.cliUnlock.title': { 'zh-CN': '⌨️ agy CLI / VS Code', 'zh-TW': '⌨️ agy CLI / VS Code', en: '⌨️ agy CLI / VS Code' },
       'settings.cliUnlock.desc': { 'zh-CN': '检查默认安装位置。下方按钮可打开官方安装说明。账号与地区限制仍由官方服务决定。', 'zh-TW': '檢查預設安裝位置。下方按鈕可開啟官方安裝說明。帳號與地區限制仍由官方服務決定。', en: 'Checks the default installation folders. Use the buttons for official setup instructions. Service restrictions still apply.' },
       'windows.products.missing': { 'zh-CN': '未检测到', 'zh-TW': '未偵測到', en: 'Not detected' },

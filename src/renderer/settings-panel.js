@@ -1095,6 +1095,18 @@
 
     const status = st?.status || 'idle';
     const isReady = Boolean(st && st.ok && st.supported !== false && status === 'ready' && st.staged);
+    const previous = st?.windows && st.lastUpgradeResult;
+    const switchFeedback = previous && !previous.ok
+      ? [t('upgrade.previous.' + previous.reason), previous.recovery && t('upgrade.recovery.' + previous.recovery)].filter(Boolean).join(' ')
+      : '';
+    if (isHakimiUpgradeInstallBusy && st?.windows && st.coldInstalling===false && switchFeedback) {
+      isHakimiUpgradeInstallBusy = false;
+      if (btnModalUpgradeConfirm) btnModalUpgradeConfirm.disabled = false;
+      if (modalUpgradeFeedback) {
+        modalUpgradeFeedback.textContent = switchFeedback;
+        modalUpgradeFeedback.hidden = false;
+      }
+    }
 
     if (btnHakimiUpgradeOfficialOnly) {
       const checked = String(officialOnlyUpgradeNotice);
@@ -1164,6 +1176,7 @@
         if (status === 'local_dev') {
           lines.push(t('upgrade.meta.localDevNote'));
         }
+        if (switchFeedback) lines.push(switchFeedback);
         if (status === 'error' && st.lastError) {
           lines.push(st.lastError);
         }
