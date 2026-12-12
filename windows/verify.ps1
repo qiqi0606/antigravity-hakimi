@@ -24,6 +24,7 @@ function Invoke-RecordedNode([string]$Name,[string[]]$Parameters) {
 }
 Invoke-RecordedNode 'renderer' @('scripts/build-renderer.js')
 Invoke-RecordedNode 'sync' @('scripts/sync-python-patchers.js')
+Invoke-RecordedNode 'layout' @('windows/render-smoke.js')
 $parseErrors = $null
 [void][Management.Automation.Language.Parser]::ParseFile((Resolve-Path windows/desktop.ps1).Path,[ref]$null,[ref]$parseErrors)
 if ($parseErrors) { $script:failed = $true; $parseErrors | Out-File (Join-Path $dir.FullName 'powershell-errors.txt') }
