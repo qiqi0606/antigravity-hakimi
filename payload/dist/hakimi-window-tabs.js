@@ -845,6 +845,10 @@ function wrapSshTabTitle(win, sshLabel) {
 
 function attachWindowToTabGroup(win, ctx = {}) {
   hookPatched = true;
+  if ((ctx.platform || process.platform) === 'win32' && win?.webContents) {
+    require('./windows-tabs').attach(win, isSshWindowOptions(ctx.options, ctx.windowOptions), readStoredConfigSafe());
+    return true;
+  }
   if (!isSupportedPlatform(ctx.platform)) return false;
   if (!win || typeof win !== 'object' || win.isDestroyed?.()) return false;
 
@@ -965,6 +969,9 @@ function computeRuntimeTabStatus(desiredMode, opts = {}) {
 function getWindowTabsSettings(opts = {}) {
   const supported = isSupportedPlatform(opts.platform);
   const stored = readStoredConfigSafe();
+  if ((opts.platform || process.platform) === 'win32') {
+    return { ...stored, supported: true, patched: hookPatched, ...require('./windows-tabs').status() };
+  }
   const runtime = supported
     ? computeRuntimeTabStatus(stored.mode, opts)
     : { openSshCount: 0, tabbedWindowCount: 0, restartRequired: false };
@@ -989,6 +996,7 @@ function saveWindowTabsSettings(input, opts = {}) {
   });
   cfg.windowTabs = next;
   saveModulesConfig(cfg);
+  if ((opts.platform || process.platform) === 'win32') require('./windows-tabs').configure(next);
   if (isSupportedPlatform(opts.platform) && patch.alwaysShowTabBar !== undefined) {
     syncSingleWindowTabBars(next.alwaysShowTabBar, opts.electron);
   }

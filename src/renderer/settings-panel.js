@@ -234,6 +234,62 @@
   // -------------------------------------------------------------
   // 模块 1.3: macOS 原生窗口标签页（自动合并 SSH 窗口）
   // -------------------------------------------------------------
+  function initWindowsTabs() {
+    if (typeof navigator === 'undefined' || !/Win/i.test(navigator.platform)) return;
+    const api = window.contextMeterAPI;
+    if (!api?.windowsTabs || !api.onWindowsTabs) return;
+    const bar = document.createElement('div');
+    bar.id = 'hakimi-windows-tabs';
+    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:env(titlebar-area-height,32px);max-width:70vw;z-index:2147482000;-webkit-app-region:no-drag';
+    const root = bar.attachShadow({mode:'open'});
+    const style = document.createElement('style');
+    style.textContent = ':host{color-scheme:light dark}nav{display:flex;overflow:auto;max-width:70vw;border-radius:8px;background:Canvas;box-shadow:0 1px 5px #0003}button{background:none;color:CanvasText;border:0;max-width:180px;min-width:32px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;padding:6px 10px;font:12px "Segoe UI",sans-serif}button:hover,button[aria-selected=true]{background:Highlight;color:HighlightText}';
+    const nav = document.createElement('nav');
+    nav.setAttribute('role','tablist');
+    root.append(style,nav);
+    document.body.appendChild(bar);
+    let tabs = [];
+    const send = (action,id) => api.windowsTabs(action,id).then(draw).catch(() => draw([]));
+    function draw(items) {
+      if (state.disposed) return;
+      tabs = items;
+      nav.replaceChildren();
+      bar.hidden = !items.length;
+      for (const item of items) {
+        const button = document.createElement('button');
+        button.textContent = button.title = item.title;
+        button.setAttribute('role','tab');
+        button.setAttribute('aria-selected',String(item.current));
+        button.onclick = () => send('select',item.id);
+        if (item.current) {
+          button.draggable = true;
+          button.ondragend = event => {
+            const rect = bar.getBoundingClientRect();
+            if (event.clientY > rect.bottom + 25 || event.clientY < rect.top - 25) send('detach');
+          };
+        }
+        nav.appendChild(button);
+        if (item.current) {
+          const close = document.createElement('button');
+          close.textContent = '×';
+          close.title = 'Close / 关闭';
+          close.onclick = () => send('close');
+          nav.appendChild(close);
+        }
+      }
+    }
+    function cycle(e) {
+      if (tabs.length < 2 || !e.ctrlKey || e.key !== 'Tab' || e.altKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const index = tabs.findIndex(item => item.current);
+      send('select', tabs[(index + (e.shiftKey ? -1 : 1) + tabs.length) % tabs.length].id);
+    }
+    const unsubscribe = api.onWindowsTabs(draw);
+    window.addEventListener('keydown',cycle,true);
+    send('list');
+    return () => { unsubscribe(); window.removeEventListener('keydown',cycle,true); bar.remove(); };
+  }
   const windowTabsCard = el('window-tabs-card');
   const windowTabsBadge = el('window-tabs-badge');
   const windowTabsStatusNote = el('window-tabs-status-note');

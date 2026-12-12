@@ -1312,6 +1312,13 @@
   };
 
   function t(key, vars = null) {
+    if (typeof navigator !== 'undefined' && /Win/i.test(navigator.platform)) {
+      if (key === 'windowTabs.title') return currentPanelLanguage === 'en' ? 'Window Tabs' : '窗口标签页';
+      if (key === 'windowTabs.desc') return currentPanelLanguage === 'en'
+        ? 'Switch grouped windows with Ctrl+Tab. Drag the active tab out to detach it.'
+        : '按 Ctrl+Tab 切换窗口，拖出当前标签可拆分窗口。关闭远端标签将断开连接。';
+      if (key === 'fileMenu.revealInFinder') return currentPanelLanguage === 'en' ? 'Show in Explorer' : '在文件资源管理器中显示';
+    }
     const entry = PANEL_I18N[key];
     let text = entry
       ? (entry[currentPanelLanguage] ?? entry['zh-CN'] ?? key)

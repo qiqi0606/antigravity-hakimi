@@ -481,6 +481,12 @@ function registerIpcOnce() {
   ipcMain.handle('context-meter:network-settings', handleNetworkSettings);
   ipcMain.handle('context-meter:sleep-blocker-settings', handleSleepBlockerSettings);
   ipcMain.handle('context-meter:window-tabs-settings', handleWindowTabsSettings);
+  if (process.platform === 'win32') {
+    ipcMain.handle('context-meter:windows-tabs', (event, action, id) => {
+      if (!isLocalMainFrameSender(event)) return [];
+      return require('./windows-tabs').request(event.sender, action, id);
+    });
+  }
 
   ipcMain.on('context-meter:get-chinese-config-sync', (event) => {
     try {

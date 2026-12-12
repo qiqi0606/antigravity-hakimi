@@ -2315,6 +2315,7 @@
   try { document.addEventListener?.('visibilitychange', onVisibilityChange); } catch {}
 
   const timer = setInterval(tick, 500);
+  const disposeWindowsTabs = initWindowsTabs();
   globalThis.__AGContextMeter = {
     version: typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.8.3',
     ensureAlive: () => {
@@ -2483,6 +2484,7 @@
       document.removeEventListener('keydown', escape);
       try { document.getElementById('ag-wco-spacer')?.remove?.(); } catch {}
       try { document.getElementById('ag-topbar-host-fix')?.remove?.(); } catch {}
+      disposeWindowsTabs?.();
       disposeModelQuota();
       if (typeof disposeQuotaCycle === 'function') disposeQuotaCycle();
       if (typeof disposeAccountSwitcher === 'function') disposeAccountSwitcher();

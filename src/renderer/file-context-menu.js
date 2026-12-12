@@ -676,7 +676,7 @@
     const revealBtn = createMenuRow({
       action: 'reveal',
       icon: 'finder',
-      label: /Win/i.test(navigator.platform) ? 'Explorer' : t('fileMenu.revealInFinder'),
+      label: t('fileMenu.revealInFinder'),
       onClick: () => { void runFileMenuReveal(target); }
     });
     revealBtn.addEventListener?.('mouseenter', () => closeFileSubmenu());
