@@ -48,6 +48,11 @@ jobs:
           git diff --exit-code --quiet HEAD -- payload/dist/meter-renderer.js
           if ($LASTEXITCODE -ne 0) { throw 'Uncommitted renderer changes' }
           node -e "require('./windows/toolset').verifyManifest(process.cwd())"
+          if ($LASTEXITCODE -ne 0) { throw 'Windows tooling mismatch' }
+      - name: Prepare verified source manifest for review
+        if: steps.inspect.outputs.renderer_current == 'true' && github.event_name == 'push'
+        shell: pwsh
+        run: node windows/channel.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:

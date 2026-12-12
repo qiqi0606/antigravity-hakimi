@@ -18,7 +18,7 @@ function planUpdates(info,official,hakimi,options={},incompatible=null) {
   const force=options.manual===true && options.forceMainSync===true;
   const newerOfficial=versionPattern.test(official?.version) && compareSemver(official.version,info.version)>0;
   const newRevision=revisionPattern.test(hakimi?.latestSha) && hakimi.latestSha!==info.revision &&
-    (force || (!localDev && hakimi.updateAvailable===true));
+    (force || (hakimi.status==='ahead' && hakimi.updateAvailable===true));
   function target(ag,hk) {
     return {version:ag ? official.version : info.version,revision:hk ? hakimi.latestSha : info.revision,
       officialChanged:ag,sourceChanged:hk,sha512:ag ? official.sha512 : null};
