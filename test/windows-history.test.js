@@ -61,3 +61,38 @@ test('Windows reads current user CLI usage only, rejects redirected transcripts 
       assert.ok(!archive.includes('NOT_IN_USAGE_ARCHIVES'));
     }
   });
+
+test('Windows settings, cycle and archive writers leave outside files, linked backups and junctions unchanged',
+  {skip:process.platform!=='win32'},t=>{
+    const root=fs.mkdtempSync(path.join(os.tmpdir(),'资料 安全 '));
+    t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+    initialize({setPath(){},setAppUserModelId(){}},{USERPROFILE:root,LOCALAPPDATA:root});
+    const {agDir}=historySources();
+    const {safeWriteJsonSync,safeReadJsonSync,copyStorageFileSync}=require('../payload/dist/meter-storage');
+    const other=path.join(root,'other');
+    fs.mkdirSync(other);
+    const sentinel=path.join(other,'file.json');
+    fs.writeFileSync(sentinel,'{"keep":true}');
+    assert.equal(safeWriteJsonSync(sentinel,{}).ok,false);
+    assert.equal(safeReadJsonSync(sentinel,null).ok,false);
+    const target=path.join(agDir,'custom_plan_v1.json');
+    const bak=path.join(agDir,'custom_plan_v1.bak.json');
+    assert.equal(safeWriteJsonSync(target,{ok:1}).ok,true);
+    fs.linkSync(sentinel,bak);
+    assert.throws(()=>copyStorageFileSync(target,bak));
+    fs.writeFileSync(target,'{');
+    const read=safeReadJsonSync(target,null,{backupPath:bak});
+    assert.equal(read.ok,false);
+    assert.equal(read.data,null);
+    for (const name of ['quota_cycles_v1.json','token_usage_archive_v2.json']) {
+      const file=path.join(agDir,name);
+      fs.linkSync(sentinel,file);
+      assert.equal(safeReadJsonSync(file).ok,false);
+      assert.equal(safeWriteJsonSync(file,{}).phase,'validate_target');
+    }
+    fs.renameSync(agDir,agDir+'-saved');
+    fs.symlinkSync(other,agDir,'junction');
+    assert.equal(safeWriteJsonSync(target,{}).ok,false);
+    assert.equal(fs.existsSync(path.join(other,'custom_plan_v1.json')),false);
+    assert.equal(fs.readFileSync(sentinel,'utf8'),'{"keep":true}');
+  });

@@ -1,10 +1,9 @@
 'use strict';
 
 const crypto = require('crypto');
-const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { safeReadJsonSync, safeWriteJsonSync } = require('./meter-storage');
+const { safeReadJsonSync, safeWriteJsonSync, storageFileExists, copyStorageFileSync } = require('./meter-storage');
 const { findMatchedQuotaGroup, groupModelProduct, formatResetTimeZh } = require('./meter-core');
 
 const QUOTA_CYCLE_FILE_NAME = 'quota_cycles_v1.json';
@@ -208,8 +207,8 @@ function saveQuotaCycleStore(store, overridePathOrDir) {
   });
   if (res.ok) {
     try {
-      if (!fs.existsSync(bakPath) || Math.random() < 0.2) {
-        fs.copyFileSync(p, bakPath);
+      if (!storageFileExists(bakPath) || Math.random() < 0.2) {
+        copyStorageFileSync(p, bakPath);
       }
     } catch {}
   }

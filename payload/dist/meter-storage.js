@@ -3,6 +3,26 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+function assertStorageFile(targetPath) {
+  if (process.platform!=='win32') return;
+  const file=path.resolve(targetPath);
+  const roots=require('./windows-profile').historySources();
+  if (roots && path.relative(roots.agDir,path.dirname(file))) throw Error('超出当前统计资料目录');
+  const stat=require('./windows-local').inspectLocal(file);
+  if (stat && (!stat.isFile() || stat.nlink!==1)) throw Error('不允许链接或特殊统计文件');
+}
+function storageFileExists(targetPath,io=fs) {
+  try {
+    assertStorageFile(targetPath);
+    return io.existsSync(targetPath);
+  } catch { return false; }
+}
+function copyStorageFileSync(source,dest,io=fs) {
+  assertStorageFile(source);
+  assertStorageFile(dest);
+  io.copyFileSync(source,dest);
+}
+
 /**
  * 安全保存 JSON 文件（原子重命名替换与完整性校验）
  *
@@ -22,6 +42,8 @@ function safeWriteJsonSync(targetPath, data, options = {}) {
 
   const resolved = path.resolve(targetPath);
   const dir = path.dirname(resolved);
+  try { assertStorageFile(resolved); }
+  catch (error) { return {ok:false,phase:'validate_target',error:error.message,path:resolved}; }
 
   try {
     fsImpl.mkdirSync(dir, { recursive: true });
@@ -60,13 +82,19 @@ function safeWriteJsonSync(targetPath, data, options = {}) {
 
   // 1. 写入临时文件
   try {
-    fsImpl.writeFileSync(tmpPath, expectedBuf);
+    if (process.platform==='win32') {
+      assertStorageFile(tmpPath);
+      fsImpl.writeFileSync(tmpPath,expectedBuf,{flag:'wx',flush:true});
+    } else fsImpl.writeFileSync(tmpPath, expectedBuf);
   } catch (err) {
-    try { if (fsImpl.existsSync(tmpPath)) fsImpl.unlinkSync(tmpPath); } catch {}
+    if (process.platform!=='win32') {
+      try { if (storageFileExists(tmpPath,fsImpl)) fsImpl.unlinkSync(tmpPath); } catch {}
+    }
     return { ok: false, phase: 'write_temp', error: err?.message || '写入临时文件失败', path: resolved };
   }
 
   const verifyWrittenContent = (filePath, strictReparse) => {
+    assertStorageFile(filePath);
     const raw = fsImpl.readFileSync(filePath);
     const bytesMatch = Buffer.isBuffer(raw)
       ? raw.equals(expectedBuf)
@@ -88,18 +116,20 @@ function safeWriteJsonSync(targetPath, data, options = {}) {
   try {
     verifyWrittenContent(tmpPath, options.strictReparse === true);
   } catch (err) {
-    try { if (fsImpl.existsSync(tmpPath)) fsImpl.unlinkSync(tmpPath); } catch {}
+    try { if (storageFileExists(tmpPath,fsImpl)) fsImpl.unlinkSync(tmpPath); } catch {}
     return { ok: false, phase: 'pre_verify', error: err?.message || '临时文件校验失败', path: resolved };
   }
 
   // 3. 重命名替换目标文件（renameSync）
   try {
+    assertStorageFile(tmpPath);
+    assertStorageFile(resolved);
     fsImpl.renameSync(tmpPath, resolved);
   } catch (renameErr) {
     // 替换失败时保留原文件。禁止退回覆盖目标文件，也禁止先删除目标文件再重命名
     // 尝试清理临时文件，但临时文件清理的异常绝不能覆盖原始 rename 错误
     try {
-      if (fsImpl.existsSync(tmpPath)) {
+      if (storageFileExists(tmpPath,fsImpl)) {
         fsImpl.unlinkSync(tmpPath);
       }
     } catch {
@@ -133,6 +163,8 @@ function safeReadJsonSync(targetPath, fallbackValue = null, options = {}) {
   }
 
   const resolved = path.resolve(targetPath);
+  try { assertStorageFile(resolved); }
+  catch (error) { return {ok:false,data:fallbackValue,exists:true,corrupted:true,error:error.message}; }
   if (!fsImpl.existsSync(resolved)) {
     return { ok: true, data: fallbackValue, exists: false, corrupted: false };
   }
@@ -165,12 +197,12 @@ function safeReadJsonSync(targetPath, fallbackValue = null, options = {}) {
       try {
         const stamp = new Date().toISOString().replace(/[:.]/g, '-');
         quarantinePath = resolved.replace(/\.json$/i, '') + `.corrupt.${stamp}.json`;
-        fsImpl.copyFileSync(resolved, quarantinePath);
+        copyStorageFileSync(resolved,quarantinePath,fsImpl);
       } catch {}
     }
 
     // 尝试从备用文件恢复（如果有明确备份路径）
-    if (options.backupPath && fsImpl.existsSync(options.backupPath)) {
+    if (options.backupPath && storageFileExists(options.backupPath,fsImpl)) {
       try {
         const bakContent = fsImpl.readFileSync(options.backupPath, 'utf8');
         const bakParsed = JSON.parse(bakContent);
@@ -201,6 +233,7 @@ function safeReadJsonSync(targetPath, fallbackValue = null, options = {}) {
 }
 
 module.exports = {
+  copyStorageFileSync,storageFileExists,
   safeWriteJsonSync,
   safeReadJsonSync
 };

@@ -2,7 +2,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { safeWriteJsonSync, safeReadJsonSync } = require('./meter-storage');
+const { safeWriteJsonSync, safeReadJsonSync, storageFileExists, copyStorageFileSync } = require('./meter-storage');
 const {
   resolveEffectivePlanStatus,
   parseUserPlanStatus,
@@ -227,7 +227,7 @@ const lastRemoteTokenSyncMetaByHost = new Map();
 
 function readArchiveJsonCached(filePath, backupPath) {
   try {
-    if (!fs.existsSync(filePath)) {
+    if (!storageFileExists(filePath)) {
       archiveFileCache.delete(filePath);
       return { exists: false, ok: false, data: null };
     }
@@ -323,7 +323,7 @@ function getPricingLedgerPath(overridePathOrDir) {
 function quarantineSyntheticCalls(overridePathOrDir) {
   const p = getPricingLedgerPath(overridePathOrDir);
   const qPath = p.replace('pricing_ledger_v1.json', 'pricing_ledger_quarantine.json');
-  if (!fs.existsSync(p)) return { quarantinedCount: 0 };
+  if (!storageFileExists(p)) return { quarantinedCount: 0 };
 
   try {
     const readRes = safeReadJsonSync(p, null);
@@ -346,7 +346,7 @@ function quarantineSyntheticCalls(overridePathOrDir) {
     const qCount = Object.keys(quarantined).length;
     if (qCount > 0) {
       let qData = { version: '1.0.0', quarantinedAt: new Date().toISOString(), calls: {} };
-      if (fs.existsSync(qPath)) {
+      if (storageFileExists(qPath)) {
         const qRead = safeReadJsonSync(qPath, null);
         if (qRead.ok && qRead.data && typeof qRead.data === 'object') {
           qData = qRead.data;
@@ -414,10 +414,10 @@ function loadPricingLedger(overridePathOrDir) {
   }
 
   // 正常落盘数据建立自动滚动备份，供损坏时恢复
-  if (!readRes.corrupted && fs.existsSync(p)) {
+  if (!readRes.corrupted && storageFileExists(p)) {
     try {
-      if (!fs.existsSync(bakPath) || Math.random() < 0.1) {
-        fs.copyFileSync(p, bakPath);
+      if (!storageFileExists(bakPath) || Math.random() < 0.1) {
+        copyStorageFileSync(p, bakPath);
       }
     } catch {}
   }
@@ -687,7 +687,7 @@ function loadCustomPlanSettings(overridePathOrDir) {
     uiPreferences: {}
   };
   try {
-    if (!fs.existsSync(p)) return def;
+    if (!storageFileExists(p)) return def;
     const content = fs.readFileSync(p, 'utf8');
     if (!content.trim()) return def;
     let raw;
@@ -697,7 +697,7 @@ function loadCustomPlanSettings(overridePathOrDir) {
       // 配置文件损坏时自动隔离备份并恢复默认结构，防止崩溃
       try {
         const bakCorrupt = p.replace(/\.json$/i, '') + '.corrupt.bak.json';
-        fs.copyFileSync(p, bakCorrupt);
+        copyStorageFileSync(p, bakCorrupt);
       } catch {}
       return { ...def, recoveredFromCorruption: true };
     }
@@ -956,7 +956,7 @@ function savePluginSettings(payload = {}, options = {}) {
     const home = process.env.USERPROFILE || os.homedir();
     const agDir = targetDir && !targetDir.endsWith('.json') ? targetDir : (process.env.AG_DIR || path.join(home, '.gemini', 'antigravity'));
     const archivePathV2 = path.join(agDir, 'token_usage_archive_v2.json');
-    if (fs.existsSync(archivePathV2)) {
+    if (storageFileExists(archivePathV2)) {
       const readRes = safeReadJsonSync(archivePathV2, null);
       if (readRes.ok && readRes.data && typeof readRes.data === 'object') {
         const v2Raw = { ...readRes.data };
@@ -1275,10 +1275,10 @@ function loadRemoteTokenUsageStore(overridePathOrDir) {
   }
   const raw = readRes.data && typeof readRes.data === 'object' ? readRes.data : def;
   const hosts = raw.hosts && typeof raw.hosts === 'object' && !Array.isArray(raw.hosts) ? raw.hosts : {};
-  if (!readRes.corrupted && fs.existsSync(p)) {
+  if (!readRes.corrupted && storageFileExists(p)) {
     try {
-      if (!fs.existsSync(bakPath) || Math.random() < 0.1) {
-        fs.copyFileSync(p, bakPath);
+      if (!storageFileExists(bakPath) || Math.random() < 0.1) {
+        copyStorageFileSync(p, bakPath);
       }
     } catch {}
   }
@@ -1309,8 +1309,8 @@ function saveRemoteTokenUsageStore(store, overridePathOrDir) {
   });
   if (res.ok) {
     try {
-      if (!fs.existsSync(bakPath) || Math.random() < 0.25) {
-        fs.copyFileSync(p, bakPath);
+      if (!storageFileExists(bakPath) || Math.random() < 0.25) {
+        copyStorageFileSync(p, bakPath);
       }
     } catch {}
   }
@@ -1530,7 +1530,7 @@ function upsertRemoteHostTokenUsage(hostPayload = {}, overridePathOrDir) {
 function readLocalInstallationId(agDir) {
   try {
     const p = path.join(agDir, 'installation_id');
-    if (!fs.existsSync(p)) return null;
+    if (!storageFileExists(p)) return null;
     const raw = fs.readFileSync(p, 'utf8').trim();
     return raw || null;
   } catch {
@@ -2093,8 +2093,8 @@ async function collectTokenHistoryAsync(options = {}) {
   if (readV1.exists) {
     if (readV1.ok && readV1.data && typeof readV1.data === 'object') {
       legacyV1Archive = readV1.data;
-      if (!fs.existsSync(bakPathV1)) {
-        try { fs.copyFileSync(archivePathV1, bakPathV1); } catch {}
+      if (!storageFileExists(bakPathV1)) {
+        try { copyStorageFileSync(archivePathV1, bakPathV1); } catch {}
       }
     }
   }
@@ -2115,8 +2115,8 @@ async function collectTokenHistoryAsync(options = {}) {
   if (readV2.exists) {
     if (readV2.ok && readV2.data && typeof readV2.data === 'object') {
       archiveV2 = { ...archiveV2, ...readV2.data };
-      if (!fs.existsSync(bakPathV2)) {
-        try { fs.copyFileSync(archivePathV2, bakPathV2); } catch {}
+      if (!storageFileExists(bakPathV2)) {
+        try { copyStorageFileSync(archivePathV2, bakPathV2); } catch {}
       }
     }
   }
@@ -2609,7 +2609,7 @@ async function collectTokenHistoryAsync(options = {}) {
       localSteps += v.steps || 0;
     }
     const archiveSig = `${agDir}|${localEarliestDate}|${localTotalConversations}|${localGrandTotal}|${localSteps}|${effectivePlanStatus?.tierKey || ''}|${effectivePlanStatus?.tierName || ''}|${effectivePlanStatus?.email || ''}`;
-    const shouldWriteArchive = options.agDir || archiveSig !== collectTokenHistoryAsync._lastArchiveSig || !fs.existsSync(archivePathV2) || !fs.existsSync(archivePathV1);
+    const shouldWriteArchive = options.agDir || archiveSig !== collectTokenHistoryAsync._lastArchiveSig || !storageFileExists(archivePathV2) || !storageFileExists(archivePathV1);
     if (shouldWriteArchive) {
       collectTokenHistoryAsync._lastArchiveSig = archiveSig;
       const persistedPlanStatus = effectivePlanStatus && effectivePlanStatus.isArchiveFallback
