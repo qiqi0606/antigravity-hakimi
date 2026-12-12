@@ -86,11 +86,16 @@ test('setup distinguishes activation failure from an unconfirmed launch without 
   failed.deps.main=()=>{throw Error('Staged version changed');};
   await assert.rejects(failed.run('local'),/version changed/);
   assert.deepEqual(failed.events.map(e=>e[0]),['acquire']);
-  const opened=scenario();
-  opened.deps.launch=async()=>{throw Error('no_window');};
-  assert.deepEqual(await opened.run('online'),{result:'installed_closed'});
-  assert.deepEqual(opened.events.map(e=>e[0]),['acquire','activate']);
-  assert.equal(opened.deps.snapshot().record.active,opened.next);
+  for (const [message,result] of [
+    ['no_window','installed_unconfirmed'],['early_exit','installed_exited'],
+    ['Installation selection changed','installed_changed'],['unknown','installed_unconfirmed'],
+  ]) {
+    const opened=scenario();
+    opened.deps.launch=async()=>{throw Error(message);};
+    assert.deepEqual(await opened.run('online'),{result});
+    assert.deepEqual(opened.events.map(e=>e[0]),['acquire','activate']);
+    assert.equal(opened.deps.snapshot().record.active,opened.next);
+  }
 });
 
 test('setup maintenance uses specific version identities and exposes only diagnostic counts',async()=>{
@@ -106,6 +111,12 @@ test('setup maintenance uses specific version identities and exposes only diagno
   assert.deepEqual(current.events,[['launch',current.initial.record,buildIdentity(current.initial.active)]]);
   assert.deepEqual(await current.run('doctor'),{result:'diagnostic',counts:{ok:1,warn:2,fail:3}});
   assert.deepEqual(await current.run('recover'),{result:'recovered'});
+  const {recoverySummary}=require('../windows/deploy');
+  const removals={restored:0,removed:0,retained:0};
+  current.deps.main=()=>recoverySummary(false,false,null,{removed:1,retained:0},removals);
+  assert.deepEqual(await current.run('recover'),{result:'recovered'});
+  current.deps.main=()=>recoverySummary(false,false,null,{removed:0,retained:0},removals);
+  assert.deepEqual(await current.run('recover'),{result:'unchanged'});
   current.deps.main=()=>({recovered:true,removals:{retained:2}});
   assert.deepEqual(await current.run('recover'),{result:'retained'});
 });

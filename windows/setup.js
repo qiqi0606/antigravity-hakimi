@@ -113,10 +113,13 @@ async function perform(action,{source,open=false,stamp,notify=()=>{}}={},deps) {
   try {
     await deps.launch(current,identity);
     return {result:'installed_open'};
-  } catch {
-    // The activation has committed. No blind rollback over a potentially
-    // running profile, and no false claim that installation itself failed.
-    return {result:'installed_closed'};
+  } catch (error) {
+    // A timeout does not establish process exit. The version switch has
+    // committed, so preserve the running profile and show a separate outcome.
+    const reason=failure(error);
+    if (reason==='changed') return {result:'installed_changed'};
+    if (reason==='exited') return {result:'installed_exited'};
+    return {result:'installed_unconfirmed'};
   }
 }
 
@@ -134,7 +137,8 @@ function failure(error) {
   if (/缓存安装包|download cache/i.test(message)) return 'cache';
   if (/没有匹配的官方|offline source|source and installation|source tree/i.test(message)) return 'source';
   if (/shortcut|desktop directory/i.test(message)) return 'shortcut';
-  if (/early_exit|no_window/i.test(message)) return 'launch';
+  if (message==='early_exit') return 'exited';
+  if (message==='no_window') return 'launch';
   if (/signature|sha512|digest|摘要|verification|verified|identity|modified|file changed/i.test(message)) return 'integrity';
   if (['ENOTFOUND','ECONNRESET','ETIMEDOUT','EAI_AGAIN'].includes(error.code) ||
       /download|request|HTTP|timed? ?out|网络|下载/i.test(message)) return 'network';

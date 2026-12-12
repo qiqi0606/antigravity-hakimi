@@ -173,7 +173,7 @@ function stage(root,source,toolRoot=path.resolve(__dirname,'..'),expected={}) {
     }
   }
 }
-module.exports = { main,recoverSwitch,shortcut,commitShortcut,treeDigest,removeBuild,checkSignature,guard,separate,versionPath,verify,verifyForActivation,digest,stage };
+module.exports = { main,recoverySummary,recoverSwitch,shortcut,commitShortcut,treeDigest,removeBuild,checkSignature,guard,separate,versionPath,verify,verifyForActivation,digest,stage };
 
 function shortcut(root, record,verifyOnly=false) {
   const desktop = powershell("[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); [Environment]::GetFolderPath('DesktopDirectory')",{});
@@ -268,6 +268,11 @@ function recoverSwitch(root,{observe=require('./observe').observe,apply=shortcut
   return true;
 }
 
+function recoverySummary(resumed,recovered,staged,cleanup,removals) {
+  return {recovered:!!(resumed || recovered || staged || cleanup.removed || removals.removed || removals.restored),
+    staged:staged?.id || null,cleanup,removals};
+}
+
 function main(action,input,options={}) {
   if (process.platform !== 'win32' || process.arch !== 'x64') throw Error('Windows x64 required');
   const root = path.join(process.env.LOCALAPPDATA,'HakimiDesktop');
@@ -330,8 +335,7 @@ function main(action,input,options={}) {
     const staged=pending ? finishPublication(root) : null;
     if (action==='recover') {
       const cleanup=publication.reclaim(root,removeBuild);
-      const result={recovered:resumed || recovered || !!staged || !!(removals.removed+removals.restored),
-        staged:staged?.id || null,cleanup,removals};
+      const result=recoverySummary(resumed,recovered,staged,cleanup,removals);
       if (removals.retained) console.warn('Unfinished removals retained. Check doctor before retrying recover.');
       console.log(JSON.stringify(result));
       return result;
