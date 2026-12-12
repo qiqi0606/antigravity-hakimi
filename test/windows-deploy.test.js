@@ -87,3 +87,38 @@ test('managed copy retains the vendor filename, rejects changed trees and preser
     assert.equal(fs.existsSync(receiptPath(root,id)),false);
   } finally { fs.rmSync(root,{recursive:true,force:true}); }
 });
+
+test('Windows detects an independently running nested backend without counting another installation',
+  {skip:process.platform!=='win32'},async t=>{
+    const fs=require('node:fs');
+    const path=require('node:path');
+    const {once}=require('node:events');
+    const {spawn}=require('node:child_process');
+    const {observe,imageNames}=require('../windows/observe');
+    const parent=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'后台 占用 '));
+    t.after(()=>fs.rmSync(parent,{recursive:true,force:true}));
+    const name='hk-worker-'+require('node:crypto').randomUUID().slice(0,8);
+    const dirs=['version','version-extra'].map(n=>path.join(parent,n));
+    const file=dir=>path.join(dir,'resources','bin',name+'.exe');
+    for (const dir of dirs) {
+      fs.mkdirSync(path.dirname(file(dir)),{recursive:true});
+      fs.copyFileSync(process.execPath,file(dir));
+      assert.deepEqual(imageNames(dir),['antigravity',name]);
+    }
+    // The fixture only holds an executable open and exits on IPC disconnect.
+    const child=spawn(file(dirs[1]),['-e',
+      "const stop=setTimeout(()=>process.exit(2),45000); process.on('disconnect',()=>clearTimeout(stop)); process.send('ready');"],
+      {windowsHide:true,shell:false,stdio:['ignore','ignore','ignore','ipc']});
+    const closed=once(child,'close');
+    try {
+      const ready=await Promise.race([once(child,'message'),closed]);
+      assert.equal(ready[0],'ready');
+      assert.deepEqual(observe(dirs[0]),{count:0,responding:false});
+      assert.deepEqual(observe(dirs[1]),{count:1,responding:false});
+    } finally {
+      if (child.connected) child.disconnect();
+      const [code]=await closed;
+      assert.equal(code,0);
+    }
+    assert.equal(observe(dirs[1]).count,0);
+  });
