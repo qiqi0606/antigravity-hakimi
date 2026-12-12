@@ -198,6 +198,10 @@ function main(action,input,options={}) {
     }
   }
   return state.withLock(root,()=>{
+    const operation=state.checkSwitch(root,options.switchId);
+    if (operation && (action!=='activate' || ![operation.from,operation.to].includes(input))) {
+      throw Error('Unexpected switch action');
+    }
     const recovered = state.recover(root,(base,record) => {
       if (record.active) verifyForActivation(base,record.active);
       shortcut(base,record);
@@ -257,7 +261,9 @@ function mutate(root,stateFile,action,input,installing,old,options) {
   } else throw Error('Expected install, stage, activate, rollback, doctor, recover, icon, remove-version or uninstall');
   if (next.active) verifyForActivation(root,next.active,options.expectedIdentity);
   if (action === 'activate' && next.active === old.active) return;
-  state.commit(root,old,next,shortcut);
+  if (old.active!==next.active) next.operation=options.switchId || randomUUID();
+  const committed=state.commit(root,old,next,shortcut);
+  if (committed.cleanupPending) console.warn('Activation confirmed. Retry journal cleanup with recover.');
   if (old.active!==next.active) {
     // Invalidate a consumed stage even when rolling back to its former base.
     const queued=path.join(root,'staged.json');

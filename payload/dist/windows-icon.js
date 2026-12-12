@@ -76,6 +76,7 @@ async function apply(mode,payload) {
   const {root} = managed();
   const image = mode==='custom' ? (await render(payload)).image : await app.getFileIcon(process.execPath,{size:'large'});
   records.withLock(root,()=>{
+    records.checkSwitch(root);
     const {state,link} = managed();
     function change(base,record) {
       if (record.active!==state.active) throw Error('请先恢复未完成的安装');

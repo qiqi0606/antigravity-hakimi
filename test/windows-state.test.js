@@ -92,3 +92,28 @@ test('journal survives failed rollback and diagnosis refuses to repair it implic
   assert.equal(state.recover(root,(_,s)=>assert.deepEqual(s,before)),true);
   assert.equal(fs.existsSync(state.journalFile(root)),false);
 });
+
+test('Windows shortcut journal cleanup failure leaves an authoritative state that can be recovered',t=>{
+  const {root,before,after} = setup(t);
+  const applied=[];
+  const apply=(_,record)=>applied.push(record.active);
+  const committed={...after,operation:randomUUID()};
+  const result=state.commit(root,before,committed,apply,()=>{throw Error('locked');});
+  assert.equal(result.cleanupPending,true);
+  assert.equal(state.readState(root).operation,committed.operation);
+  assert.ok(fs.existsSync(state.journalFile(root)));
+  assert.equal(state.recover(root,apply),true);
+  assert.deepEqual(applied,[after.active,after.active]);
+  assert.deepEqual(state.readState(root),committed);
+});
+test('Windows cold worker reserves the rollback version until window observation ends',t=>{
+  const {root,before,after}=setup(t);
+  const id=state.reserveSwitch(root,before.active,after.active);
+  assert.equal(state.checkSwitch(root,id).to,after.active);
+  assert.throws(()=>state.checkSwitch(root),/正在切换/);
+  assert.throws(()=>state.reserveSwitch(root,before.active,after.active),/正在切换/);
+  assert.throws(()=>state.releaseSwitch(root,randomUUID()),/正在切换/);
+  state.releaseSwitch(root,id);
+  assert.equal(state.checkSwitch(root),null);
+  assert.throws(()=>state.checkSwitch(root,id),/Missing/);
+});

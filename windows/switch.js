@@ -2,7 +2,7 @@
 const path = require('node:path');
 const {spawn} = require('node:child_process');
 const {main,verifyForActivation,versionPath} = require('./deploy');
-const {guard,readState,readJson,atomic,marker,uuid,alive} = require('../payload/dist/windows-state');
+const {guard,readState,readJson,atomic,marker,uuid,alive,reserveSwitch,releaseSwitch} = require('../payload/dist/windows-state');
 const {observe} = require('./observe');
 
 const pause = ms => new Promise(resolve => setTimeout(resolve,ms));
@@ -29,7 +29,15 @@ async function waitForExit(closed,{now=Date.now,delay=pause,timeout=90000}={}) {
 
 // The order of operations is kept free of Electron and OS dependencies so
 // cancellation, early exit and a still-running faulty version can be simulated.
-async function transition({from,to,verifyPair,requestExit,waitClosed,activate,launch,active,empty,save}) {
+async function transition({from,to,verifyPair,requestExit,waitClosed,activate,launch,active,empty,save,committed=()=>false}) {
+  function change(before,after,staged) {
+    try { activate(before,after,staged); }
+    catch (error) {
+      // A post-commit cleanup failure can outlive the writer. Only recognize
+      // this helper's durable transaction, never a competing activation.
+      if (!committed(before,after)) throw error;
+    }
+  }
   let phase = 'preflight', exited = false, activated = false;
   try {
     verifyPair();
@@ -40,7 +48,7 @@ async function transition({from,to,verifyPair,requestExit,waitClosed,activate,la
     exited = true;
     phase = 'activate';
     save({ok:null,reason:'switching'});
-    activate(from,to,true);
+    change(from,to,true);
     activated = true;
     phase = 'launch';
     await launch(to);
@@ -50,7 +58,7 @@ async function transition({from,to,verifyPair,requestExit,waitClosed,activate,la
     const failed = {ok:false,reason:phase,recovery:'unchanged'};
     if (!exited) return failed;
     try {
-      if (activated && active()===to) activate(to,from,false);
+      if (activated && active()===to) change(to,from,false);
       if (active()!==from) return {...failed,recovery:'state_changed'};
       // A non-responding process may still own the profile. Never launch a
       // second instance over it or force-close a window on someone's behalf.
@@ -108,21 +116,30 @@ async function switchBuild(root,from,to,pid,originIdentity,targetIdentity) {
       return {running:true,responding:observe(cwd,proc.pid).responding};
     });
   };
-  const result = await transition({
-    from,to,active,save,empty,launch,requestExit,
-    verifyPair() {
-      const pending = readJson(path.join(root,'staged.json'));
-      if (active()!==from || pending.base!==from || pending.id!==to || !alive(pid)) throw Error('Changed versions');
-      for (const id of [from,to]) {
-        verifyForActivation(root,id,expected(id));
-      }
-      if (!empty(to)) throw Error('Target in use');
-    },
-    waitClosed:()=>waitForExit(()=>!alive(pid) && empty(from)),
-    activate:(old,id,staged)=>main('activate',id,{expectedActive:old,expectedStage:staged ? id : null,expectedIdentity:expected(id)}),
-  });
-  save(result);
-  return result;
+  const switchId=reserveSwitch(root,from,to);
+  try {
+    const result = await transition({
+      from,to,active,save,empty,launch,requestExit,
+      committed(before,after) {
+        const state=readState(root);
+        return state.operation===switchId && state.previous===before && state.active===after;
+      },
+      verifyPair() {
+        const pending = readJson(path.join(root,'staged.json'));
+        if (active()!==from || pending.base!==from || pending.id!==to || !alive(pid)) throw Error('Changed versions');
+        for (const id of [from,to]) {
+          verifyForActivation(root,id,expected(id));
+        }
+        if (!empty(to)) throw Error('Target in use');
+      },
+      waitClosed:()=>waitForExit(()=>!alive(pid) && empty(from)),
+      activate:(old,id,staged)=>main('activate',id,{switchId,expectedActive:old,expectedStage:staged ? id : null,expectedIdentity:expected(id)}),
+    });
+    save(result);
+    return result;
+  } finally {
+    releaseSwitch(root,switchId);
+  }
 }
 if (require.main===module) {
   const root=path.join(process.env.LOCALAPPDATA,'HakimiDesktop');

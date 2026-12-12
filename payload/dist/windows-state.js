@@ -45,6 +45,7 @@ function atomic(file,data) {
 }
 function stateRecord(data) {
   if (data?.marker!==marker || !Object.hasOwn(data,'active') ||
+      (data.operation!=null && (typeof data.operation!=='string' || !uuid.test(data.operation))) ||
       [data.active,data.previous].some(id=> id != null && (typeof id!=='string' || !uuid.test(id))) ||
       (data.icon!=null && (typeof data.icon!=='string' || !/^[a-f0-9]{64}\.ico$/.test(data.icon)))) {
     throw Error('Invalid Windows installation state');
@@ -102,6 +103,41 @@ function withLock(root,work) {
   }
 }
 
+// The cold worker releases the short writer lock during normal shutdown and
+// window observation. Reserve both installations across this longer interval.
+function switchFile(root) { return path.join(root,'switch-operation.json'); }
+function checkSwitch(root,operation) {
+  const file=switchFile(root);
+  if (!regular(file)) {
+    if (operation) throw Error('Missing switch reservation');
+    return null;
+  }
+  const row=readJson(file);
+  if (row.marker!==marker || ![row.operation,row.from,row.to].every(v=>typeof v==='string' && uuid.test(v)) ||
+      row.from===row.to || !Number.isSafeInteger(row.pid)) throw Error('Invalid switch reservation');
+  if (operation && operation===row.operation && row.pid===process.pid) return row;
+  if (alive(row.pid)) throw Error('安装版本正在切换，请稍后再试');
+  if (operation) throw Error('Switch reservation changed');
+  fs.unlinkSync(file);
+  return null;
+}
+function reserveSwitch(root,from,to) {
+  return withLock(root,()=>{
+    checkSwitch(root);
+    if (![from,to].every(v=>typeof v==='string' && uuid.test(v)) ||
+        from===to || readState(root).active!==from) throw Error('Active version changed');
+    const operation=randomUUID();
+    atomic(switchFile(root),{marker,operation,from,to,pid:process.pid});
+    return operation;
+  });
+}
+function releaseSwitch(root,operation) {
+  return withLock(root,()=>{
+    if (!operation || !checkSwitch(root,operation)) throw Error('Unknown switch reservation');
+    fs.unlinkSync(switchFile(root));
+  });
+}
+
 function journalFile(root) { return path.join(root,'activation.json'); }
 function recover(root,apply) {
   const file = journalFile(root);
@@ -119,7 +155,7 @@ function recover(root,apply) {
   fs.unlinkSync(file);
   return true;
 }
-function commit(root,before,after,apply) {
+function commit(root,before,after,apply,cleanup=fs.unlinkSync) {
   const file = journalFile(root);
   if (regular(file)) throw Error('需要先恢复上次安装');
   if (!isDeepStrictEqual(readState(root),stateRecord(before))) throw Error('Active version changed');
@@ -133,6 +169,14 @@ function commit(root,before,after,apply) {
     try { recover(root,apply); } catch {}
     throw error;
   }
-  fs.unlinkSync(file);
+  try { cleanup(file); }
+  catch (error) {
+    // The durable record and shortcut have both committed. Cleanup can be
+    // retried by recover() without treating this as a failed activation.
+    if (!isDeepStrictEqual(readState(root),after)) throw error;
+    return {cleanupPending:true};
+  }
+  return {cleanupPending:false};
 }
-module.exports = {marker,uuid,guard,regular,atomic,readJson,readState,alive,withLock,recover,commit,journalFile};
+module.exports = {marker,uuid,guard,regular,atomic,readJson,readState,alive,withLock,recover,commit,journalFile,
+  checkSwitch,reserveSwitch,releaseSwitch};

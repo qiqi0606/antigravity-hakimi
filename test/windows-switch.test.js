@@ -102,3 +102,24 @@ test('persisted status is tied to this version and excludes untrusted free-form 
   assert.deepEqual(read(to),{ok:false,reason:'no_window',recovery:'close_first'});
   assert.deepEqual(read(from),read(to));
 });
+
+test('only this switch transaction can proceed after a post-commit error',async()=>{
+  for (const failedLaunch of [false,true]) {
+    const tx=transaction();
+    const activate=tx.options.activate;
+    tx.options.activate=(before,after,staged)=>{
+      activate(before,after,staged);
+      throw Error('post-commit cleanup');
+    };
+    tx.options.committed=(before,after)=>tx.options.active()===after && before!==after;
+    tx.options.launch=id=>{
+      tx.seen.push('launch '+id);
+      if (id==='B' && failedLaunch) throw Error('no_window');
+    };
+    const result=await tx.run();
+    assert.equal(result.ok,!failedLaunch);
+    assert.equal(tx.options.active(),failedLaunch?'A':'B');
+    if (failedLaunch) assert.equal(result.recovery,'restored');
+    assert.ok(tx.seen.includes('launch B'));
+  }
+});
