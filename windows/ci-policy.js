@@ -4,6 +4,9 @@
 // audited prefixes. New tests run by default and renamed cases require review.
 const mac = '需要 macOS 原生工具或官方 macOS 包';
 const other = '仅适用于其他平台的安装器或终端';
+// Windows 地区受限场景的离线模拟约定（尚未实现，不影响真实账号）
+// 提示文案为「此功能为安全测试功能，默认开启，正式使用前请关闭。」
+// 仅首次未配置时取默认值。此后只允许用户手动切换，禁止自动开启或关闭。
 const service = '涉及未启用的服务限制修改或远端账号替换';
 const exclusions = {
   'asar-and-pruning': [
