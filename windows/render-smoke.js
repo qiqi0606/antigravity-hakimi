@@ -69,7 +69,7 @@ async function capture({scale,scene:kind,base}) {
   const folder=path.resolve('artifacts/verify/ci');
   const shot=path.join(folder,base+'.png');
   const args=['--headless','--no-first-run','--disable-extensions','--disable-background-networking','--no-default-browser-check',
-    '--user-data-dir='+profile.dir,'--window-size=1440,960','--force-device-scale-factor='+scale,'--virtual-time-budget=3500',
+    '--user-data-dir='+profile.dir,'--window-size=1440,960','--force-device-scale-factor='+scale,'--virtual-time-budget=7000',
     '--screenshot='+shot,'http://127.0.0.1:'+server.address().port+'/'+key];
   try {
     const code=await new Promise((resolve,reject)=>{

@@ -12,6 +12,8 @@ const checks=[
   'defaultShare','remaining','used','collapse','singleRing','restoreSingle','expandHours','doubleRing',
   'restoreDouble','english','traditional','chinese','refresh',
   'keyOpen','keyBounds','keyEmpty','keyPrompt','keyIme','keyBind','keyConflict','keyCancel','keyClear','keyClose',
+  'cycleDefaults','cycleEnable','cycleAlert','cycleEntry','cyclePanel','cycleCopy','cycleDrawer','cycleFields',
+  'cycleWeights','cycleSave','cycleManual','cycleAuto','cycleSingle','cycleArm','cycleReset','cycleDisable',
   'compactEntry','menuEntry','menuHistory','ringOnly','widthRestore','directEntry','closeHistory',
   'light','dark','panel','history','daily','weekly','monthly','yearly','cum','topbar','card','unique','completed',
 ];

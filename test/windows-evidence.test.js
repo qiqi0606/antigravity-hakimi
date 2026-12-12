@@ -82,6 +82,7 @@ test('Windows layout evidence requires both scenes at each scale and every under
     list=>{list[3].result.scale=1;},list=>{list[3].result.scene='dashboard';},
     list=>{list[0].result.checks.menuEntry=false;},list=>{list[0].result.checks.ringOnly=false;},
     list=>{list[1].result.checks.forkHit=false;},list=>{delete list[3].result.checks.forkScene;},
+    list=>{delete list[4].result.checks.cycleArm;},list=>{list[2].result.checks.cycleSave=false;},
     list=>{list[3].result.checks.card=false;},list=>{list[0].result.after=38;},
     list=>{list[5].synthetic=false;},list=>{list[0].code=1;},
   ]) {

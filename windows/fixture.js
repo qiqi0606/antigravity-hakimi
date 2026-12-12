@@ -193,6 +193,121 @@
     }
     checks.closeHistory=activate('close-tokens') && top('panel-tokens').hidden;
     await settle();
+    // Exercise actual panel controls over a page-local, non-persistent bridge.
+    // Never allow this probe to attach to the application or a real clipboard.
+    if (window.contextMeterAPI || window.__AGContextMeterLive || location.hostname!=='127.0.0.1') {
+      throw Error('Expected isolated Edge document');
+    }
+    const cycle=()=>api.getQuotaCycleSnapshotForTest();
+    const email='cycle-fixture@example.invalid', groupKey='gemini-models';
+    const changes=[], preferences=[];
+    let copied='';
+    Object.defineProperty(document,'execCommand',{value:()=>false});
+    Object.defineProperty(navigator,'clipboard',{value:Object.freeze({
+      writeText:async value=>{copied=value;}
+    })});
+    const summary=(localPct,warnThresholdPct=50,source='observed')=>({
+      ready:true,supported:true,accountEmail:email,weights:{input:1,output:4,cacheRead:.1},
+      groups:[{groupKey,displayName:'Gemini Models',window:'weekly',accountUsedPct:53,
+        localPct,warnThresholdPct,pctSource:source,canCalibrate:source==='observed',calibrationDrop:.07,
+        alertLevel:localPct>=warnThresholdPct?'danger':localPct>=.8*warnThresholdPct?'warn':'none'}]
+    });
+    window.contextMeterAPI={
+      getTokenHistory:async()=>null,
+      saveSettings:async p=>{
+        if (typeof p.uiPreferences?.quotaLocalShareEnabled==='boolean') preferences.push(p.uiPreferences.quotaLocalShareEnabled);
+        return {ok:true};
+      },
+      saveQuotaCycleConfig:async p=>{
+        changes.push(['save',p]);
+        return {ok:true,summary:summary(41,p.groups[groupKey].warnThresholdPct)};
+      },
+      calibrateQuotaCycle:async p=>{
+        changes.push(['calibrate',p]);
+        return {ok:true,summary:p.clearReference?summary(41,45):summary(p.actualPct??7,45,'calibrated')};
+      },
+      resetQuotaCycle:async p=>{
+        changes.push(['reset',p]);
+        return {ok:true,summary:summary(0,45)};
+      }
+    };
+    const scrollToControl=node=>{
+      if (!node) return false;
+      node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+      return hit(node);
+    };
+    const clickControl=node=>scrollToControl(node) && press(node);
+    const clickId=id=>clickControl(top(id));
+    const showSettings=async()=>{
+      if (!activate('badge')) return false;
+      await settle();
+      if (!clickId('tab-ctx-settings')) return false;
+      await settle();
+      if (top('quota-share-settings-body').hidden && !clickId('btn-collapse-quota-share')) return false;
+      return scrollToControl(top('btn-toggle-quota-local-share'));
+    };
+    const switchIs=value=>top('btn-toggle-quota-local-share').getAttribute('aria-checked')===String(value) &&
+      cycle().enabled===value;
+    const setValue=(input,val)=>{
+      if (!scrollToControl(input)) return false;
+      input.value=String(val);
+      for (const type of ['input','change']) input.dispatchEvent(new Event(type,{bubbles:true}));
+      return input.value===String(val);
+    };
+    api.applyTokenHistoryPayload({quotaCycleSummary:summary(41),rawPlanStatus:{email,status:'identified',
+      modelQuotaGroups:[{displayName:'Gemini Models',buckets:[{window:'weekly',remainingFraction:.47,
+        resetTime:new Date(Date.now()+86400000).toISOString()},{window:'5h',remainingFraction:.12,
+        resetTime:new Date(Date.now()+3600000).toISOString()}]}]}});
+    checks.cycleDefaults=await showSettings() && switchIs(false) && !cycle().visible && !snapshot().localShareVisible;
+    checks.cycleEnable=clickId('btn-toggle-quota-local-share') && switchIs(true) &&
+      localStorage.getItem('ag_quota_local_share_enabled_v1')==='true' && clickId('close');
+    await settle();
+    checks.cycleAlert=snapshot().localShareVisible && snapshot().localShareAlert==='warn' &&
+      snapshot().localShareText.includes('41%') && quota('local-share-mark').style.left==='50%' &&
+      quota('local-share-fill').style.width==='41%';
+    checks.cycleEntry=cardAction('local-share');
+    await settle();
+    checks.cyclePanel=cycle().groupsCount===1 && visible(top('panel-tokens')) &&
+      scrollToControl(top('quota-cycle-card')) && top('qc-groups').firstElementChild.dataset.alert==='warn';
+    const copy=clickId('btn-qc-copy');
+    await settle();
+    checks.cycleCopy=copy && copied===cycle().lastCopiedReport && copied.includes('41%') &&
+      copied.includes('53%') && !copied.includes(email) && copied.includes('Gemini Models');
+    checks.cycleDrawer=clickId('btn-qc-config') && cycle().configOpen && !top('qc-config-drawer').hidden;
+    const cfg=field=>top('qc-cfg-groups').querySelector('[data-qc-field="'+field+'"]');
+    const weightValues=()=>['input','output','cache'].map(field=>top('qc-w-'+field).value).join('/');
+    checks.cycleFields=cfg('warnPct')?.value==='50' && cfg('actualPct')?.value==='' &&
+      setValue(cfg('warnPct'),45) && setValue(cfg('actualPct'),48);
+    checks.cycleWeights=clickControl(top('qc-config-drawer').querySelector('.qc-advanced-summary')) &&
+      weightValues()==='1/4/0.1' && setValue(top('qc-w-output'),8) && clickId('btn-qc-reset-weights') &&
+      weightValues()==='1/4/0.1';
+    const save=clickId('btn-qc-save-config');
+    await settle();
+    const saved=changes[0]?.[1], manual=changes[1]?.[1];
+    checks.cycleSave=save && changes[0]?.[0]==='save' && saved.groups[groupKey].warnThresholdPct===45 &&
+      saved.weights.input===1 && saved.weights.output===4 && saved.weights.cacheRead===.1;
+    checks.cycleManual=changes[1]?.[0]==='calibrate' && manual.groupKey===groupKey && manual.actualPct===48 &&
+      snapshot().localShareAlert==='danger' && snapshot().localShareText.includes('48%') &&
+      top('qc-groups').firstElementChild.dataset.alert==='danger' && quota('local-share-mark').style.left==='45%';
+    const clear=clickControl(top('qc-cfg-groups').querySelector('button'));
+    await settle();
+    checks.cycleAuto=clear && changes[2]?.[0]==='calibrate' && changes[2][1].clearReference===true &&
+      changes[2][1].groupKey===groupKey && snapshot().localShareAlert==='warn' && clickId('btn-qc-config');
+    const single=clickControl(top('qc-groups').querySelector('.qc-group-right button:first-child'));
+    await settle();
+    checks.cycleSingle=single && changes[3]?.[0]==='calibrate' && changes[3][1].groupKey===groupKey &&
+      changes[3][1].actualPct===undefined && !changes[3][1].clearReference && snapshot().localShareText.includes('7%');
+    checks.cycleArm=clickId('btn-qc-reset-all') && changes.length===4 && top('btn-qc-reset-all').classList.contains('is-confirm');
+    const reset=clickId('btn-qc-reset-all');
+    await settle();
+    checks.cycleReset=reset && changes.length===5 && changes[4][0]==='reset' && changes[4][1].groupKey===null &&
+      changes.every(([,p])=>p.accountEmail===email) && !top('btn-qc-reset-all').classList.contains('is-confirm') &&
+      snapshot().localShareAlert==='none' && snapshot().localShareText.includes('0%') && clickId('close-tokens');
+    await settle();
+    checks.cycleDisable=await showSettings() && switchIs(true) && clickId('btn-toggle-quota-local-share') &&
+      switchIs(false) && localStorage.getItem('ag_quota_local_share_enabled_v1')==='false' &&
+      preferences.join('/')==='true/false' && !snapshot().localShareVisible && !cycle().visible && clickId('close');
+    await settle();
     api.ensureAlive();
     checks.topbar=visible(top('badge')) && visible(meter);
     checks.card=visible(card) && visible(quota('progress')) && checkDock();
