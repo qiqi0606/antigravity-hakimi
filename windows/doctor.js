@@ -29,6 +29,9 @@ function runWindowsDoctor(options={}) {
     guard(record);
     if (fs.existsSync(record)) {
       state = records.readState(root);
+      const {incomplete,isolated}=require('./publication').unfinished(root);
+      if (incomplete) add('unfinished_copy','WARN','未完成复制','临时目录 '+incomplete+' 个。只恢复有完整记录且校验相符的目录，其余保留');
+      if (isolated) add('isolated_publication','WARN','已隔离暂存记录','发现 '+isolated+' 条已隔离记录，未移除关联文件');
       const deferred=require('./publication').retirements(root).length;
       if (deferred) add('stale_candidates','WARN','旧暂存版本','发现待清理记录 '+deferred+' 条。请确认文件占用或额外内容后运行 recover');
       if (records.regular(records.journalFile(root))) add('pending_recovery','FAIL','切换中断','请在应用正常退出后运行 node windows/deploy.js recover');

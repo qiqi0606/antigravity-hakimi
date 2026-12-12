@@ -189,3 +189,26 @@ test('Windows explicit isolation detaches a corrupt candidate while leaving the 
   state.commit(root,old,rolledBack,()=>{});
   assert.deepEqual(readState(root),rolledBack);
 });
+
+test('Windows publication accepts installation metadata written without a previous version',t=>{
+  const {root,info,old}=fixture(t);
+  const legacy={marker,active:old.active};
+  atomic(path.join(root,'installation.json'),legacy);
+  pub.begin(root,info);
+  assert.equal(readJson(pub.file(root)).previous,null);
+  assert.equal(pub.resume(root,options).id,info.id);
+  assert.deepEqual(readState(root),legacy);
+});
+
+test('Windows reports interrupted copies without claiming or changing unsealed directories',t=>{
+  const {root,dir,info,id}=fixture(t);
+  const extra=path.join(root,'.stage-not-a-managed-build');
+  fs.mkdirSync(extra);
+  assert.deepEqual(pub.unfinished(root),{incomplete:1,isolated:0});
+  assert.equal(pub.resume(root,options),null);
+  pub.begin(root,info);
+  pub.isolate(root,id);
+  assert.deepEqual(pub.unfinished(root),{incomplete:1,isolated:1});
+  assert.ok(fs.existsSync(dir));
+  assert.ok(fs.existsSync(extra));
+});

@@ -33,7 +33,7 @@ function begin(root,info) {
   guard(dest);
   if (fs.lstatSync(dest,{throwIfNoEntry:false})) throw Error('Existing candidate path');
   const record={marker,kind:'publication',id:info.id,identity:buildIdentity(info),
-    base:old.active,previous:old.previous,displaced};
+    base:old.active,previous:old.previous ?? null,displaced};
   atomic(file(root),record);
 }
 
@@ -44,7 +44,7 @@ function resume(root,{verify,observe,onDisplaced,rename=fs.renameSync,save=atomi
   const row=readJson(file(root));
   const old=readState(root);
   if (row.marker!==marker || row.kind!=='publication' || !isId(row.id) ||
-      !nullableId(row.base) || row.base!==old.active || row.previous!==old.previous ||
+      !nullableId(row.base) || row.base!==old.active || row.previous!==(old.previous ?? null) ||
       (row.displaced!==null && !validStage(row.displaced)) ||
       [old.active,old.previous,row.displaced?.id,row.displaced?.base].includes(row.id) ||
       typeof row.identity!=='string' || !/^[a-f0-9]{64}$/.test(row.identity) ||
@@ -127,6 +127,18 @@ function remember(root,displaced) {
   return true;
 }
 
+function unfinished(root) {
+  guard(root);
+  // A crash during the initial copy has no trusted digest yet. Count only,
+  // never follow links, recurse into, or remove an unsealed directory.
+  let incomplete=0,isolated=0;
+  for (const entry of fs.readdirSync(root,{withFileTypes:true})) {
+    if (entry.isSymbolicLink()) continue;
+    if (entry.name.startsWith('.stage-') && entry.isDirectory() && isId(entry.name.slice(7))) incomplete++;
+    if (entry.name.startsWith('.isolated-publication-') && entry.isFile() && entry.name.endsWith('.json')) isolated++;
+  }
+  return {incomplete,isolated};
+}
 function retirements(root) {
   guard(root);
   return fs.readdirSync(root).filter(name=>name.startsWith('.superseded-') && name.endsWith('.json'))
@@ -161,4 +173,4 @@ function reclaim(root,removeBuild) {
   return result;
 }
 
-module.exports={file,readStage,begin,resume,isolate,remember,reclaim,retirements};
+module.exports={file,readStage,begin,resume,isolate,remember,reclaim,retirements,unfinished};
