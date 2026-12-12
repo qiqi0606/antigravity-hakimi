@@ -68,7 +68,7 @@ function desktopGate(report) {
   const missing=Object.keys(controls).filter(name=>!controls[name] || report?.interactions?.[name]!==true);
   const pair=Array.isArray(windows) && windows.length===2 &&
     windows.every((item,index)=>item?.mode===(index?relaunchMode(first):'exercise') &&
-      item.spawned===true && item.responding===true && item.cleanClose===true &&
+      item.verifiedLaunch===true && item.spawned===true && item.responding===true && item.cleanClose===true &&
       item.closeExitCode===0 && item.isolatedDirectories===true && item.noProfileOverrides===true &&
       item.interaction?.available===true);
   const {observedAt,checkpoints}=require('./profile-observation');

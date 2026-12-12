@@ -7,7 +7,7 @@ function profileFixture(phases) {
 }
 function desktopFixture() {
   const sample=mode=>({
-    mode,spawned:true,responding:true,cleanClose:true,closeExitCode:0,
+    mode,verifiedLaunch:true,spawned:true,responding:true,cleanClose:true,closeExitCode:0,
     isolatedDirectories:true,noProfileOverrides:true,preferenceWritten:true,
     interaction:{available:true,meter:true,tokens:true,quota:true,defaultUsed:mode==='exercise',
       tokenDirect:mode==='exercise',tokenOverflow:mode==='restore',tokenMenuOpened:mode==='restore',

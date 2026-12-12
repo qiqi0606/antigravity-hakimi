@@ -92,7 +92,7 @@ function requestExit() {
 
 // Hold the writer through the last identity check and process creation.
 // Window observation must not keep a writer locked across an async wait.
-async function launchVerified(root,id,identity,{switchId,expectedRecord}={}) {
+async function launchVerified(root,id,identity,{switchId,expectedRecord,start=spawn}={}) {
   if (process.platform!=='win32' || typeof identity!=='string' || !/^[a-f0-9]{64}$/.test(identity)) {
     throw Error('Invalid launch identity');
   }
@@ -107,7 +107,7 @@ async function launchVerified(root,id,identity,{switchId,expectedRecord}={}) {
     }
     if (!switchId && regular(journalFile(root))) throw Error('Unfinished activation, run recover first');
     verifyForActivation(root,id,identity);
-    const child=startIfIdle(root,()=>spawn(path.join(cwd,'Antigravity.exe'),['--user-data-dir='+profile],{
+    const child=startIfIdle(root,()=>start(path.join(cwd,'Antigravity.exe'),['--user-data-dir='+profile],{
       cwd,detached:true,stdio:'ignore',shell:false,
     }));
     // In case releasing the lock itself fails, never leave an unhandled

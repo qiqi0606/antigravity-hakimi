@@ -39,6 +39,7 @@ test('window response alone cannot qualify a Windows source update',()=>{
     {...complete,defaultLocations:complete.defaultLocations.map((r,i)=>i===2?{...r,desktopAbsent:false}:r)},
     {...complete,windows:[observed,{...restored,preferenceWritten:false}]},
     {...complete,windows:[{...observed,noProfileOverrides:false},restored]},
+    {...complete,windows:[{...observed,verifiedLaunch:false},restored]},
     {...complete,windows:[observed,observed]},
     {...complete,windows:[restored,observed]},
     {...complete,windows:[observed,{...restored,interaction:{available:true}}]},

@@ -9,7 +9,8 @@ const {readCache} = require('./cache');
 const {runAction}=require('./setup-observation');
 const {observe} = require('./observe');
 const {desktopGate,desktopEnvironment,tokenAccess,relaunchMode} = require('./evidence');
-const {waitForWindow,waitForExit} = require('./switch');
+const {launchVerified,waitForExit} = require('./switch');
+const {readBuild,buildIdentity}=require('../payload/dist/windows-integrity');
 const {readState} = require('../payload/dist/windows-state');
 const env = process.env;
 if (process.platform !== 'win32' || env.GITHUB_ACTIONS !== 'true' || env.RUNNER_ENVIRONMENT !== 'github-hosted' ||
@@ -62,15 +63,24 @@ async function launch(id,mode) {
   const childEnv=desktopEnvironment(env);
   sample.noProfileOverrides=!Object.keys(childEnv).some(k=>/^AG_(?:DIR|CLI_DIR|METER_STATE_DIR)$/i.test(k));
   assert.ok(sample.noProfileOverrides);
-  const proc = spawn(app,['--user-data-dir='+profile,'--force-renderer-accessibility'],{
-    cwd:dir,stdio:'ignore',env:childEnv,
-  });
-  const closed = new Promise(resolve=>proc.once('close',resolve));
-  await new Promise((resolve,reject)=>{proc.once('spawn',resolve);proc.once('error',reject);});
-  sample.spawned=true;
-  save();
+  let proc,closed;
   try {
-    await waitForWindow(()=>({running:proc.exitCode===null,responding:observe(dir,proc.pid).responding}));
+    const expectedRecord=readState(root);
+    const identity=buildIdentity(readBuild(root,id));
+    await launchVerified(root,id,identity,{
+      expectedRecord,
+      start(file,args,options) {
+        assert.equal(file,app);
+        assert.deepEqual(args,['--user-data-dir='+profile]);
+        assert.equal(options.cwd,dir);
+        assert.equal(options.shell,false);
+        proc=spawn(file,[...args,'--force-renderer-accessibility'],{...options,env:childEnv});
+        closed=new Promise(resolve=>proc.once('close',resolve));
+        proc.once('spawn',()=>{proc.ref();sample.spawned=true;save();});
+        return proc;
+      },
+    });
+    sample.verifiedLaunch=true;
     sample.responding=true;
     save();
     // Wait for delayed sidebar mounting without toggling a button twice.
@@ -91,7 +101,7 @@ async function launch(id,mode) {
     sample.isolatedDirectories=true;
     step('Responsive window and managed directories observed. UI evidence is recorded separately.');
   } finally {
-    try {
+    if (proc?.pid) try {
       if (proc.exitCode===null) ps(
         "$p=Get-Process -Id $env:HK_WINDOW_PID -ErrorAction Stop; if ($p.Path -ne $env:HK_WINDOW_EXE) { throw 'Process changed' }; $p.CloseMainWindow()",
         proc.pid,{HK_WINDOW_EXE:app});
