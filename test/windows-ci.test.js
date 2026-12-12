@@ -86,3 +86,38 @@ test('Windows command evidence must include every exact invocation, TAP outcome 
   assert.equal(commandGate(plan,{...report,commands:[entry,entry]}).complete,false);
   assert.equal(commandGate({...plan,missing:['other']},report).complete,false);
 });
+
+test('Windows channel audit rereads desktop, PowerShell and TAP files without trusting a success summary',t=>{
+  const {rawEvidence}=require('../windows/qualification');
+  const {tapCases,caseCoverage}=require('../windows/evidence');
+  const folder=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'报告 核验 '));
+  t.after(()=>fs.rmSync(folder,{recursive:true,force:true}));
+  const put=(name,value)=>fs.writeFileSync(path.join(folder,name),typeof value==='string'?value:JSON.stringify(value));
+  const digest=text=>require('node:crypto').createHash('sha256').update(text,'utf8').digest('hex');
+  const tap=['TAP version 13','ok 1 - 审计','1..1','# tests 1','# pass 1',
+    '# fail 0','# skipped 0','# cancelled 0','# todo 0',''].join('\r\n');
+  const plan=suitePlan('demo',"test('审计',()=>{});");
+  const row={id:'demo',status:'ok',logSha256:digest(tap),tap:tapResult(tap,1),cases:tapCases(tap)};
+  row.coverage=caseCoverage(plan,row.cases);
+  const report={commands:[row],powershellSyntax:[{script:'demo.ps1',ok:true,errors:[]}],desktop:{launches:2}};
+  const task={id:'demo',kind:'regression',plan};
+  const inspect=()=>rawEvidence({commands:[task]},report,folder);
+  put('demo.txt',tap);
+  put('powershell.json',report.powershellSyntax);
+  put('lifecycle.json',report.desktop);
+  assert.deepEqual(inspect(),{complete:true,issues:[]});
+  put('demo.txt',tap+'\n');
+  assert.deepEqual(inspect().issues,['demo']);
+  const different=tap.replace('审计','变化');
+  put('demo.txt',different);
+  row.logSha256=digest(different);
+  assert.deepEqual(inspect().issues,['demo']);
+  put('demo.txt',tap);
+  row.logSha256=digest(tap);
+  put('powershell.json',[]);
+  put('lifecycle.json',{launches:1});
+  assert.deepEqual(inspect().issues,['powershell.json','lifecycle.json']);
+  fs.unlinkSync(path.join(folder,'demo.txt'));
+  assert.equal(inspect().complete,false);
+  assert.ok(inspect().issues.includes('demo'));
+});

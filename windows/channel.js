@@ -5,7 +5,7 @@ const path=require('node:path');
 const {repo}=require('./source');
 const {files,identify,verifyManifest}=require('./toolset');
 const {desktopGate}=require('./evidence');
-const {verificationPlan,commandGate}=require('./qualification');
+const {verificationPlan,commandGate,rawEvidence}=require('./qualification');
 
 function buildRecord(base,report,env) {
   const {revision,branch}=identify(env.GITHUB_SHA,env.GITHUB_REF_NAME);
@@ -28,8 +28,9 @@ if (require.main===module) {
   const base=path.resolve(__dirname,'..');
   const folder=path.join(base,'artifacts/verify/ci');
   const report=JSON.parse(fs.readFileSync(path.join(folder,'commands.json'),'utf8'));
-  if (!require('node:util').isDeepStrictEqual(report.layout,require('./layout-evidence').readLayout(folder))) {
-    throw Error('Synthetic capture files changed');
+  const audit=rawEvidence(verificationPlan(base),report,folder);
+  if (!audit.complete || !require('node:util').isDeepStrictEqual(audit,report.rawEvidence)) {
+    throw Error('Missing or inconsistent Windows verification artifacts');
   }
   const record=buildRecord(base,report,process.env);
   fs.writeFileSync(path.join(folder,'verified-source.json'),JSON.stringify(record,null,2)+'\n',{flag:'wx'});

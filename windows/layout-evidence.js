@@ -40,12 +40,14 @@ function readLayout(folder) {
 }
 function layoutGate(rows) {
   if (!Array.isArray(rows) || rows.length!==captures.length) return false;
+  const seen=new Set();
   for (const [index,expected] of captures.entries()) {
     const item=rows[index];
-    if (item?.ok!==true || !validCapture(item,expected)) return false;
+    if (item?.ok!==true || !validCapture(item,expected) || seen.has(item.screenshot.sha256)) return false;
+    seen.add(item.screenshot.sha256);
     if (expected.scene==='menu') {
       const other=rows[index-1].screenshot;
-      if (other.sha256===item.screenshot.sha256 || other.width!==item.screenshot.width ||
+      if (other.width!==item.screenshot.width ||
           other.height!==item.screenshot.height) return false;
     }
   }

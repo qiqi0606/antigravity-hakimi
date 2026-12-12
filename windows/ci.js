@@ -7,7 +7,7 @@ const os = require('node:os');
 const {spawnSync} = require('node:child_process');
 const {createHash} = require('node:crypto');
 const {tapResult} = require('./ci-policy');
-const {verificationPlan,commandGate}=require('./qualification');
+const {verificationPlan,commandGate,rawEvidence}=require('./qualification');
 const {readLayout,layoutGate,captures}=require('./layout-evidence');
 const {tapCases,caseCoverage,featureEvidence,desktopGate}=require('./evidence');
 const env=process.env;
@@ -52,6 +52,7 @@ function snapshot() {
     }
   }
   if (report.commandGate?.issues.length) lines.push('','Incomplete command evidence · '+report.commandGate.issues.join(', '));
+  if (report.rawEvidence?.issues.length) lines.push('','Missing or inconsistent raw evidence · '+report.rawEvidence.issues.join(', '));
   if (report.missingSuites.length) lines.push('','Missing test files · '+report.missingSuites.join(', '));
   if (report.layout) {
     lines.push('','## Synthetic Edge evidence','','No desktop session or real account was used here.',
@@ -122,8 +123,9 @@ function run(id,args,{timeout=150000,plan,kind='tool',requiresBuild=false}={}) {
     const safe=log.replace(/(https?:\/\/[^\s?#]+)\?[^\s]+/gi,'$1?[omitted]')
       .replace(/^.*(?:authorization\s*:|set-cookie\s*:|access_token\s*[:=]|refresh_token\s*[:=]).*$/gim,'[omitted]');
     write(id+'.txt',safe);
+    entry.logSha256=createHash('sha256').update(safe,'utf8').digest('hex');
     if (plan) {
-      entry.tap=tapResult(result.stdout||'',plan.minimum);
+      entry.tap=tapResult(safe,plan.minimum);
       entry.cases=tapCases(safe);
       entry.coverage=caseCoverage(plan,entry.cases);
       if (!entry.coverage.complete) entry.tap.complete=false;
@@ -171,7 +173,8 @@ try {report.desktop=JSON.parse(read(desktopEvidence));} catch {report.desktop=nu
 report.finished=stamp();
 report.rendererGate=desktopGate(report.desktop);
 report.commandGate=commandGate(plan,report);
-report.ok=report.rendererGate.observed && report.desktop?.lifecycleComplete===true &&
+report.rawEvidence=rawEvidence(plan,report,output);
+report.ok=report.rawEvidence.complete && report.rendererGate.observed && report.desktop?.lifecycleComplete===true &&
   report.desktop.revision===report.commit && report.commandGate.complete;
 const index=featureEvidence(features,report.commands);
 write('feature-evidence.json',index);

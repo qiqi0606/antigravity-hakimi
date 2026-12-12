@@ -4,8 +4,9 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {isDeepStrictEqual}=require('node:util');
-const {suitePlan,exclusions}=require('./ci-policy');
-const {caseCoverage}=require('./evidence');
+const {suitePlan,exclusions,tapResult}=require('./ci-policy');
+const {createHash}=require('node:crypto');
+const {caseCoverage,tapCases}=require('./evidence');
 const required=Object.freeze([
   "account-switcher",
   "arm64-patches",
@@ -135,4 +136,38 @@ function commandGate(plan,report) {
   }
   return {complete:issues.length===0,issues};
 }
-module.exports={verificationPlan,commandGate,inventory,required};
+// Reopen the artifacts independently from the in-memory command summary.
+// Only known plan identifiers select files, never paths from a report.
+function rawEvidence(plan,report,folder) {
+  const issues=[];
+  const check=(name,fn)=>{
+    try { if (fn()) return; } catch {}
+    issues.push(name);
+  };
+  const read=name=>fs.readFileSync(path.join(folder,name));
+  const json=name=>JSON.parse(read(name).toString('utf8'));
+  check('powershell.json',()=>isDeepStrictEqual(json('powershell.json'),report.powershellSyntax));
+  check('lifecycle.json',()=>!!report.desktop && isDeepStrictEqual(json('lifecycle.json'),report.desktop));
+  for (const [index,task] of plan.commands.entries()) {
+    const row=report.commands[index];
+    if (task.kind==='synthetic-layout') check('screenshots',()=>{
+      const {readLayout,layoutGate}=require('./layout-evidence');
+      const observed=readLayout(folder);
+      return layoutGate(observed) && isDeepStrictEqual(observed,report.layout);
+    });
+    check(task.id,()=>{
+      if (!/^[a-zA-Z0-9_.-]+$/.test(task.id) || row?.id!==task.id || row.status==='not_run') return false;
+      const bytes=read(task.id+'.txt');
+      if (createHash('sha256').update(bytes).digest('hex')!==row.logSha256) return false;
+      if (task.kind!=='regression') return true;
+      const text=bytes.toString('utf8'),cases=tapCases(text);
+      const coverage=caseCoverage(task.plan,cases);
+      const tap=tapResult(text,task.plan.minimum);
+      if (!coverage.complete) tap.complete=false;
+      return isDeepStrictEqual(cases,row.cases) && isDeepStrictEqual(coverage,row.coverage) &&
+        isDeepStrictEqual(tap,row.tap);
+    });
+  }
+  return {complete:!issues.length,issues};
+}
+module.exports={verificationPlan,commandGate,rawEvidence,inventory,required};

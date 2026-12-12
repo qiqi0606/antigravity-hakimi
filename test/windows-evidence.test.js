@@ -77,6 +77,7 @@ test('Windows layout evidence requires both scenes at each scale and every under
   for (const change of [
     list=>list.pop(),list=>list.reverse(),list=>list.push(list[0]),list=>{list[2]=null;},
     list=>{list[1].screenshot=list[0].screenshot;},list=>{list[4].screenshot.width=1;},
+    list=>{list[4].screenshot=list[0].screenshot;},list=>{list[3].screenshot=list[1].screenshot;},
     list=>{list[3].result.scale=1;},list=>{list[3].result.scene='dashboard';},
     list=>{list[1].result.checks.forkHit=false;},list=>{delete list[3].result.checks.forkScene;},
     list=>{list[3].result.checks.card=false;},list=>{list[0].result.after=38;},
