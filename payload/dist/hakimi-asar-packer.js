@@ -71,6 +71,7 @@ const PAYLOAD_FILES = [
   'windows-apps.js',
   'windows-feed.js',
   'windows-profile.js',
+  'windows-usage.js',
   'windows-preferences.js',
   'windows-sender.js',
   'windows-state.js',

@@ -513,6 +513,7 @@ function recordModelCalls(newCalls = [], options = {}) {
   }
 
   const windowsProfile = process.platform === 'win32' && require('./windows-profile').historySources();
+  const windowsUsage = windowsProfile && require('./windows-usage');
   const fallbackEmail = normalizeEmailKey(
     optsObj.accountEmail ||
     (!targetDir && !optsObj.requireLiveAccount ? (cachedHostUserStatus?.email || (!windowsProfile && cachedTokenHistory?.planStatus?.email) || '') : '')
@@ -564,6 +565,7 @@ function recordModelCalls(newCalls = [], options = {}) {
         if (callRemoteLabel) nextRec.remoteLabel = String(callRemoteLabel);
         if (!nextRec.source || nextRec.source === 'desktop') nextRec.source = 'ssh';
       }
+      if (windowsUsage) nextRec.totalTokens = windowsUsage.total(call);
       if (windowsProfile && !incomingEmail) {
         delete nextRec.email;
         delete nextRec.accountEmail;
@@ -578,13 +580,15 @@ function recordModelCalls(newCalls = [], options = {}) {
 
     // 幂等入账与数据校准：记录新调用；当存在更完整、最终用量或补齐实测速度数据时更新校准
     const stateProgressed = existing.status === 'streaming' && call.status === 'final';
-    const usageProgressed = (call.outputTokens || 0) > (existing.outputTokens || 0) || (call.totalTokens || 0) > (existing.totalTokens || 0);
+    const usageOrder = windowsUsage && windowsUsage.compare(call, existing);
+    const usageProgressed = windowsUsage ? usageOrder > 0 :
+      (call.outputTokens || 0) > (existing.outputTokens || 0) || (call.totalTokens || 0) > (existing.totalTokens || 0);
     const speedProgressed = !hasSpeedMetrics(existing) && hasSpeedMetrics(call) && isValidSpeedSample(call);
     const modelExactProgressed = !existing.modelExactId && Boolean(call.modelExactId);
     const accountEmailProgressed = !existing.accountEmail && Boolean(incomingEmail);
     const backfillCleared = Boolean(existing.isHydratedBackfill) && !call.isHydratedBackfill;
     const isStaleRollback = (existing.status === 'final' && call.status !== 'final') ||
-      (existing.status === 'final' && (call.outputTokens || 0) < (existing.outputTokens || 0));
+      (!windowsUsage && existing.status === 'final' && (call.outputTokens || 0) < (existing.outputTokens || 0));
 
     // An exact response ID can gain a server timestamp or a verified account
     // independently of a later usage correction. Never shrink the known usage.
@@ -592,16 +596,6 @@ function recordModelCalls(newCalls = [], options = {}) {
       call.created_at && Date.parse(call.created_at);
     const timeProgressed = Number.isFinite(serverTime) && serverTime > 0 &&
       (!existing.requiresAccountMatch || getCallSortTimestamp(existing) !== serverTime);
-    if (windowsProfile && isStaleRollback && call.status === 'final' && (timeProgressed || accountEmailProgressed)) {
-      draftCalls[call.callId] = {
-        ...existing,
-        ...(timeProgressed ? {created_at:call.created_at, date:call.date, timestamp:serverTime, requiresAccountMatch:true} : {}),
-        ...(accountEmailProgressed ? {accountEmail:incomingEmail} : {}),
-        updatedAt:Date.now()
-      };
-      changed = hasFinalUpdate = true;
-      continue;
-    }
     if (!isStaleRollback && (stateProgressed || usageProgressed || speedProgressed || modelExactProgressed || accountEmailProgressed || backfillCleared || timeProgressed)) {
       const preservedEmail = existing.accountEmail || incomingEmail || undefined;
       const preservedRemote = existing.remoteHostId || callRemoteHostId;
@@ -627,7 +621,8 @@ function recordModelCalls(newCalls = [], options = {}) {
       if (!existing.isHydratedBackfill || !call.isHydratedBackfill) {
         delete mergedRec.isHydratedBackfill;
       }
-      if (windowsProfile) {
+      if (windowsUsage) {
+        windowsUsage.copyMeasurement(mergedRec, stateProgressed || usageOrder > 0 ? call : existing);
         delete mergedRec.email;
         delete mergedRec.accountEmail;
         if (timeProgressed) {
@@ -2317,6 +2312,7 @@ async function collectTokenHistoryAsync(options = {}) {
   const seenEvents = new Set();
   const newlyParsedCalls = [];
   const windowsEvents = fixedSources ? new Map() : null;
+  const windowsUsage = fixedSources && require('./windows-usage');
   function accumulate(rec, source, isFreshlyParsed) {
     const srcMap = scannedBySource[source] || scannedBySource.desktop;
     if (!srcMap[rec.dateKey]) {
@@ -2459,7 +2455,7 @@ async function collectTokenHistoryAsync(options = {}) {
           // Keep one complete measurement. Prefer final output and then the
           // larger total for corrections in either desktop copy.
           if (!previous || (job.source === 'desktop' && previous.source === 'desktop' &&
-              (rec.outp > previous.rec.outp || (rec.outp === previous.rec.outp && rec.tot > previous.rec.tot)))) {
+              windowsUsage.compare(rec.reqObj,previous.rec.reqObj) > 0)) {
             windowsEvents.set(rec.eventId, {rec,source:job.source,isFreshlyParsed});
           }
           continue;

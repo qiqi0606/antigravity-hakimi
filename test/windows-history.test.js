@@ -261,6 +261,28 @@ test('Windows history and initial route hydration never confer account ownership
     const lower=record('more',transcript,{...live,outputTokens:2,totalTokens:10});
     assert.equal(lower.accountEmail,email);
     assert.equal(lower.totalTokens,12);
+
+    const {parseGeneratorCall}=require('../payload/dist/meter-core');
+    const parsed=(inputTokens,cacheReadTokens)=>parseGeneratorCall({
+      created_at:new Date(original+60000).toISOString(),
+      chatModel:{modelDisplayName:'Gemini 4 Neon (High)',finishReason:'STOP',
+        usage:{responseId:'same-response',inputTokens,outputTokens:4,cacheReadTokens}}
+    },'same','desktop');
+    const smaller=parsed(8,0),larger=parsed(15,5);
+    assert.equal(smaller.totalTokens,undefined);
+    const highHistory={...transcript,inputTokens:15,cacheReadTokens:5,cacheTokens:5,totalTokens:24};
+    for (const item of [
+      record('high-history-first',highHistory,smaller),
+      record('high-history-last',smaller,highHistory),
+      record('high-live-first',larger,transcript),
+      record('high-live-last',transcript,larger),
+      record('cache-correction',transcript,parsed(15,0),larger)
+    ]) {
+      assert.equal(item.accountEmail,email);
+      assert.equal(item.timestamp,original);
+      assert.equal(item.totalTokens,24);
+      assert.deepEqual([item.inputTokens,item.outputTokens,item.cacheTokens,item.cacheReadTokens],[15,4,5,5]);
+    }
   });
 
 test('Windows cycle ownership requires nearby live evidence, including for a shared SSH home',()=>{
