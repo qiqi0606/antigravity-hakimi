@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {isDeepStrictEqual} = require('node:util');
 const state = require('../payload/dist/windows-state');
-const {buildIdentity,treeDigest,receiptPath,writeReceipt} = require('../payload/dist/windows-integrity');
+const {buildIdentity,treeDigest,receiptPath,writeReceipt,readBuild} = require('../payload/dist/windows-integrity');
 const {guard,regular,marker,uuid,readJson,atomic,readState} = state;
 const file = root => path.join(root,'publication.json');
 const pointer = root => path.join(root,'staged.json');
@@ -87,4 +87,62 @@ function resume(root,{verify,observe,onDisplaced,rename=fs.renameSync,save=atomi
   return info;
 }
 
-module.exports={file,readStage,begin,resume};
+// A displaced background update is disposable. Manually prepared versions,
+// unknown directories, the current version and rollback copies never are.
+function retirementFile(root,id) {
+  if (!isId(id)) throw Error('Invalid retirement ID');
+  return path.join(root,'.superseded-'+id+'.json');
+}
+function remember(root,displaced) {
+  if (!validStage(displaced) || !displaced.base) return false;
+  const {base,id}=displaced;
+  const old=readState(root);
+  if ([old.active,old.previous].includes(id)) return false;
+  let info;
+  try { info=readBuild(root,id); } catch { return false; }
+  if (info.stagedFor!==base) return false;
+  const record={marker,id,base,identity:buildIdentity(info)};
+  const ticket=retirementFile(root,id);
+  if (regular(ticket)) {
+    if (!isDeepStrictEqual(readJson(ticket),record)) throw Error('Unknown retirement record');
+  } else {
+    atomic(ticket,record);
+  }
+  return true;
+}
+
+function retirements(root) {
+  guard(root);
+  return fs.readdirSync(root).filter(name=>name.startsWith('.superseded-') && name.endsWith('.json'))
+    .map(name=>name.slice('.superseded-'.length,-5)).filter(isId);
+}
+function reclaim(root,removeBuild) {
+  if (regular(file(root)) || regular(state.journalFile(root)) || regular(state.switchFile(root))) {
+    throw Error('Installation in progress');
+  }
+  const result={removed:0,retained:0};
+  for (const id of retirements(root)) {
+    const ticket=retirementFile(root,id);
+    try {
+      const record=readJson(ticket);
+      if (record.marker!==marker || id!==record.id || !isId(record.base) ||
+          !/^[a-f0-9]{64}$/.test(record.identity) || Object.keys(record).length!==4) {
+        throw Error('Unknown retirement record');
+      }
+      const old=readState(root);
+      const queued=readStage(root);
+      const refs=[old.active,old.previous,queued?.id,queued?.base];
+      if (refs.includes(id)) throw Error('Candidate is referenced');
+      const info=readBuild(root,id,record.identity);
+      if (info.stagedFor!==record.base) throw Error('Manual or changed candidate');
+      // removeBuild rechecks receipts, complete tree digest, state and live
+      // processes. Do not follow links or attempt to salvage a partial tree.
+      removeBuild(root,id,old,{expectedIdentity:record.identity});
+      fs.unlinkSync(ticket);
+      result.removed++;
+    } catch { result.retained++; }
+  }
+  return result;
+}
+
+module.exports={file,readStage,begin,resume,remember,reclaim,retirements};

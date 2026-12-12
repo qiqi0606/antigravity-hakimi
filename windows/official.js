@@ -164,6 +164,10 @@ function verifyStage(root,base,id,identity,verify=require('./deploy').verifyForA
   return {type:'verified',base,id,identity};
 }
 async function run(args) {
+  if (args[0]==='--retire-superseded') {
+    if (args.length!==2 || !process.connected || !uuid.test(args[1])) throw Error('Invalid retirement request');
+    return main('reclaim',args[1]);
+  }
   if (args[0]!=='--verify-stage') return acquire(parseOptions(args));
   if (args.length!==4 || !process.connected || process.platform!=='win32' || process.arch!=='x64') {
     throw Error('Invalid verification request');

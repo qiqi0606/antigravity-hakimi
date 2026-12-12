@@ -91,3 +91,58 @@ test('Windows publication checks the committed pointer and retries interrupted r
   assert.deepEqual(retired,displaced);
   assert.deepEqual(readState(root),old);
 });
+
+test('Windows only retires idle, intact, superseded background candidates with matching records',t=>{
+  const {root,id,info,old}=fixture(t);
+  const displaced={base:old.active,id:randomUUID()};
+  const manual={base:old.active,id:randomUUID()};
+  const auto=build(root,displaced.id,old.active,false);
+  const offline=build(root,manual.id,null,false);
+  assert.equal(pub.remember(root,manual),false);
+  atomic(path.join(root,'staged.json'),displaced);
+  pub.begin(root,info);
+  pub.resume(root,{...options,onDisplaced:pub.remember});
+  assert.deepEqual(pub.retirements(root),[displaced.id]);
+  const retire=observe=>(root,id,record,opts)=>require('../windows/deploy').removeBuild(root,id,record,{...opts,observe});
+  const fail={removed:0,retained:1};
+  const success={removed:1,retained:0};
+  assert.deepEqual(pub.reclaim(root,retire(()=>({count:1}))),fail);
+  atomic(path.join(root,'installation.json'),{...old,previous:displaced.id});
+  assert.deepEqual(pub.reclaim(root,retire(idle)),fail);
+  atomic(path.join(root,'installation.json'),old);
+  atomic(path.join(root,'staged.json'),displaced);
+  assert.deepEqual(pub.reclaim(root,retire(idle)),fail);
+  atomic(path.join(root,'staged.json'),{base:old.active,id});
+  const extra=path.join(auto.dir,'personal.txt');
+  fs.writeFileSync(extra,'preserve');
+  assert.deepEqual(pub.reclaim(root,retire(idle)),fail);
+  assert.equal(fs.readFileSync(extra,'utf8'),'preserve');
+  fs.unlinkSync(extra);
+  assert.deepEqual(pub.reclaim(root,retire(idle)),success);
+  assert.equal(fs.existsSync(auto.dir),false);
+  assert.equal(fs.existsSync(offline.dir),true);
+  assert.deepEqual(pub.retirements(root),[]);
+  assert.deepEqual(readState(root),old);
+  assert.equal(pub.readStage(root).id,id);
+  assert.equal(verify(root,id).id,id);
+});
+
+test('Windows startup cleanup only requests a verified worker when a retirement ticket exists',t=>{
+  const {root,old}=fixture(t);
+  const {reclaimSuperseded}=require('../payload/dist/windows-update');
+  const ctx={root,info:{id:old.active}};
+  const calls=[];
+  const start=(...args)=>{calls.push(args);return {once(){},unref(){}};};
+  const check=()=>reclaimSuperseded(()=>ctx,start);
+  assert.equal(check(),false);
+  atomic(path.join(root,'.superseded-foreign.json'),{});
+  assert.equal(check(),false);
+  const stray=path.join(root,'.superseded-'+randomUUID()+'.json');
+  atomic(stray,{marker:'foreign'});
+  assert.equal(check(),true);
+  assert.deepEqual(calls,[[ctx,'official.js',['--retire-superseded',old.active],false]]);
+  let removed=0;
+  assert.deepEqual(pub.reclaim(root,()=>removed++),{removed:0,retained:1});
+  assert.equal(removed,0);
+  assert.equal(fs.existsSync(stray),true);
+});

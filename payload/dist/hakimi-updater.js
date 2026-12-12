@@ -905,6 +905,9 @@ function createHakimiUpdater(defaultOptions = {}) {
     initialized = true;
     const opts = getOpts(override);
 
+    if ((opts.platform || process.platform) === 'win32' && !isHeadless) {
+      try { require('./windows-update').reclaimSuperseded(); } catch {}
+    }
     // macOS cleanup paths must never be used against a Windows profile.
     if ((opts.platform || process.platform) === 'darwin') try {
       builder.cleanupOrphanUpdaterArtifacts({

@@ -47,11 +47,11 @@ function versionPath(root,id) {
   return dir;
 }
 
-function removeBuild(root,id,old,{observe=require('./observe').observe,remove=fs.rmSync}={}) {
+function removeBuild(root,id,old,{observe=require('./observe').observe,remove=fs.rmSync,expectedIdentity}={}) {
   if (old.active===id) throw Error('Deactivate the running version first');
   const dir=versionPath(root,id);
   if (path.dirname(dir)!==root) throw Error('Unexpected installation path');
-  const info=verify(root,id);
+  const info=verify(root,id,expectedIdentity);
   if (!info.tree) throw Error('Unrecognized installation');
   if (observe(dir).count!==0) throw Error('Version in use');
   state.checkSwitch(root);
@@ -98,7 +98,13 @@ function verifyForActivation(root,id,expected) {
   return info;
 }
 function finishPublication(root) {
-  return publication.resume(root,{verify:verifyForActivation,observe:require('./observe').observe});
+  const info=publication.resume(root,{
+    verify:verifyForActivation,observe:require('./observe').observe,onDisplaced:publication.remember,
+  });
+  try {
+    if (publication.reclaim(root,removeBuild).retained) console.warn('Some older candidates were retained');
+  } catch { console.warn('Deferred cleanup of superseded candidates'); }
+  return info;
 }
 function stage(root,source,toolRoot=path.resolve(__dirname,'..'),expected={}) {
   if (!source || !path.isAbsolute(source)) throw Error('Provide an absolute trusted application directory');
@@ -221,6 +227,10 @@ function main(action,input,options={}) {
     if (operation && (action!=='activate' || ![operation.from,operation.to].includes(input))) {
       throw Error('Unexpected switch action');
     }
+    if (action==='reclaim') {
+      if (!state.uuid.test(input) || state.readState(root).active!==input) throw Error('Stale cleanup request');
+      return publication.reclaim(root,removeBuild);
+    }
     const recovered = state.recover(root,(base,record) => {
       if (record.active) verifyForActivation(base,record.active);
       shortcut(base,record);
@@ -229,7 +239,8 @@ function main(action,input,options={}) {
     if (operation && pending) throw Error('Unfinished publication, run recover first');
     const staged=pending ? finishPublication(root) : null;
     if (action==='recover') {
-      const result={recovered:recovered || !!staged,staged:staged?.id || null};
+      const cleanup=publication.reclaim(root,removeBuild);
+      const result={recovered:recovered || !!staged,staged:staged?.id || null,cleanup};
       console.log(JSON.stringify(result));
       return result;
     }

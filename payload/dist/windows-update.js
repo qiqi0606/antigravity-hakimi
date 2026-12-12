@@ -173,6 +173,19 @@ function stamp(ctx,dest) {
     }).join('|');
   });
 }
+function reclaimSuperseded(getContext=current,start=worker) {
+  try {
+    const ctx=getContext();
+    const pending=fs.readdirSync(ctx.root).some(name=>name.startsWith('.superseded-') &&
+      name.endsWith('.json') && records.uuid.test(name.slice('.superseded-'.length,-5)));
+    if (!pending) return false;
+    const child=start(ctx,'official.js',['--retire-superseded',ctx.info.id],false);
+    child.once('error',()=>{});
+    child.unref();
+    return true;
+  } catch { return false; }
+}
+
 function create({getContext=current,latest=feed.latest,checkSource=builder.checkHakimiMainUpdate,stage=stageWorker,
                  verifyStage=verifyStageWorker,fingerprint=stamp}={}) {
   let live={},installing=false,checking=null,accepted=null;
@@ -325,4 +338,4 @@ function create({getContext=current,latest=feed.latest,checkSource=builder.check
   }
   return {status,check,install};
 }
-module.exports = {create,pending,prepared,switchResult,stageWorker,readHistory,verifyStageWorker,matchesTarget,stamp};
+module.exports = {create,reclaimSuperseded,pending,prepared,switchResult,stageWorker,readHistory,verifyStageWorker,matchesTarget,stamp};

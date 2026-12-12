@@ -29,6 +29,8 @@ function runWindowsDoctor(options={}) {
     guard(record);
     if (fs.existsSync(record)) {
       state = records.readState(root);
+      const deferred=require('./publication').retirements(root).length;
+      if (deferred) add('stale_candidates','WARN','旧暂存版本','发现待清理记录 '+deferred+' 条。请确认文件占用或额外内容后运行 recover');
       if (records.regular(records.journalFile(root))) add('pending_recovery','FAIL','切换中断','请在应用正常退出后运行 node windows/deploy.js recover');
     }
     if (records.regular(require('./publication').file(root))) {
