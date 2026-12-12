@@ -1313,6 +1313,7 @@
 
   if (typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform)) {
     Object.assign(PANEL_I18N, {
+      'qc.changed': { 'zh-CN': "账号或窗口已变化，请刷新额度后重试", 'zh-TW': "帳號或視窗已變更，請重新整理額度後重試", en: "Account or window changed. Refresh quota and try again." },
       'quota.shortcuts.recordingHint': { 'zh-CN': "按 Ctrl、Alt 或 Win 加另一个键，或按 F1–F12。Esc 取消，Backspace 清空", 'zh-TW': "按 Ctrl、Alt 或 Win 加另一個鍵，或按 F1–F12。Esc 取消，Backspace 清空", en: "Press Ctrl, Alt or Win with another key, or use F1–F12. Esc cancels and Backspace clears." },
       'quota.shortcuts.errNeedModifier': { 'zh-CN': "请配合 Ctrl、Alt 或 Win 使用，或按 F1–F12，以免影响正常输入", 'zh-TW': "請配合 Ctrl、Alt 或 Win 使用，或按 F1–F12，以免影響正常輸入", en: "Use Ctrl, Alt or Win with another key, or choose F1–F12 to avoid typing conflicts." },
       'windowTabs.newWindow': { 'zh-CN': "新建本机窗口", 'zh-TW': "新增本機視窗", en: "New local window" },

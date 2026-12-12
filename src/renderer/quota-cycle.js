@@ -185,6 +185,8 @@
   async function copyQuotaCycleReport() {
     const text = buildQuotaCycleCopyText(currentQuotaCycleSummary);
     if (!text) return false;
+    const action = captureQcAction();
+    if (!action.valid()) return false;
     lastCopiedQuotaCycleReport = text;
     let copied = false;
     try {
@@ -193,6 +195,7 @@
         copied = true;
       }
     } catch {}
+    if (!action.valid()) return false;
     if (!copied && typeof document !== 'undefined' && typeof document.execCommand === 'function') {
       try {
         const ta = document.createElement('textarea');
@@ -281,6 +284,62 @@
     }
   }
 
+  // The Windows IPC handler independently checks the current live account.
+  // Keep one UI context across save + calibrate and reject a late result
+  // even when the user has switched away and back to the original account.
+  const windowsCycle = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
+  let qcBinding = null;
+  function qcEmail(summary) {
+    return String(summary?.accountEmail || '').trim().toLowerCase();
+  }
+  function resetWindowsCycleBinding() {
+    if (!windowsCycle) return;
+    qcBinding = null;
+    currentQuotaCycleSummary = null;
+    ANTIGRAVITY_TOKEN_DATA.quotaCycleSummary = null;
+    qcConfigDrawerOpen = false;
+    qcConfigHydratedSig = '';
+    lastCopiedQuotaCycleReport = '';
+    clearQcResetConfirm();
+    showQcFeedback('');
+    if (qcCopyBtnTimer) { clearTimeout(qcCopyBtnTimer); qcCopyBtnTimer = null; }
+    if (qcBtnCopy) qcBtnCopy.textContent = t('qc.btn.copy');
+    if (qcCardEl) qcCardEl.hidden = true;
+    if (qcConfigDrawerEl) qcConfigDrawerEl.hidden = true;
+    qcBtnConfig?.setAttribute('aria-expanded','false');
+    qcCfgGroupsEl?.replaceChildren();
+    qcGroupsEl?.replaceChildren();
+    for (const input of [qcInputWIn,qcInputWOut,qcInputWCache]) if (input) input.value = '';
+  }
+  function acceptWindowsCycleSummary(payload) {
+    const summary = payload.quotaCycleSummary;
+    if (!windowsCycle) return summary;
+    const host = getRemoteSshMeta()?.hostId ?? null;
+    const email = qcEmail(summary);
+    const explicit = Object.hasOwn(payload,'planStatus') || Object.hasOwn(payload,'rawPlanStatus');
+    const current = payload.isAccountSwitched || payload.forceReset ? null : qcBinding;
+    if (qcBinding && (!current || host !== current.host ||
+        (explicit && state.windowsPlanEmail !== current.email) ||
+        (summary !== undefined && (!summary?.ready || summary.supported === false || email !== current.email)))) {
+      resetWindowsCycleBinding();
+    }
+    if (!summary?.ready || summary.supported === false) return summary;
+    if (!email || (explicit && email !== state.windowsPlanEmail)) return null;
+    if (!qcBinding) qcBinding = {host,email};
+    return summary;
+  }
+  function captureQcAction() {
+    const binding = qcBinding;
+    const accountEmail = currentQuotaCycleSummary?.accountEmail || undefined;
+    return {
+      accountEmail,
+      valid: summary => !windowsCycle || Boolean(binding && binding === qcBinding && !state.disposed &&
+        binding.host === (getRemoteSshMeta()?.hostId ?? null) &&
+        binding.email === qcEmail(currentQuotaCycleSummary) && (!summary || qcEmail(summary) === binding.email)),
+      stale: () => ({ok:false,error:t('qc.changed')})
+    };
+  }
+
   function applyUpdatedQuotaCycleSummary(nextSummary) {
     if (!nextSummary || typeof nextSummary !== 'object') return;
     currentQuotaCycleSummary = nextSummary;
@@ -299,6 +358,8 @@
       showQcFeedback(t('msg.noHostBridge'), 'warn');
       return { ok: false, error: t('msg.noHostBridge') };
     }
+    const action = captureQcAction();
+    if (!action.valid()) return action.stale();
     const weights = {
       input: Number(qcInputWIn?.value),
       output: Number(qcInputWOut?.value),
@@ -328,10 +389,11 @@
     }
     try {
       let lastRes = await saveApi({
-        accountEmail: currentQuotaCycleSummary?.accountEmail || undefined,
+        accountEmail: action.accountEmail,
         weights,
         groups
       });
+      if (!action.valid(lastRes?.summary)) return action.stale();
       if (!lastRes?.ok) {
         showQcFeedback(lastRes?.error || t('msg.unknownErr'), 'warn');
         return lastRes || { ok: false };
@@ -339,10 +401,11 @@
       if (pendingActualCalibrations.length && typeof calApi === 'function') {
         for (const item of pendingActualCalibrations) {
           const calRes = await calApi({
-            accountEmail: currentQuotaCycleSummary?.accountEmail || undefined,
+            accountEmail: action.accountEmail,
             groupKey: item.groupKey,
             actualPct: item.actualPct
           });
+          if (!action.valid(calRes?.summary)) return action.stale();
           if (!calRes?.ok) {
             if (lastRes.summary) applyUpdatedQuotaCycleSummary(lastRes.summary);
             showQcFeedback(calRes?.error || t('msg.unknownErr'), 'warn', 4200);
@@ -355,6 +418,7 @@
       showQcFeedback(t('qc.cfg.saved'), 'ok');
       return lastRes;
     } catch (err) {
+      if (!action.valid()) return action.stale();
       showQcFeedback(err?.message || t('msg.unknownErr'), 'warn');
       return { ok: false, error: err?.message };
     }
@@ -366,11 +430,14 @@
       showQcFeedback(t('msg.noHostBridge'), 'warn');
       return { ok: false, error: t('msg.noHostBridge') };
     }
+    const action = captureQcAction();
+    if (!action.valid()) return action.stale();
     try {
       const res = await apiFn({
-        accountEmail: currentQuotaCycleSummary?.accountEmail || undefined,
+        accountEmail: action.accountEmail,
         groupKey: groupKey || null
       });
+      if (!action.valid(res?.summary)) return action.stale();
       clearQcResetConfirm();
       if (!res?.ok) {
         showQcFeedback(res?.error || t('msg.unknownErr'), 'warn');
@@ -380,6 +447,7 @@
       showQcFeedback(t('qc.cfg.resetDone'), 'ok');
       return res;
     } catch (err) {
+      if (!action.valid()) return action.stale();
       clearQcResetConfirm();
       showQcFeedback(err?.message || t('msg.unknownErr'), 'warn');
       return { ok: false, error: err?.message };
@@ -392,12 +460,16 @@
       showQcFeedback(t('msg.noHostBridge'), 'warn');
       return { ok: false, error: t('msg.noHostBridge') };
     }
+    const action = captureQcAction();
+    if (!action.valid()) return action.stale();
     try {
       const res = await apiFn({
-        accountEmail: currentQuotaCycleSummary?.accountEmail || undefined,
+        accountEmail: action.accountEmail,
         groupKey,
-        ...(extra && typeof extra === 'object' ? extra : {})
+        ...(extra && typeof extra === 'object' ? extra : {}),
+        ...(windowsCycle ? {accountEmail:action.accountEmail} : {})
       });
+      if (!action.valid(res?.summary)) return action.stale();
       if (!res?.ok) {
         showQcFeedback(res?.error || t('msg.unknownErr'), 'warn', 4200);
         return res || { ok: false };
@@ -406,6 +478,7 @@
       showQcFeedback(extra?.clearReference ? t('qc.cfg.cleared') : t('qc.cfg.calibrated'), 'ok', 3600);
       return res;
     } catch (err) {
+      if (!action.valid()) return action.stale();
       showQcFeedback(err?.message || t('msg.unknownErr'), 'warn');
       return { ok: false, error: err?.message };
     }
@@ -675,6 +748,7 @@
   }
 
   function disposeQuotaCycle() {
+    qcBinding = null;
     if (qcFeedbackTimer) { clearTimeout(qcFeedbackTimer); qcFeedbackTimer = null; }
     if (qcCopyBtnTimer) { clearTimeout(qcCopyBtnTimer); qcCopyBtnTimer = null; }
     if (qcResetConfirmTimer) { clearTimeout(qcResetConfirmTimer); qcResetConfirmTimer = null; }

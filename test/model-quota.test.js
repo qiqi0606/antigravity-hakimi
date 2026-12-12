@@ -1238,3 +1238,56 @@ test('Windows ignores legacy Alt+F4 actions and direct presets without rewriting
     finally {mac.api.dispose();}
   }
 });
+
+test('Windows discards a stale cycle form, reset confirmation and delayed operations on login or SSH changes',async()=>{
+  const activity=[];
+  let finish;
+  const send=name=>payload=>{
+    activity.push([name,payload.accountEmail]);
+    return new Promise(resolve=>{finish=resolve;});
+  };
+  const {api,doc,sandbox}=bootQuotaRendererFixture({platform:'Win32',
+    bootSettings:{uiPreferences:{quotaLocalShareEnabled:true}},
+    contextMeterAPI:{saveQuotaCycleConfig:send('save'),calibrateQuotaCycle:send('calibrate'),resetQuotaCycle:send('reset')}});
+  const a='first@example.invalid',b='second@example.invalid';
+  const data=(accountEmail,pct)=>({supported:true,ready:true,accountEmail,weights:{input:1,output:4,cacheRead:.1},
+    groups:[{groupKey:'gemini-models',displayName:'Gemini Models',localPct:pct,accountUsedPct:40,warnThresholdPct:50}]});
+  const sync=(email,pct)=>api.setTokenHistoryForTest({planStatus:{status:'identified',email},
+    rawPlanStatus:{email,modelQuotaGroups:[]},quotaCycleSummary:data(email,pct)});
+  const snapshot=()=>api.getQuotaCycleSnapshotForTest();
+  const top=id=>doc.getElementById('ag-context-meter').shadowRoot.getElementById(id);
+  try {
+    sync(a,10);
+    assert.equal(snapshot().visible,true);
+    top('btn-qc-config').click();
+    top('qc-cfg-groups').querySelector('[data-qc-field="actualPct"]').value='22';
+    top('btn-qc-reset-all').click();
+    const saving=api.saveQuotaCycleConfigForTest();
+    assert.deepEqual(activity,[['save',a]]);
+    sync(b,17);
+    assert.equal(snapshot().configOpen,false);
+    assert.equal(top('qc-cfg-groups').children.length,0);
+    top('btn-qc-reset-all').click();
+    assert.deepEqual(activity,[['save',a]]);
+    finish({ok:true,summary:data(a,29)});
+    assert.equal((await saving).ok,false);
+    assert.equal(snapshot().summary.accountEmail,b);
+    assert.equal(snapshot().summary.groups[0].localPct,17);
+    const resetting=api.resetQuotaCycleForTest();
+    sync(a,6);
+    sync(b,21);
+    finish({ok:true,summary:data(b,0)});
+    assert.equal((await resetting).ok,false);
+    assert.equal(snapshot().summary.groups[0].localPct,21);
+    const calibrating=api.calibrateQuotaCycleForTest('gemini-models',{actualPct:30});
+    sandbox.__AGContextMeterRemote={kind:'ssh',hostId:'other-host'};
+    finish({ok:true,summary:data(b,30)});
+    assert.equal((await calibrating).ok,false);
+    assert.equal(snapshot().summary.groups[0].localPct,21);
+    sync(b,15);
+    api.setTokenHistoryForTest({planStatus:{isArchiveFallback:true,email:b},quotaCycleSummary:data(b,50)});
+    assert.equal(snapshot().visible,false);
+    assert.equal((await api.resetQuotaCycleForTest()).ok,false);
+    assert.deepEqual(activity,[['save',a],['reset',b],['calibrate',b]]);
+  } finally {api.dispose();}
+});

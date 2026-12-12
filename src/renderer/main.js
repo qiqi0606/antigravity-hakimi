@@ -350,7 +350,7 @@
     syncTokenSourcePills(valid);
 
     if (ANTIGRAVITY_TOKEN_DATA.rawPayload) {
-      applyTokenHistoryPayload(ANTIGRAVITY_TOKEN_DATA.rawPayload);
+      applyTokenHistoryPayload(ANTIGRAVITY_TOKEN_DATA.rawPayload, {sourceOnly:windowsCycle});
     } else {
       const bySrc = ANTIGRAVITY_TOKEN_DATA.dailyMapBySource || {};
       const srcMap = Object.prototype.hasOwnProperty.call(bySrc, valid)
@@ -1188,11 +1188,16 @@
       ? String(plan?.email || '').trim().toLowerCase() : '';
     const changed = state.windowsPlanEmail !== email;
     state.windowsPlanEmail = email;
-    if (!changed && !payload.isAccountSwitched && !payload.forceReset) return;
-    if (!state.windowsReceipts && !state.requestBusy && !state.routeHydrated) return;
-    state.windowsReceipts = null;
-    state.generation++;
-    state.route = null;
+    if (!changed && !payload.isAccountSwitched && !payload.forceReset) return false;
+    state.modelQuotaGroups = [];
+    state.modelQuotaConfigs = [];
+    state.cascadeModelConfigs = [];
+    if (state.windowsReceipts || state.requestBusy || state.routeHydrated) {
+      state.windowsReceipts = null;
+      state.generation++;
+      state.route = null;
+    }
+    return true;
   }
 
   function applyTokenHistoryPayload(payload, opts = {}) {
@@ -1201,7 +1206,7 @@
       if (Number(ANTIGRAVITY_TOKEN_DATA.summary?.grandTotalTokens) > 0) return false;
     }
 
-    if (!payload.loading) updateWindowsHistoryScope(payload);
+    const scopeChanged = !payload.loading && !opts.sourceOnly && updateWindowsHistoryScope(payload);
     if (Array.isArray(payload.speedRecords)) {
       ANTIGRAVITY_TOKEN_DATA.speedRecords = payload.speedRecords;
       if (!el('panel')?.hidden && !isContextSettingsView && activeContextTab === 'speed') {
@@ -1217,8 +1222,8 @@
       }
     }
 
-    if (!payload.loading) {
-      let quotaUpdated = false;
+    if (!payload.loading && !opts.sourceOnly) {
+      let quotaUpdated = Boolean(scopeChanged);
       if (Array.isArray(payload.cascadeModelConfigs) && payload.cascadeModelConfigs.length > 0) {
         state.modelQuotaConfigs = payload.cascadeModelConfigs;
         quotaUpdated = true;
@@ -1231,10 +1236,11 @@
         state.quotaSynced = true;
         quotaUpdated = true;
       }
-      if (payload.quotaCycleSummary !== undefined) {
-        ANTIGRAVITY_TOKEN_DATA.quotaCycleSummary = payload.quotaCycleSummary;
+      const cycleSummary = acceptWindowsCycleSummary(payload);
+      if (cycleSummary !== undefined) {
+        ANTIGRAVITY_TOKEN_DATA.quotaCycleSummary = cycleSummary;
         if (typeof renderQuotaCycleCard === 'function') {
-          renderQuotaCycleCard(payload.quotaCycleSummary);
+          renderQuotaCycleCard(cycleSummary);
         }
         quotaUpdated = true;
       }
@@ -1332,7 +1338,7 @@
       };
     }
 
-    if (payload.planStatus) {
+    if (payload.planStatus && !opts.sourceOnly) {
       const prevPlanEmail = ANTIGRAVITY_TOKEN_DATA.planStatus?.email || '';
       const prevPlanTier = ANTIGRAVITY_TOKEN_DATA.planStatus?.tierName || '';
       const prevPlanFallback = Boolean(ANTIGRAVITY_TOKEN_DATA.planStatus?.isArchiveFallback);
@@ -1551,6 +1557,15 @@
       return;
     }
     historySyncBusy = true;
+    const requestHost = windowsCycle ? (getRemoteSshMeta()?.hostId ?? null) : null;
+    const requestEpoch = state.windowsHistoryEpoch;
+    const staleHistory = () => {
+      if (state.disposed) return true;
+      if (!windowsCycle || (requestHost === (getRemoteSshMeta()?.hostId ?? null) &&
+          requestEpoch === state.windowsHistoryEpoch)) return false;
+      pendingHistoryForce = true;
+      return true;
+    };
     lastHistorySync = Date.now();
     try {
       if (typeof window !== 'undefined' && window.__AGContextMeterHistory) {
@@ -1560,6 +1575,7 @@
       }
       if (typeof window !== 'undefined' && typeof window.contextMeterAPI?.getTokenHistory === 'function') {
         const res = await window.contextMeterAPI.getTokenHistory(Boolean(force));
+        if (staleHistory()) return;
         if (res?.ok && res.data) {
           if (typeof window !== 'undefined') window.__AGContextMeterHistory = res.data;
           applyTokenHistoryPayload(res.data);
@@ -1573,6 +1589,7 @@
         });
         if (r.ok) {
           const j = await r.json();
+          if (staleHistory()) return;
           if (j?.ok && j.data) {
             if (typeof window !== 'undefined') window.__AGContextMeterHistory = j.data;
             applyTokenHistoryPayload(j.data);
@@ -2368,6 +2385,16 @@
     const windowsHost = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform)
       ? (getRemoteSshMeta()?.hostId ?? null) : null;
     if (id !== state.route || windowsHost !== (state.windowsHost ?? null)) {
+      if (windowsHost !== (state.windowsHost ?? null)) {
+        resetWindowsCycleBinding();
+        state.windowsPlanEmail = undefined;
+        state.windowsHistoryEpoch = (state.windowsHistoryEpoch || 0) + 1;
+        state.modelQuotaGroups = [];
+        state.modelQuotaConfigs = [];
+        state.cascadeModelConfigs = [];
+        state.quotaSynced = false;
+        renderModelQuota(true);
+      }
       state.windowsHost = windowsHost;
       state.windowsReceipts = null;
       for (const controller of state.controllers) controller.abort(); state.controllers.clear(); state.generation++;

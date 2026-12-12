@@ -1969,8 +1969,8 @@ async function invokeScopedQuotaCycleMutation(event, payload, deps, defaultFn) {
         return { ok: false, error: '当前 SSH 远端未识别到已登录账号' };
       }
       const remoteEmail = remoteStatus.email.trim().toLowerCase();
-      if ((deps.platform || process.platform) === 'win32' && payload?.accountEmail &&
-          String(payload.accountEmail).trim().toLowerCase() !== remoteEmail) {
+      if ((deps.platform || process.platform) === 'win32' &&
+          (typeof payload?.accountEmail !== 'string' || payload.accountEmail.trim().toLowerCase() !== remoteEmail)) {
         return {ok:false,error:'SSH 远端账号已变更，请先刷新额度'};
       }
       const remoteTier = remoteStatus.tierName || null;
@@ -1990,7 +1990,8 @@ async function invokeScopedQuotaCycleMutation(event, payload, deps, defaultFn) {
         tierName: remoteTier,
         quotaGroups: remoteGroups,
       };
-      if (!valid()) return {ok:false,error:'聊天页面已切换，请刷新额度'};
+      if (!valid() || ((deps.platform || process.platform) === 'win32' &&
+          getRemote(event?.sender)?.hostId !== remote.hostId)) return {ok:false,error:'聊天页面已切换，请刷新额度'};
       return defaultFn(safePayload, remoteOpts);
     }
     if ((deps.platform || process.platform) === 'win32') {
@@ -1998,14 +1999,14 @@ async function invokeScopedQuotaCycleMutation(event, payload, deps, defaultFn) {
       const status = await (deps.fetchUserStatusFromHost || fetchUserStatusFromHost)({ force:true, requireLive:true });
       const email = typeof status?.email === 'string' ? status.email.trim().toLowerCase() : '';
       if (!email) return {ok:false,error:'当前未识别到已登录账号'};
-      if (payload?.accountEmail && String(payload.accountEmail).trim().toLowerCase() !== email) {
+      if (typeof payload?.accountEmail !== 'string' || payload.accountEmail.trim().toLowerCase() !== email) {
         return {ok:false,error:'账号已变更，请先刷新额度'};
       }
       const scope = {
         isRemoteScope:false, accountEmail:email, tierName:status.tierName || null,
         quotaGroups:Array.isArray(status.modelQuotaGroups) ? status.modelQuotaGroups : []
       };
-      if (!valid()) return {ok:false,error:'聊天页面已切换，请刷新额度'};
+      if (!valid() || getRemote(event?.sender)) return {ok:false,error:'聊天页面已切换，请刷新额度'};
       return defaultFn({...filtered,...scope},{...(deps.collectorOptions || {}),...scope});
     }
     const safeLocal = payload && typeof payload === 'object' ? payload : {};

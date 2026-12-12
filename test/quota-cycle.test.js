@@ -660,7 +660,7 @@ test('meter-main IPC handlers enforce local main frame and scope Remote SSH send
   let calledWith = null;
   const okSave = await handleQuotaCycleSaveConfig(
     localEvt,
-    { weights: { input: 1, output: 3, cacheRead: 0.1 } },
+    { accountEmail:'agent@example.invalid', weights: { input: 1, output: 3, cacheRead: 0.1 } },
     {
       isLocalMainFrameSender: allowLocal,
       getRemoteBackendForSender: notSsh,

@@ -61,6 +61,10 @@ test('Windows cycle operations require live identity and reject a stale account'
   const payload = {groupKey:'a',agDir:'elsewhere',isRemoteScope:true,accountEmail:identity.email,tierName:'wrong',quotaGroups:[{}]};
   for (const handler of [main.handleQuotaCycleSaveConfig,main.handleQuotaCycleReset,main.handleQuotaCycleCalibrate]) {
     assert.equal((await handler({},payload,deps)).ok,true);
+    assert.equal((await handler({},{...payload,accountEmail:undefined},deps)).ok,false);
+    let moved=false;
+    assert.equal((await handler({},payload,{...deps,getRemoteBackendForSender:()=>moved?{hostId:'later'}:null,
+      fetchUserStatusFromHost:async()=>{moved=true;return identity;}})).ok,false);
     assert.equal((await handler({},{...payload,accountEmail:'old@example.invalid'},deps)).ok,false);
     assert.equal((await handler({},payload,{...deps,fetchUserStatusFromHost:async()=>null})).ok,false);
   }
@@ -95,6 +99,7 @@ test('Windows SSH account changes invalidate every action from the old quota pan
     fetchUserStatusFromHost:async opts=>opts.requireLive && opts.force && {email:'new@example.invalid'},
     saveQuotaCycleConfig:write,resetQuotaCycleManual:write,calibrateQuotaCycleGroup:write};
   for (const handle of [main.handleQuotaCycleSaveConfig,main.handleQuotaCycleReset,main.handleQuotaCycleCalibrate]) {
+    assert.equal((await handle({},{groupKey:'pool'},deps)).ok,false);
     const stale=await handle({},{accountEmail:'old@example.invalid',groupKey:'pool'},deps);
     assert.equal(stale.ok,false);
     assert.match(stale.error,/刷新/);
