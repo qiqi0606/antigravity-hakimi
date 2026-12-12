@@ -217,11 +217,15 @@ function reclaim(root,removeBuild) {
       // removeBuild rechecks receipts, complete tree digest, state and live
       // processes. Do not follow links or attempt to salvage a partial tree.
       removeBuild(root,id,old,{expectedIdentity:record.identity});
-      fs.unlinkSync(ticket);
+      // A completed removal may already have consumed this exact ticket.
+      if (regular(ticket)) {
+        if (!isDeepStrictEqual(readJson(ticket),record)) throw Error('Retirement record changed');
+        fs.unlinkSync(ticket);
+      }
       result.removed++;
     } catch { result.retained++; }
   }
   return result;
 }
 
-module.exports={file,readStage,begin,resume,isolate,remember,reclaim,retirements,unfinished,outgoingRollback,retireRollback,finishSwitch};
+module.exports={file,validStage,readStage,retirementFile,begin,resume,isolate,remember,reclaim,retirements,unfinished,outgoingRollback,retireRollback,finishSwitch};

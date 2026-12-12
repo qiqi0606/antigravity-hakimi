@@ -75,14 +75,30 @@ test('managed copy retains the vendor filename, rejects changed trees and preser
     assert.throws(()=>removeBuild(root,id,old,{observe:idle}),/Modified/);
     assert.equal(fs.readFileSync(extra,'utf8'),'keep me');
     fs.unlinkSync(extra);
+    const removal=require('../windows/removal');
+    const intact=()=>{
+      assert.equal(verify(root,id).id,id);
+      assert.deepEqual(state.readState(root),old);
+      assert.deepEqual(state.readJson(queued),{base:null,id});
+      assert.deepEqual(removal.entries(root),[]);
+    };
+    for (const busy of [2,3]) {
+      let calls=0;
+      assert.throws(()=>removeBuild(root,id,old,{observe:()=>({count:Number(++calls===busy)})}),/in use/);
+      intact();
+    }
+    assert.throws(()=>removeBuild(root,id,old,{observe:idle,rename:()=>{throw Error('file occupied');}}),/occupied/);
+    intact();
     assert.throws(()=>removeBuild(root,id,old,{observe:idle,remove:()=>{
       assert.equal(fs.existsSync(queued),false);
       assert.equal(state.readState(root).previous,null);
       throw Error('locked');
     }}),/locked/);
-    assert.equal(verify(root,id).id,id);
-    assert.equal(state.readState(root).previous,null);
+    intact();
     removeBuild(root,id,state.readState(root),{observe:idle});
+    assert.deepEqual(removal.entries(root),[]);
+    assert.equal(state.readState(root).previous,null);
+    assert.equal(fs.existsSync(queued),false);
     assert.equal(fs.existsSync(dir),false);
     assert.equal(fs.existsSync(receiptPath(root,id)),false);
   } finally { fs.rmSync(root,{recursive:true,force:true}); }

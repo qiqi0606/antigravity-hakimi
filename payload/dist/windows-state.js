@@ -204,5 +204,5 @@ function commit(root,before,after,apply,cleanup=fs.unlinkSync) {
   }
   return {cleanupPending:false};
 }
-module.exports = {marker,uuid,guard,regular,atomic,readJson,readState,alive,withLock,recover,commit,journalFile,
+module.exports = {marker,uuid,guard,regular,atomic,readJson,stateRecord,readState,alive,withLock,recover,commit,journalFile,
   checkSwitch,reserveSwitch,releaseSwitch,readSwitch,switchedState,switchTarget};

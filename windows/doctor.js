@@ -36,6 +36,8 @@ function runWindowsDoctor(options={}) {
         if (records.alive(reservation.pid)) add('switch_worker','WARN','正在切换','等待更新助手完成窗口确认');
         else add('switch_worker','FAIL','更新助手中断','请先正常退出两个版本后运行 node windows/deploy.js recover');
       }
+      const removals=require('./removal').entries(root).length;
+      if (removals) add('pending_removal','WARN','版本移除中断','保留了 '+removals+' 条移除记录。正常退出后运行 recover，内容变化的目录会继续保留');
       const deferred=require('./publication').retirements(root).length;
       if (deferred) add('stale_candidates','WARN','旧暂存版本','发现待清理记录 '+deferred+' 条。请确认文件占用或额外内容后运行 recover');
       if (records.regular(records.journalFile(root))) add('pending_recovery','FAIL','切换中断','请在应用正常退出后运行 node windows/deploy.js recover');
@@ -44,7 +46,7 @@ function runWindowsDoctor(options={}) {
       const pending=records.readJson(require('./publication').file(root));
       const hint=pending.marker===records.marker && pending.kind==='publication' && typeof pending.id==='string' &&
         records.uuid.test(pending.id) ? ' 冲突时可仅隔离暂存记录，使用 isolate-stage '+pending.id : '';
-      add('pending_publication','FAIL','暂存中断','运行 node windows/deploy.js recover 仅恢复暂存。'+hint);
+      add('pending_publication','FAIL','暂存中断','运行 node windows/deploy.js recover 恢复未完成操作。'+hint);
     }
     if (requested) {
       target = versionPath(root,path.basename(requested));

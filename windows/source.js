@@ -14,7 +14,7 @@ const repo='qiqi0606/antigravity-hakimi';
 const manifestPath='windows/verified-source.json';
 const maxBytes=16*1024*1024;
 const packingInputs=Object.freeze([
-  'scripts/pack-hakimi-asar.js','windows/toolset.js','windows/deploy.js','windows/publication.js',
+  'scripts/pack-hakimi-asar.js','windows/toolset.js','windows/deploy.js','windows/publication.js','windows/removal.js',
   'payload/dist/hakimi-asar-packer.js','payload/dist/asar-engine.js',
   'payload/dist/modular-installer.js','payload/dist/modules-config.js','payload/dist/windows-icon-selection.js',
   'payload/dist/windows-integrity.js','payload/dist/windows-state.js','payload/dist/windows-local.js',

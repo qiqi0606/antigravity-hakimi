@@ -292,3 +292,93 @@ test('Windows writes the retirement ticket before releasing the switch lock and 
     assert.ok(fs.existsSync(copy.dir));
   }
 });
+
+test('Windows recovers a partially removed build only from an unchanged subset of the sealed inventory',t=>{
+  const {root,old}=fixture(t);
+  const removal=require('../windows/removal');
+  const id=old.previous;
+  const copy=build(root,id,randomUUID(),false);
+  const queued={base:old.active,id};
+  atomic(path.join(root,'staged.json'),queued);
+  let isolated;
+  assert.throws(()=>require('../windows/deploy').removeBuild(root,id,old,{observe:idle,remove:dir=>{
+    isolated=dir;
+    fs.unlinkSync(path.join(dir,'resources','app.asar'));
+    throw Error('partial removal');
+  }}),/partial removal/);
+  assert.equal(fs.existsSync(copy.dir),false);
+  assert.deepEqual(readState(root),{...old,previous:null});
+  assert.equal(pub.readStage(root),null);
+  assert.deepEqual(removal.entries(root),[id]);
+  const record=removal.record(root,id);
+  const row=readJson(record);
+  assert.equal(row.phase,'detached');
+  const extra=path.join(isolated,'新建 文件.txt');
+  const remaining=path.join(isolated,'Antigravity.exe');
+  fs.writeFileSync(extra,'preserve');
+  assert.throws(()=>removal.resume(root,id,{observe:idle}),/Unknown remaining/);
+  assert.equal(fs.readFileSync(extra,'utf8'),'preserve');
+  fs.unlinkSync(extra);
+  fs.writeFileSync(remaining,'changed');
+  assert.deepEqual(removal.recoverAll(root,{observe:idle}),{removed:0,restored:0,retained:1});
+  assert.equal(fs.readFileSync(remaining,'utf8'),'changed');
+  fs.writeFileSync(remaining,'synthetic');
+  atomic(record,{...row,items:row.items.slice(1)});
+  assert.throws(()=>removal.resume(root,id,{observe:idle}),/inventory/);
+  atomic(record,{...row,queued:{...queued,id:'..'}});
+  assert.throws(()=>removal.resume(root,id,{observe:idle}),/record/);
+  atomic(record,row);
+  assert.throws(()=>removal.resume(root,id,{observe:()=>({count:1})}),/in use/);
+  atomic(path.join(root,'installation.json'),old);
+  assert.throws(()=>removal.checkReferences(root),/recover/);
+  assert.throws(()=>removal.resume(root,id,{observe:idle}),/referenced/);
+  assert.equal(fs.existsSync(receiptPath(root,id)),true);
+  atomic(path.join(root,'installation.json'),{...old,previous:null});
+  assert.deepEqual(removal.recoverAll(root,{observe:idle}),{removed:1,restored:0,retained:0});
+  for (const item of [isolated,record,receiptPath(root,id)]) assert.equal(fs.existsSync(item),false);
+  assert.deepEqual(removal.recoverAll(root,{observe:idle}),{removed:0,restored:0,retained:0});
+});
+
+test('Windows restores an interrupted move only after the exact original contents return',t=>{
+  const {root,old}=fixture(t);
+  const removal=require('../windows/removal');
+  const id=old.previous;
+  const copy=build(root,id,null,false);
+  let extra;
+  assert.throws(()=>require('../windows/deploy').removeBuild(root,id,old,{observe:idle,rename:(from,to)=>{
+    fs.renameSync(from,to);
+    extra=path.join(to,'foreign.txt');
+    fs.writeFileSync(extra,'keep');
+    throw Error('interrupted');
+  }}),/interrupted/);
+  assert.equal(fs.existsSync(copy.dir),false);
+  assert.deepEqual(readState(root),old);
+  assert.throws(()=>removal.checkReferences(root),/recover/);
+  assert.throws(()=>removal.resume(root,id,{observe:idle}),/changed/);
+  assert.equal(fs.readFileSync(extra,'utf8'),'keep');
+  fs.unlinkSync(extra);
+  assert.equal(removal.resume(root,id,{observe:idle}),'restored');
+  removal.checkReferences(root);
+  assert.deepEqual(verify(root,id),copy.info);
+  assert.deepEqual(readState(root),old);
+  assert.deepEqual(removal.entries(root),[]);
+});
+
+test('Windows cleans only the matching automatic retirement ticket after interrupted deletion',t=>{
+  const {root,old,id}=fixture(t);
+  const copy=build(root,id,old.active,false);
+  assert.equal(pub.remember(root,{id,base:old.active}),true);
+  const removal=require('../windows/removal');
+  const retire=(base,key,current,options)=>require('../windows/deploy').removeBuild(base,key,current,{
+    ...options,observe:idle,remove:dir=>{
+      fs.unlinkSync(path.join(dir,'Antigravity.exe'));
+      throw Error('interrupted');
+    }
+  });
+  assert.deepEqual(pub.reclaim(root,retire),{removed:0,retained:1});
+  assert.deepEqual(pub.retirements(root),[id]);
+  assert.equal(fs.existsSync(copy.dir),false);
+  assert.equal(removal.resume(root,id,{observe:idle}),'removed');
+  assert.deepEqual(pub.retirements(root),[]);
+  assert.deepEqual(readState(root),old);
+});

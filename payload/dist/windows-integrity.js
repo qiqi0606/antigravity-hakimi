@@ -13,9 +13,13 @@ function digest(file,algorithm='sha256',encoding='hex') {
     return hash.digest(encoding);
   } finally { fs.closeSync(fd); }
 }
-function treeDigest(dir,{excludeBuildMeta=true}={}) {
+function treeDigest(dir,{excludeBuildMeta=true,onEntry}={}) {
   guard(dir);
   const hash = createHash('sha256');
+  function record(entry) {
+    hash.update(JSON.stringify(entry));
+    if (onEntry) onEntry(entry);
+  }
   function visit(base, rel) {
     for (const name of fs.readdirSync(base).sort()) {
       if (excludeBuildMeta && !rel && name === 'hakimi-build.json') continue;
@@ -24,10 +28,10 @@ function treeDigest(dir,{excludeBuildMeta=true}={}) {
       const stat = fs.lstatSync(file);
       if (stat.isSymbolicLink()) throw Error('Unexpected link in installation');
       if (stat.isDirectory()) {
-        hash.update(JSON.stringify(['directory',entry]));
+        record(['directory',entry]);
         visit(file,entry);
       } else if (stat.isFile() && stat.nlink===1) {
-        hash.update(JSON.stringify(['file',entry,digest(file)]));
+        record(['file',entry,digest(file)]);
       } else throw Error('Unexpected installation entry');
     }
   }

@@ -7,6 +7,8 @@ const { randomUUID, createHash } = require('node:crypto');
 const state = require('../payload/dist/windows-state');
 const {marker,guard,atomic,readJson} = state;
 const publication = require('./publication');
+const removal = require('./removal');
+const {isDeepStrictEqual}=require('node:util');
 const { builtinAsar, computeAsarHeaderSha256 } = require('../payload/dist/asar-engine');
 const { packHakimiAsar } = require('../scripts/pack-hakimi-asar');
 const exe = 'Antigravity.exe';
@@ -17,7 +19,7 @@ function separate(a,b) {
     if (!path.isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + path.sep)) throw Error('Overlapping source and installation');
   }
 }
-const {digest,treeDigest,sourceMatches,sealTools,receiptPath,readBuild,buildIdentity} = require('../payload/dist/windows-integrity');
+const {digest,treeDigest,sourceMatches,sealTools,readBuild} = require('../payload/dist/windows-integrity');
 function powershell(script, vars) {
   const result = spawnSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),
     ['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; " + script],
@@ -47,7 +49,7 @@ function versionPath(root,id) {
   return dir;
 }
 
-function removeBuild(root,id,old,{observe=require('./observe').observe,remove=fs.rmSync,expectedIdentity}={}) {
+function removeBuild(root,id,old,{observe=require('./observe').observe,remove,rename,expectedIdentity}={}) {
   if (old.active===id) throw Error('Deactivate the running version first');
   const dir=versionPath(root,id);
   if (path.dirname(dir)!==root) throw Error('Unexpected installation path');
@@ -56,26 +58,8 @@ function removeBuild(root,id,old,{observe=require('./observe').observe,remove=fs
   if (observe(dir).count!==0) throw Error('Version in use');
   state.checkSwitch(root);
   const current=state.readState(root);
-  if (current.active!==old.active || current.previous!==old.previous || current.active===id) {
-    throw Error('Installation changed before removal');
-  }
-  // Remove every live reference before deleting any bytes. If interrupted,
-  // a complete version is still selectable by ID. A partial tree can never
-  // become the implicit rollback target.
-  const queued=path.join(root,'staged.json');
-  if (state.regular(queued)) {
-    const staged=readJson(queued);
-    if (!state.uuid.test(staged.id) || (staged.base!==null && !state.uuid.test(staged.base)) ||
-        Object.keys(staged).some(k=>k!=='base' && k!=='id')) throw Error('Unknown stage record');
-    if (staged.id===id || staged.base===id) fs.unlinkSync(queued);
-  }
-  if (current.previous===id) atomic(path.join(root,'installation.json'),{...current,previous:null});
-  guard(dir);
-  if (observe(dir).count!==0) throw Error('Version in use');
-  verify(root,id,buildIdentity(info));
-  remove(dir,{recursive:true,force:false,maxRetries:3});
-  const record=receiptPath(root,id);
-  if (state.regular(record)) fs.unlinkSync(record);
+  if (!isDeepStrictEqual(current,old) || current.active===id) throw Error('Installation changed before removal');
+  return removal.begin(root,info,current,{observe,remove,rename});
 }
 function verify(root,id,expected) {
   const dir = versionPath(root,id);
@@ -300,10 +284,14 @@ function main(action,input,options={}) {
     }
     const pending=state.regular(publication.file(root));
     if (operation && pending) throw Error('Unfinished publication, run recover first');
+    const removals=action==='recover' ? removal.recoverAll(root) : null;
+    if (action!=='recover' || pending) removal.checkReferences(root);
     const staged=pending ? finishPublication(root) : null;
     if (action==='recover') {
       const cleanup=publication.reclaim(root,removeBuild);
-      const result={recovered:resumed || recovered || !!staged,staged:staged?.id || null,cleanup};
+      const result={recovered:resumed || recovered || !!staged || !!(removals.removed+removals.restored),
+        staged:staged?.id || null,cleanup,removals};
+      if (removals.retained) console.warn('Unfinished removals retained. Check doctor before retrying recover.');
       console.log(JSON.stringify(result));
       return result;
     }
