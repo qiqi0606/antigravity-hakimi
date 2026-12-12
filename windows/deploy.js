@@ -16,7 +16,7 @@ function separate(a,b) {
     if (!path.isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + path.sep)) throw Error('Overlapping source and installation');
   }
 }
-const {digest,treeDigest,sealTools,writeReceipt,receiptPath,readBuild} = require('../payload/dist/windows-integrity');
+const {digest,treeDigest,sealTools,writeReceipt,receiptPath,readBuild,buildIdentity} = require('../payload/dist/windows-integrity');
 function powershell(script, vars) {
   const result = spawnSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),
     ['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; " + script],
@@ -46,20 +46,34 @@ function versionPath(root,id) {
   return dir;
 }
 
-function removeBuild(root,id,state) {
-  if (state.active===id) throw Error('Deactivate the running version first');
-  const dir = versionPath(root,id);
+function removeBuild(root,id,old,{observe=require('./observe').observe,remove=fs.rmSync}={}) {
+  if (old.active===id) throw Error('Deactivate the running version first');
+  const dir=versionPath(root,id);
   if (path.dirname(dir)!==root) throw Error('Unexpected installation path');
-  const info = verify(root,id);
+  const info=verify(root,id);
   if (!info.tree) throw Error('Unrecognized installation');
-  const bin = path.join(dir,exe);
-  const parked = path.join(dir,'.pending-remove-'+randomUUID());
-  // Check for a locked executable before deleting any files.
-  fs.renameSync(bin,parked);
-  fs.renameSync(parked,bin);
+  if (observe(dir).count!==0) throw Error('Version in use');
+  state.checkSwitch(root);
+  const current=state.readState(root);
+  if (current.active!==old.active || current.previous!==old.previous || current.active===id) {
+    throw Error('Installation changed before removal');
+  }
+  // Remove every live reference before deleting any bytes. If interrupted,
+  // a complete version is still selectable by ID. A partial tree can never
+  // become the implicit rollback target.
+  const queued=path.join(root,'staged.json');
+  if (state.regular(queued)) {
+    const staged=readJson(queued);
+    if (!state.uuid.test(staged.id) || (staged.base!==null && !state.uuid.test(staged.base)) ||
+        Object.keys(staged).some(k=>k!=='base' && k!=='id')) throw Error('Unknown stage record');
+    if (staged.id===id || staged.base===id) fs.unlinkSync(queued);
+  }
+  if (current.previous===id) atomic(path.join(root,'installation.json'),{...current,previous:null});
   guard(dir);
-  fs.rmSync(dir,{recursive:true,force:false,maxRetries:3});
-  const record = receiptPath(root,id);
+  if (observe(dir).count!==0) throw Error('Version in use');
+  verify(root,id,buildIdentity(info));
+  remove(dir,{recursive:true,force:false,maxRetries:3});
+  const record=receiptPath(root,id);
   if (state.regular(record)) fs.unlinkSync(record);
 }
 function verify(root,id,expected) {
@@ -177,7 +191,6 @@ function main(action,input,options={}) {
     if (!report.ok) process.exitCode=1;
     return report;
   }
-  const stateFile = path.join(root,'installation.json');
   const installing = ['stage','install'].includes(action);
   if (!fs.existsSync(root) && installing) {
     if (!input || !path.isAbsolute(input)) throw Error('Absolute source directory required');
@@ -216,10 +229,12 @@ function main(action,input,options={}) {
       const staged = readJson(path.join(root,'staged.json'));
       if (staged.base!==old.active || staged.id!==options.expectedStage) throw Error('Staged version changed');
     }
-    return mutate(root,stateFile,action,input,installing,old,options);
+    if (!operation && old.active && ['install','activate','rollback','uninstall'].includes(action) &&
+        require('./observe').observe(versionPath(root,old.active)).count!==0) throw Error('请先正常退出当前客户端');
+    return mutate(root,action,input,installing,old,options);
   });
 }
-function mutate(root,stateFile,action,input,installing,old,options) {
+function mutate(root,action,input,installing,old,options) {
   const next = {...old};
   if (installing) {
     const info = stage(root,input,options.toolRoot,options);
@@ -248,12 +263,7 @@ function mutate(root,stateFile,action,input,installing,old,options) {
       if (digest(dest) + '.ico' !== next.icon) throw Error('Icon changed');
     }
   } else if (action === 'remove-version') {
-    removeBuild(root,input,old);
-    if (next.previous===input) {
-      next.previous=null;
-      atomic(stateFile,next);
-    }
-    return;
+    return removeBuild(root,input,old);
   } else if (action === 'uninstall') {
     if (!old.active) throw Error('No active installation');
     next.previous = old.active;

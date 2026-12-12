@@ -60,13 +60,29 @@ test('managed copy retains the vendor filename, rejects changed trees and preser
     assert.throws(()=>verify(root,id),/identity/);
     fs.writeFileSync(asar,'fixture');
     fs.writeFileSync(manifest,JSON.stringify(data));
+    const state=require('../payload/dist/windows-state');
+    const old={marker:state.marker,active:null,previous:id};
+    const queued=path.join(root,'staged.json');
+    state.atomic(path.join(root,'installation.json'),old);
+    state.atomic(queued,{base:null,id});
+    const idle=()=>({count:0});
     assert.throws(()=>removeBuild(root,id,{active:id}));
+    assert.throws(()=>removeBuild(root,id,old,{observe:()=>({count:1})}),/in use/);
+    assert.equal(state.readState(root).previous,id);
+    assert.equal(state.readJson(queued).id,id);
     const extra = path.join(dir,'personal.txt');
     fs.writeFileSync(extra,'keep me');
-    assert.throws(()=>removeBuild(root,id,{active:null}));
+    assert.throws(()=>removeBuild(root,id,old,{observe:idle}),/Modified/);
     assert.equal(fs.readFileSync(extra,'utf8'),'keep me');
     fs.unlinkSync(extra);
-    removeBuild(root,id,{active:null});
+    assert.throws(()=>removeBuild(root,id,old,{observe:idle,remove:()=>{
+      assert.equal(fs.existsSync(queued),false);
+      assert.equal(state.readState(root).previous,null);
+      throw Error('locked');
+    }}),/locked/);
+    assert.equal(verify(root,id).id,id);
+    assert.equal(state.readState(root).previous,null);
+    removeBuild(root,id,state.readState(root),{observe:idle});
     assert.equal(fs.existsSync(dir),false);
     assert.equal(fs.existsSync(receiptPath(root,id)),false);
   } finally { fs.rmSync(root,{recursive:true,force:true}); }
