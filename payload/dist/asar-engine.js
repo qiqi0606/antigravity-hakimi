@@ -553,6 +553,7 @@ module.exports = {
   OFFICIAL_ANTIGRAVITY_NAMES,
   DEFAULT_HAKIMI_APP,
   withNoAsar,
+  matchesOfficialBundlePath,
   isOfficialAntigravityPath,
   assertNotOfficialAntigravityApp,
   getAppBundleRoot,

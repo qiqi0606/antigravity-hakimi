@@ -7,11 +7,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {randomUUID} = require('node:crypto');
 const {isDeepStrictEqual} = require('node:util');
-const {assertNotOfficialAntigravityApp} = require('./asar-engine');
+const {matchesOfficialBundlePath,assertNotOfficialAntigravityApp} = require('./asar-engine');
 const marker = 'hakimi-windows-x64-v1';
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 
 function guard(file) {
+  // Reject known official names lexically before any filesystem operation.
+  // Check the ancestry before doing the additional real-path comparison.
+  if (matchesOfficialBundlePath(file)) throw Error('Refusing to manage an official Antigravity path');
   require('./windows-local').inspectLocal(file);
   assertNotOfficialAntigravityApp(file,'manage Windows installation');
 }
