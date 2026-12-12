@@ -27,13 +27,14 @@ const report = {
   node:process.version,powerShell:env.HK_PS_VERSION,commands:[],excluded:[],verifiedFeatures:[],
   powershellSyntax:JSON.parse(read(path.join(output,'powershell.json'))),
 };
-fs.writeFileSync('windows/commit.txt',env.GITHUB_SHA+'\n');
-fs.writeFileSync('windows/branch.txt',env.GITHUB_REF_NAME+'\n');
+const rendererPath='payload/dist/meter-renderer.js';
+const originalRenderer=fs.readFileSync(rendererPath);
 function snapshot() {
   const lines = [
     '# Windows CI evidence',report.run,'','Commit '+report.commit+' on '+report.ref,
     report.image+' / '+report.platform+' / Node '+report.node+' / pwsh '+report.powerShell,
     '', 'This records command outcomes only. No Google sign-in or authenticated parity verdict.',
+    'Renderer in branch equals CI output · '+(report.rendererCurrent===true ? 'yes' : 'unconfirmed'),
     '', '| Attempt | Exit | Applicable TAP passes | Skips and TODOs | Result |','|---|---|---|---|---|',
   ];
   for (const check of report.powershellSyntax) lines.push('| '+check.script+' parser | — | — | — | '+(check.ok?'ok':'failed')+' |');
@@ -110,7 +111,13 @@ function run(id,args,{timeout=150000,plan,kind='tool',requiresBuild=false}={}) {
 }
 
 report.rendererBuilt = run('renderer',['scripts/build-renderer.js']);
-if (report.rendererBuilt) report.rendererSha256=createHash('sha256').update(fs.readFileSync('payload/dist/meter-renderer.js')).digest('hex');
+if (report.rendererBuilt) {
+  const generated=fs.readFileSync(rendererPath);
+  report.rendererSha256=createHash('sha256').update(generated).digest('hex');
+  report.rendererCurrent=originalRenderer.equals(generated);
+  require('./toolset').writeManifest(base,env.GITHUB_SHA,env.GITHUB_REF_NAME);
+  snapshot();
+}
 run('sync',['scripts/sync-python-patchers.js','--check']);
 for (const name of fs.readdirSync('windows').filter(n=>n.endsWith('.js')).sort()) {
   run('syntax-'+name,['--check','windows/'+name]);

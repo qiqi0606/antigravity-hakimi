@@ -78,7 +78,7 @@ function verify(root,id) {
   if (info.tree !== treeDigest(dir)) throw Error('Modified installation files');
   return info;
 }
-function stage(root,source) {
+function stage(root,source,toolRoot=path.resolve(__dirname,'..')) {
   if (!source || !path.isAbsolute(source)) throw Error('Provide an absolute trusted application directory');
   const src = fs.realpathSync(source);
   separate(src,root);
@@ -111,25 +111,19 @@ function stage(root,source) {
 
   // Keep the exact verified tooling with its version for updates after the checkout moves.
   const tools = path.join(dir,'hakimi-tools');
-  fs.mkdirSync(tools);
-  fs.mkdirSync(path.join(tools,'windows'));
-  fs.mkdirSync(path.join(tools,'scripts'));
-  fs.mkdirSync(path.join(tools,'payload'));
-  fs.mkdirSync(path.join(tools,'payload','dist'));
-  copyTree(path.resolve(__dirname,'../payload/dist'),path.join(tools,'payload','dist'));
-  for (const file of ['windows/deploy.js','windows/official.js','windows/cache.js','windows/desktop.ps1','windows/switch.js','windows/observe.js','windows/doctor.js','scripts/doctor.js','scripts/pack-hakimi-asar.js']) {
-    fs.copyFileSync(path.resolve(__dirname,'..',file),path.join(tools,file));
-  }
-  const stamp = path.join(__dirname,'commit.txt');
-  const revision = fs.existsSync(stamp) ? fs.readFileSync(stamp,'utf8').trim() : '';
-  if (/^[a-f0-9]{40}$/.test(revision)) fs.writeFileSync(path.join(tools,'windows','commit.txt'),revision);
-  const seal = sealTools(tools,process.execPath,revision);
-  const result = packHakimiAsar({srcAsar:dest,destAsar:packed,skipConfig:true,preserveOfficialBootstrap:true,windowsProfile:true,windowsToolSeal:seal});
+  const {revision,branch} = require('./toolset').copyTools(toolRoot,tools);
+  const seal = sealTools(tools,process.execPath,revision,branch);
+  // The running trusted packer treats downloaded modules as data. No program
+  // from the staged version runs before the user confirms the switch.
+  const result = packHakimiAsar({
+    srcAsar:dest,destAsar:packed,skipConfig:true,preserveOfficialBootstrap:true,windowsProfile:true,
+    windowsToolSeal:seal,payloadDistDir:path.join(tools,'payload','dist'),
+  });
   if (computeAsarHeaderSha256(packed) !== result.sha256 || digest(original)!==before) throw Error('Archive verification failed');
   fs.renameSync(packed,dest);
   const hashes = {[exe]:digest(path.join(dir,exe)),[archive]:digest(dest)};
   const info = { marker,id,version:pkg.version,sourceSha256:before,header:result.sha256,hashes,
-    revision, node:process.execPath,nodeHash:seal.nodeHash,toolsHash:seal.toolsHash,created:new Date().toISOString() };
+    revision,branch,node:process.execPath,nodeHash:seal.nodeHash,toolsHash:seal.toolsHash,created:new Date().toISOString() };
   info.tree = treeDigest(dir);
   atomic(path.join(dir,'hakimi-build.json'),info);
   fs.renameSync(dir,destDir);
@@ -203,13 +197,13 @@ function main(action,input,options={}) {
       const staged = readJson(path.join(root,'staged.json'));
       if (staged.base!==old.active || staged.id!==options.expectedStage) throw Error('Staged version changed');
     }
-    return mutate(root,stateFile,action,input,installing,old);
+    return mutate(root,stateFile,action,input,installing,old,options);
   });
 }
-function mutate(root,stateFile,action,input,installing,old) {
+function mutate(root,stateFile,action,input,installing,old,options) {
   const next = {...old};
   if (installing) {
-    const info = stage(root,input);
+    const info = stage(root,input,options.toolRoot);
     const {node, ...summary} = info;
     console.log(JSON.stringify(summary));
     if (action === 'stage') {

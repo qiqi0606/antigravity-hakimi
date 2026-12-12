@@ -7,3 +7,5 @@ tmp/
 node_modules/
 __pycache__/
 *.pyc
+/windows/toolset.json
+/artifacts/verify/ci/

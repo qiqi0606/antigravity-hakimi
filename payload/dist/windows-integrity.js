@@ -35,11 +35,11 @@ function treeDigest(dir,{excludeBuildMeta=true}={}) {
   return hash.digest('hex');
 }
 
-function sealTools(tools,node,revision) {
-  return {schema:1,revision,nodeHash:digest(node),toolsHash:treeDigest(tools,{excludeBuildMeta:false})};
+function sealTools(tools,node,revision,branch) {
+  return {schema:1,revision,branch,nodeHash:digest(node),toolsHash:treeDigest(tools,{excludeBuildMeta:false})};
 }
 function verifyWorker(dir,info,seal,script) {
-  if (!seal || seal.schema!==1 || seal.revision!==info.revision || seal.nodeHash!==info.nodeHash ||
+  if (!seal || seal.schema!==1 || seal.branch!==info.branch || seal.revision!==info.revision || seal.nodeHash!==info.nodeHash ||
       seal.toolsHash!==info.toolsHash || !['official.js','switch.js'].includes(script)) {
     throw Error('更新工具与运行版本不匹配');
   }

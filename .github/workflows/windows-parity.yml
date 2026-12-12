@@ -31,8 +31,16 @@ jobs:
         with:
           python-version: '3.12'
       - name: Build renderer and run regression suites
+        id: inspect
         shell: pwsh
         run: ./windows/verify.ps1
+      - name: Verify packaged Windows renderer matches the branch
+        if: steps.inspect.outputs.renderer_current == 'true'
+        shell: pwsh
+        run: |
+          git diff --exit-code --quiet HEAD -- payload/dist/meter-renderer.js
+          if ($LASTEXITCODE -ne 0) { throw 'Uncommitted renderer changes' }
+          node -e "require('./windows/toolset').verifyManifest(process.cwd())"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

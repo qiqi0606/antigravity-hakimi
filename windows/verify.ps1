@@ -24,3 +24,5 @@ if (Test-Path -LiteralPath $summary) {
     Get-Content -LiteralPath $summary | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8NoBOM
 }
 if ($exitCode -ne 0) { throw "Windows verification incomplete. See results.md and each suite log. Exit $exitCode" }
+$report = Get-Content -Raw -LiteralPath (Join-Path $dir.FullName 'commands.json') | ConvertFrom-Json
+if ($report.rendererCurrent -and $report.ok) { 'renderer_current=true' | Add-Content -LiteralPath $env:GITHUB_OUTPUT }

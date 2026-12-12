@@ -19,12 +19,15 @@ function parseOptions(args) {
     const key=args[i];
     if (key==='--cached') options.cached=true;
     else if (key==='--local') options.local=true;
+    else if (key==='--revision' && args[i+1]) options.revision=args[++i];
+    else if (key==='--branch' && args[i+1]) options.branch=args[++i];
     else if (key==='--base' && uuid.test(args[i+1])) options.expectedActive=args[++i];
     else if (key==='--target' && /^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(args[i+1])) options.target=args[++i];
     else if (key==='--sha512' && /^[A-Za-z0-9+/]{86}==$/.test(args[i+1])) options.sha512=args[++i];
     else throw Error('Invalid staging parameters');
   }
   if (options.local && (options.cached || options.sha512) || options.sha512 && !options.target) throw Error('Conflicting sources');
+  if (options.revision || options.branch) require('./toolset').identify(options.revision,options.branch);
   return options;
 }
 function temporary(root,prefix) {
@@ -78,6 +81,16 @@ async function chooseSource(options,cache,latest=feed.latest) {
 
 async function acquire(options={}) {
   if (process.platform!=='win32' || process.arch!=='x64') throw Error('Windows x64 required');
+  if (!options.revision) return prepareInstaller(options);
+  require('./toolset').identify(options.revision,options.branch);
+  const workspace=temporary(os.tmpdir(),'hakimi-update-');
+  try {
+    const toolRoot=path.join(workspace.dir,'verified');
+    await require('./source').fetchVerifiedSource(toolRoot,options.revision,options.branch,progress);
+    return await prepareInstaller({...options,toolRoot});
+  } finally { workspace.remove(); }
+}
+async function prepareInstaller(options) {
   const stage = source=>{
     progress('pack');
     return main('stage',source,options);
