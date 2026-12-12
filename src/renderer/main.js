@@ -2189,7 +2189,9 @@
       return {output,total};
     }
     for (const call of calls) {
-      if (call?.status !== 'final' || !call.callId) continue;
+      // Permanent schema errors must never poison the retry batch. The host
+      // independently applies this same check to every IPC submission.
+      if (call?.status !== 'final' || !__AGContextMeterCore.validWindowsReceiptId(call.callId)) continue;
       const current = score(call);
       const previous = queue.pending.get(call.callId)?.score || queue.accepted.get(call.callId);
       if (!previous || current.output > previous.output ||

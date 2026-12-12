@@ -102,9 +102,9 @@ function quotaInput(raw) {
 // A renderer cannot set an account, host, storage path or shared-home marker.
 function callInput(batch, remote) {
   if (!Array.isArray(batch)) throw Error('无效调用记录');
+  const {validWindowsReceiptId} = require('./meter-core');
   return batch.map(raw => {
-    if (!record(raw) || !text(raw.callId) || !raw.callId.trim() ||
-        Object.hasOwn(Object.prototype,raw.callId) || /transcript\.jsonl#/i.test(raw.callId) ||
+    if (!record(raw) || !validWindowsReceiptId(raw.callId) ||
         !['final','streaming'].includes(raw.status)) throw Error('无效调用记录');
     const call = strings(raw,['callId','cascadeId','model','modelKey','modelExactId','modelLabel',
       'effort','status','date','created_at','origin']);

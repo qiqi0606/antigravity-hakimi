@@ -2336,6 +2336,11 @@ test('isHydratedBackfill excludes bulk historical conversation replay from quota
           if (pollStep === 12) return {ok:true,data:{generatorMetadata:[makeRow('failed-on-old-page',7)]}};
           if (pollStep === 13) return {ok:true,data:{generatorMetadata:[makeRow('new-page',8)]}};
           if ([17,20].includes(pollStep)) return {ok:true,data:{generatorMetadata:[makeRow('previous-'+pollStep,6)]}};
+          if (pollStep===22) return {ok:true,data:{generatorMetadata:[makeRow('   ',2)]}};
+          if (pollStep===23) return {ok:true,data:{generatorMetadata:[
+            makeRow('__proto__',3),makeRow('healthy-1',8),makeRow('@windows-ssh:reserved',2)
+          ]}};
+          if (pollStep===24) return {ok:true,data:{generatorMetadata:[makeRow('healthy-2',9)]}};
           if (pollStep>=16) return {ok:true,data:{generatorMetadata:[]}};
           return {
             ok: true,
@@ -2435,6 +2440,10 @@ test('isHydratedBackfill excludes bulk historical conversation replay from quota
       transition({email:'third@example.invalid'});
       await poll(21);
       assert.deepEqual(recordedBatches.slice(13).map(batch=>batch[0].callId),['previous-17','previous-20']);
+      await poll(22);
+      await poll(23);
+      await poll(24);
+      assert.deepEqual(recordedBatches.slice(15).map(batch=>Array.from(batch,c=>c.callId)),[['healthy-1'],['healthy-2']]);
     } finally {
       Date.now = origNow;
     }

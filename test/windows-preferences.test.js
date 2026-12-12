@@ -142,6 +142,9 @@ test('Windows binds call receipts to the current document and live account witho
   assert.equal((await run(fake,{captureDocument:()=>()=>false})).ok,false);
   assert.equal((await run({...fake,callId:'__proto__'})).ok,false);
   assert.equal((await run({...fake,callId:'transcript.jsonl#1'})).ok,false);
+  for (const callId of ['   ','@windows-ssh:reserved','x'.repeat(1025)]) {
+    assert.equal((await run({...fake,callId})).ok,false);
+  }
   assert.equal(writes.length,4);
 });
 

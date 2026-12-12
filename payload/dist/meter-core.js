@@ -1080,6 +1080,12 @@
     return result;
   }
 
+  function validWindowsReceiptId(id) {
+    return typeof id === 'string' && id.length <= 1024 && !!id.trim() &&
+      !Object.hasOwn(Object.prototype, id) && !/transcript\.jsonl#/i.test(id) &&
+      !id.startsWith('@windows-ssh:');
+  }
+
   function parseGeneratorCall(row, cascadeId = null, source = 'desktop', options = {}) {
     if (!row || typeof row !== 'object') return null;
     const cm = row.chatModel || {};
@@ -1685,6 +1691,7 @@
     MAX_SPEED_SAMPLES_PER_MODEL,
     resolveEffectivePlanStatus,
     parseUserPlanStatus,
+    validWindowsReceiptId,
     parseGeneratorCall,
     extractModelString,
     normalizeTokenHistoryPayload,
