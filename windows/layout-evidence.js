@@ -9,7 +9,8 @@ const captures=[1,1.5,2].flatMap(scale=>['dashboard','menu'].map(scene=>({
 })));
 const checks=[
   'renderer','forkLabels','forkHit','forkEvents','forkCode','forkScene','placement','week','hour',
-  'defaultShare','remaining','collapse','singleRing','doubleRing','english','chinese','refresh',
+  'defaultShare','remaining','used','collapse','singleRing','restoreSingle','expandHours','doubleRing',
+  'restoreDouble','english','traditional','chinese','refresh',
   'compactEntry','menuEntry','menuHistory','ringOnly','widthRestore','directEntry','closeHistory',
   'light','dark','panel','history','daily','weekly','monthly','yearly','cum','topbar','card','unique','completed',
 ];

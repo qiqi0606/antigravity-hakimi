@@ -17,8 +17,18 @@
     if (!visible(node)) return false;
     const {left,top,right,bottom}=node.getBoundingClientRect();
     if (left<0 || top<0 || right>innerWidth || bottom>innerHeight) return false;
-    const root=node.getRootNode();
-    return node.contains(root.elementFromPoint((left+right)/2,(top+bottom)/2));
+    const x=(left+right)/2,y=(top+bottom)/2;
+    for (let target=node;target;) {
+      const root=target.getRootNode();
+      if (!target.contains(root.elementFromPoint(x,y))) return false;
+      target=root.host;
+    }
+    return true;
+  }
+  function press(node) {
+    if (!node || node.disabled || !hit(node)) return false;
+    node.click();
+    return true;
   }
   try {
     const api=globalThis.__AGContextMeter;
@@ -86,20 +96,29 @@
     checks.hour=before.progress5hValue===88 && before.show5hRow && before.state5h==='warn';
     checks.defaultShare=!before.localShareVisible;
     metrics.before=before.progressValue;
-    quota('display-mode').click();
-    checks.remaining=snapshot().progressValue===62 && snapshot().progress5hValue===12;
-    quota('display-mode').click();
-    quota('toggle-5h').click();
-    checks.collapse=!snapshot().show5hRow && snapshot().alertDot5hVisible;
-    quota('minimize').click();
-    checks.singleRing=snapshot().minimized && snapshot().dotVisible && !snapshot().dotInnerVisible;
-    quota('dot').click();
-    quota('toggle-5h').click();
-    quota('minimize').click();
-    checks.doubleRing=snapshot().dotVisible && snapshot().dotInnerVisible;
-    quota('dot').click();
+    const cardAction=id=>press(quota(id));
+    const stored=(name,value)=>localStorage.getItem('ag_quota_'+name)===value;
+    checks.remaining=cardAction('display-mode') && snapshot().progressValue===62 &&
+      snapshot().progress5hValue===12 && stored('display_mode','remaining');
+    checks.used=cardAction('display-mode') && snapshot().progressValue===38 &&
+      snapshot().progress5hValue===88 && stored('display_mode','used');
+    checks.collapse=cardAction('toggle-5h') && !snapshot().show5hRow && snapshot().alertDot5hVisible &&
+      !visible(quota('row-5h')) && visible(quota('5h-alert-dot')) && stored('show_5h','0');
+    checks.singleRing=cardAction('minimize') && snapshot().minimized && snapshot().dotVisible &&
+      !snapshot().dotInnerVisible && hit(quota('dot')) && stored('minimized','1');
+    checks.restoreSingle=cardAction('dot') && !snapshot().minimized && !snapshot().show5hRow &&
+      stored('minimized','0') && checkDock();
+    checks.expandHours=cardAction('toggle-5h') && visible(quota('row-5h')) &&
+      !snapshot().alertDot5hVisible && stored('show_5h','1');
+    checks.doubleRing=cardAction('minimize') && snapshot().dotVisible &&
+      snapshot().dotInnerVisible && hit(quota('dot'));
+    checks.restoreDouble=cardAction('dot') && !snapshot().minimized && snapshot().show5hRow &&
+      stored('minimized','0') && checkDock();
     await api.setPanelLanguage('en',{persist:false});
     checks.english=/week/i.test(snapshot().primaryTitle);
+    await api.setPanelLanguage('zh-TW',{persist:false});
+    checks.traditional=snapshot().primaryTitle==='本週' &&
+      quota('display-mode').getAttribute('aria-label')==='顯示剩餘額度';
     await api.setPanelLanguage('zh-CN',{persist:false});
     checks.chinese=snapshot().primaryTitle==='本周';
     const after=inject(.47);
@@ -109,12 +128,7 @@
     checks.light=api.theme()==='light';
     api.setTheme('dark');
     checks.dark=api.theme()==='dark';
-    const activate=id=>{
-      const node=top(id);
-      if (!node || node.disabled || !hit(node)) return false;
-      node.click();
-      return true;
-    };
+    const activate=id=>press(top(id));
     const layout=width=>api.setAvailableWidthForTest(width);
     checks.compactEntry=layout(250)==='compact' && hit(top('badge-tokens')) && !visible(top('badge-overflow'));
     checks.menuEntry=layout(180)==='minimal' && !visible(top('badge-tokens')) &&
