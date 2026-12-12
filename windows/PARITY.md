@@ -4,17 +4,17 @@
 
 | ID | 行为 | 基线 | Windows 入口 | 状态 | 证据 |
 |---|---|---|---|---|---|
-|APP-1|离线来源|build-hakimi.sh|windows/deploy.js|in_progress|源码 77d7f70，未运行验收|
-|APP-2|独立安装|build-hakimi.sh|windows/deploy.js|in_progress|源码 77d7f70，未运行验收|
-|APP-3|桌面入口|build-hakimi.sh|windows/deploy.js|in_progress|源码 77d7f70，未运行验收|
-|APP-4|启动|build-hakimi.sh|windows/deploy.js|in_progress|源码 77d7f70，未运行验收|
-|APP-5|退出|build-hakimi.sh|windows/deploy.js|in_progress|源码 77d7f70，未运行验收|
-|APP-6|恢复|build-hakimi.sh|windows/deploy.js|in_progress|源码 77d7f70，未运行验收|
-|APP-7|版本|build-hakimi.sh|windows/deploy.js|in_progress|源码 77d7f70，未运行验收|
-|APP-8|健康诊断|build-hakimi.sh|windows/deploy.js|in_progress|源码 77d7f70，未运行验收|
-|APP-9|卸载|build-hakimi.sh|windows/deploy.js|in_progress|源码 77d7f70，未运行验收|
-|APP-10|用户数据隔离|build-hakimi.sh|windows/deploy.js|in_progress|源码 77d7f70，未运行验收|
-|APP-11|DPI 与焦点|build-hakimi.sh|windows/deploy.js|in_progress|源码 77d7f70，未运行验收|
+|APP-1|离线来源|build-hakimi.sh|windows/deploy.js|in_progress|源码 911ef01，未运行验收|
+|APP-2|独立安装|build-hakimi.sh|windows/deploy.js|in_progress|源码 911ef01，未运行验收|
+|APP-3|桌面入口|build-hakimi.sh|windows/deploy.js|in_progress|源码 911ef01，未运行验收|
+|APP-4|启动|build-hakimi.sh|windows/deploy.js|in_progress|源码 911ef01，未运行验收|
+|APP-5|退出|build-hakimi.sh|windows/deploy.js|in_progress|源码 911ef01，未运行验收|
+|APP-6|恢复|build-hakimi.sh|windows/deploy.js|in_progress|源码 911ef01，未运行验收|
+|APP-7|版本|build-hakimi.sh|windows/deploy.js|in_progress|源码 911ef01，未运行验收|
+|APP-8|健康诊断|build-hakimi.sh|windows/deploy.js|in_progress|源码 911ef01，未运行验收|
+|APP-9|卸载|build-hakimi.sh|windows/deploy.js|in_progress|源码 911ef01，未运行验收|
+|APP-10|用户数据隔离|build-hakimi.sh|payload/dist/windows-profile.js|in_progress|源码 911ef01，未运行验收|
+|APP-11|DPI 与焦点|build-hakimi.sh|windows/deploy.js|in_progress|源码 911ef01，未运行验收|
 |TAB-1|默认关闭|payload/dist/hakimi-window-tabs.js|payload/dist/windows-tabs.js|in_progress|源码 b678303，未运行验收|
 |TAB-2|仅 SSH 合并|payload/dist/hakimi-window-tabs.js|payload/dist/windows-tabs.js|in_progress|源码 b678303，未运行验收|
 |TAB-3|全部合并|payload/dist/hakimi-window-tabs.js|payload/dist/windows-tabs.js|in_progress|源码 b678303，未运行验收|
@@ -73,8 +73,8 @@
 |MODEL-2|当前模型锁定|src/renderer/model-visibility.js|src/renderer/model-visibility.js|in_progress|源码 450fe4c，未运行验收|
 |MODEL-3|全部恢复|src/renderer/model-visibility.js|src/renderer/model-visibility.js|in_progress|源码 450fe4c，未运行验收|
 |MODEL-4|分组排序与分隔线|src/renderer/model-visibility.js|src/renderer/model-visibility.js|in_progress|源码 450fe4c，未运行验收|
-|FORK-1|对话分支|src/renderer/conversation-actions.js|src/renderer/conversation-actions.js|in_progress|源码 450fe4c，未运行验收|
-|FORK-2|消息分支|src/renderer/conversation-actions.js|src/renderer/conversation-actions.js|in_progress|源码 450fe4c，未运行验收|
+|FORK-1|对话分支|payload/dist/i18n/zh-CN.json|宿主原生交互，词库见 payload/dist/i18n/zh-CN.json|pending|源码 450fe4c，未运行验收|
+|FORK-2|消息分支|payload/dist/i18n/zh-CN.json|宿主原生交互，词库见 payload/dist/i18n/zh-CN.json|pending|源码 450fe4c，未运行验收|
 |SIDE-1|未读标记|src/renderer/side-question-unread.js|src/renderer/side-question-unread.js|in_progress|源码 450fe4c，未运行验收|
 |SIDE-2|已读清除|src/renderer/side-question-unread.js|src/renderer/side-question-unread.js|in_progress|源码 450fe4c，未运行验收|
 |UI-1|默认中文|payload/dist/hakimi-asar-packer.js|src/renderer/i18n.js|in_progress|源码 0a1bf12，未运行验收|
@@ -108,17 +108,160 @@
 |AUTH-3|账号管理|payload/dist/meter-account-switcher.js|payload/dist/meter-account-switcher.js|blocked|源码 450fe4c，未运行验收|
 |AUTH-4|冷切换|payload/dist/meter-account-switcher.js|payload/dist/meter-account-switcher.js|blocked|源码 450fe4c，未运行验收|
 |AUTH-5|失败恢复|payload/dist/meter-account-switcher.js|payload/dist/meter-account-switcher.js|blocked|源码 450fe4c，未运行验收|
-|UPDATE-1|官方源|payload/dist/hakimi-updater.js|payload/dist/windows-feed.js|in_progress|源码 2549908，未运行验收|
-|UPDATE-2|哈基米源|payload/dist/hakimi-updater.js|payload/dist/windows-feed.js|in_progress|源码 2549908，未运行验收|
-|UPDATE-3|兼容性|payload/dist/hakimi-updater.js|payload/dist/windows-feed.js|in_progress|源码 2549908，未运行验收|
-|UPDATE-4|进度|payload/dist/hakimi-updater.js|payload/dist/windows-feed.js|in_progress|源码 2549908，未运行验收|
-|UPDATE-5|提示|payload/dist/hakimi-updater.js|payload/dist/windows-feed.js|in_progress|源码 2549908，未运行验收|
-|UPDATE-6|校验|payload/dist/hakimi-updater.js|payload/dist/windows-feed.js|in_progress|源码 2549908，未运行验收|
-|UPDATE-7|冷替换|payload/dist/hakimi-updater.js|payload/dist/windows-feed.js|in_progress|源码 2549908，未运行验收|
-|UPDATE-8|故障恢复|payload/dist/hakimi-updater.js|payload/dist/windows-feed.js|in_progress|源码 2549908，未运行验收|
-|UPDATE-9|回滚|payload/dist/hakimi-updater.js|windows/deploy.js|in_progress|源码 2549908，未运行验收|
-|ACCESS-1|桌面地区限制|README.md|payload/dist/meter-main.js|blocked|源码 6e0d301，未运行验收|
-|ACCESS-2|Free-tier 限制|README.md|payload/dist/meter-main.js|blocked|源码 6e0d301，未运行验收|
-|ACCESS-3|CLI 配套|README.md|payload/dist/meter-main.js|blocked|源码 6e0d301，未运行验收|
-|ACCESS-4|VS Code 配套|README.md|payload/dist/meter-main.js|blocked|源码 6e0d301，未运行验收|
-|ACCESS-5|SSH 远端地区限制|README.md|payload/dist/meter-main.js|blocked|源码 6e0d301，未运行验收|
+|UPDATE-1|官方源|payload/dist/hakimi-updater.js|payload/dist/windows-update.js|in_progress|源码 ffcb90c，未运行验收|
+|UPDATE-2|哈基米源|payload/dist/hakimi-updater.js|payload/dist/windows-update.js|in_progress|源码 ffcb90c，未运行验收|
+|UPDATE-3|兼容性|payload/dist/hakimi-updater.js|payload/dist/windows-update.js|in_progress|源码 ffcb90c，未运行验收|
+|UPDATE-4|进度|payload/dist/hakimi-updater.js|payload/dist/windows-update.js|in_progress|源码 ffcb90c，未运行验收|
+|UPDATE-5|提示|payload/dist/hakimi-updater.js|payload/dist/windows-update.js|in_progress|源码 ffcb90c，未运行验收|
+|UPDATE-6|校验|payload/dist/hakimi-updater.js|payload/dist/windows-update.js|in_progress|源码 ffcb90c，未运行验收|
+|UPDATE-7|冷替换|payload/dist/hakimi-updater.js|payload/dist/windows-update.js|in_progress|源码 ffcb90c，未运行验收|
+|UPDATE-8|故障恢复|payload/dist/hakimi-updater.js|payload/dist/windows-update.js|in_progress|源码 ffcb90c，未运行验收|
+|UPDATE-9|回滚|payload/dist/hakimi-updater.js|windows/deploy.js|in_progress|源码 ffcb90c，未运行验收|
+|ACCESS-1|桌面地区限制|README.md / scripts / unlock|Windows 禁止应用服务限制修改|blocked|源码 6e0d301，未运行验收|
+|ACCESS-2|Free-tier 限制|README.md / scripts / unlock|Windows 禁止应用服务限制修改|blocked|源码 6e0d301，未运行验收|
+|ACCESS-3|CLI 配套|README.md / scripts / unlock|Windows 禁止应用服务限制修改|blocked|源码 6e0d301，未运行验收|
+|ACCESS-4|VS Code 配套|README.md / scripts / unlock|Windows 禁止应用服务限制修改|blocked|源码 6e0d301，未运行验收|
+|ACCESS-5|SSH 远端地区限制|README.md / scripts / unlock|Windows 禁止应用服务限制修改|blocked|源码 6e0d301，未运行验收|
+|ERR-1|上下文溢出|payload/dist/meter-core.js|payload/dist/meter-core.js|in_progress|源码 450fe4c，未运行验收|
+|ERR-2|额度耗尽|payload/dist/meter-core.js|payload/dist/meter-core.js|in_progress|源码 450fe4c，未运行验收|
+|ERR-3|频率限制|payload/dist/meter-core.js|payload/dist/meter-core.js|in_progress|源码 450fe4c，未运行验收|
+|ERR-4|主动取消|payload/dist/meter-core.js|payload/dist/meter-core.js|in_progress|源码 450fe4c，未运行验收|
+|ERR-5|身份验证|payload/dist/meter-core.js|payload/dist/meter-core.js|in_progress|源码 450fe4c，未运行验收|
+|ERR-6|服务不可用|payload/dist/meter-core.js|payload/dist/meter-core.js|in_progress|源码 450fe4c，未运行验收|
+|ERR-7|网络故障|payload/dist/meter-core.js|payload/dist/meter-core.js|in_progress|源码 450fe4c，未运行验收|
+|ERR-8|未知错误|payload/dist/meter-core.js|payload/dist/meter-core.js|in_progress|源码 450fe4c，未运行验收|
+|PREF-1|归档按钮默认显示与持久化|src/renderer/conversation-actions.js|src/renderer/conversation-actions.js|in_progress|源码 450fe4c，未运行验收|
+|PREF-2|置顶按钮默认显示与持久化|src/renderer/conversation-actions.js|src/renderer/conversation-actions.js|in_progress|源码 450fe4c，未运行验收|
+|THEME-1|浅色主题|src/renderer/colors.js|src/renderer/colors.js|in_progress|源码 450fe4c，未运行验收|
+|THEME-2|深色主题|src/renderer/colors.js|src/renderer/colors.js|in_progress|源码 450fe4c，未运行验收|
+|THEME-3|跟随宿主|src/renderer/colors.js|src/renderer/colors.js|in_progress|源码 450fe4c，未运行验收|
+|THEME-4|面板背景|src/renderer/colors.js|src/renderer/colors.js|in_progress|源码 450fe4c，未运行验收|
+|THEME-5|已用圆环颜色|src/renderer/colors.js|src/renderer/colors.js|in_progress|源码 450fe4c，未运行验收|
+|THEME-6|圆环轨道色|src/renderer/colors.js|src/renderer/colors.js|in_progress|源码 450fe4c，未运行验收|
+|THEME-7|上下文文字色|src/renderer/colors.js|src/renderer/colors.js|in_progress|源码 450fe4c，未运行验收|
+|THEME-8|速度文字色|src/renderer/colors.js|src/renderer/colors.js|in_progress|源码 450fe4c，未运行验收|
+|THEME-9|缓存文字色|src/renderer/colors.js|src/renderer/colors.js|in_progress|源码 450fe4c，未运行验收|
+|THEME-10|Token 总量色|src/renderer/colors.js|src/renderer/colors.js|in_progress|源码 450fe4c，未运行验收|
+|THEME-11|Token 强调色|src/renderer/colors.js|src/renderer/colors.js|in_progress|源码 450fe4c，未运行验收|
+|THEME-12|单独还原|src/renderer/colors.js|src/renderer/colors.js|in_progress|源码 450fe4c，未运行验收|
+|THEME-13|全部还原|src/renderer/colors.js|src/renderer/colors.js|in_progress|源码 450fe4c，未运行验收|
+|THEME-14|复制 HEX|src/renderer/colors.js|src/renderer/colors.js|in_progress|源码 450fe4c，未运行验收|
+|THEME-15|复制 RGB|src/renderer/colors.js|src/renderer/colors.js|in_progress|源码 450fe4c，未运行验收|
+|THEME-16|复制 HSL|src/renderer/colors.js|src/renderer/colors.js|in_progress|源码 450fe4c，未运行验收|
+|THEME-17|热力图等级 0–4|src/renderer/colors.js|src/renderer/colors.js|in_progress|源码 450fe4c，未运行验收|
+|THEME-18|热力图低高端点|src/renderer/colors.js|src/renderer/colors.js|in_progress|源码 450fe4c，未运行验收|
+|THEME-19|热力图预设|src/renderer/colors.js|src/renderer/colors.js|in_progress|源码 450fe4c，未运行验收|
+|THEME-20|重置等级|src/renderer/colors.js|src/renderer/colors.js|in_progress|源码 450fe4c，未运行验收|
+|SIDE-3|仅主会话蓝点|src/renderer/side-question-unread.js|src/renderer/side-question-unread.js|in_progress|源码 450fe4c，未运行验收|
+|SIDE-4|仅旁路紫环|src/renderer/side-question-unread.js|src/renderer/side-question-unread.js|in_progress|源码 450fe4c，未运行验收|
+|SIDE-5|同时完成同心环|src/renderer/side-question-unread.js|src/renderer/side-question-unread.js|in_progress|源码 450fe4c，未运行验收|
+|SIDE-6|主运行中旁路完成|src/renderer/side-question-unread.js|src/renderer/side-question-unread.js|in_progress|源码 450fe4c，未运行验收|
+|SIDE-7|旁路运行中旋转环|src/renderer/side-question-unread.js|src/renderer/side-question-unread.js|in_progress|源码 450fe4c，未运行验收|
+|SIDE-8|悬浮直达|src/renderer/side-question-unread.js|src/renderer/side-question-unread.js|in_progress|源码 450fe4c，未运行验收|
+|SIDE-9|折叠 AuxPane 提示|src/renderer/side-question-unread.js|src/renderer/side-question-unread.js|in_progress|源码 450fe4c，未运行验收|
+|SIDE-10|窗口聚焦且对应标签可见才清除|src/renderer/side-question-unread.js|src/renderer/side-question-unread.js|in_progress|源码 450fe4c，未运行验收|
+|SIDE-11|长任务保持与空闲释放|src/renderer/side-question-unread.js|src/renderer/side-question-unread.js|in_progress|源码 450fe4c，未运行验收|
+|MODEL-5|隐藏模型跳过快捷轮换|src/renderer/model-visibility.js|src/renderer/model-visibility.js|in_progress|源码 450fe4c，未运行验收|
+|MODEL-6|隐藏模型保留直达预设|src/renderer/model-visibility.js|src/renderer/model-visibility.js|in_progress|源码 450fe4c，未运行验收|
+|MODEL-7|自动折叠空组与重复分隔线|src/renderer/model-visibility.js|src/renderer/model-visibility.js|in_progress|源码 450fe4c，未运行验收|
+|CARD-13|默认展开 5h|src/renderer/model-quota.js|src/renderer/model-quota.js|in_progress|源码 2498da3，未运行验收|
+|CARD-14|默认显示已用|src/renderer/model-quota.js|src/renderer/model-quota.js|in_progress|源码 2498da3，未运行验收|
+|CARD-15|默认不最小化|src/renderer/model-quota.js|src/renderer/model-quota.js|in_progress|源码 2498da3，未运行验收|
+|CARD-16|单环回退|src/renderer/model-quota.js|src/renderer/model-quota.js|in_progress|源码 2498da3，未运行验收|
+|CARD-17|手动最小化记忆|src/renderer/model-quota.js|src/renderer/model-quota.js|in_progress|源码 2498da3，未运行验收|
+|CARD-18|关闭快捷键弹层 Escape|src/renderer/model-quota.js|src/renderer/model-quota.js|in_progress|源码 2498da3，未运行验收|
+|CARD-19|effortUp|src/renderer/model-quota.js|src/renderer/model-quota.js|in_progress|源码 2498da3，未运行验收|
+|CARD-20|effortDown|src/renderer/model-quota.js|src/renderer/model-quota.js|in_progress|源码 2498da3，未运行验收|
+|CARD-21|effortCycle|src/renderer/model-quota.js|src/renderer/model-quota.js|in_progress|源码 2498da3，未运行验收|
+|CARD-22|modelNext|src/renderer/model-quota.js|src/renderer/model-quota.js|in_progress|源码 2498da3，未运行验收|
+|CARD-23|modelPrev|src/renderer/model-quota.js|src/renderer/model-quota.js|in_progress|源码 2498da3，未运行验收|
+|CARD-24|快捷键冲突|src/renderer/model-quota.js|src/renderer/model-quota.js|in_progress|源码 2498da3，未运行验收|
+|CARD-25|移除直达预设|src/renderer/model-quota.js|src/renderer/model-quota.js|in_progress|源码 2498da3，未运行验收|
+|CYCLE-10|排除 5h|payload/dist/meter-quota-cycle.js|src/renderer/quota-cycle.js|in_progress|源码 450fe4c，未运行验收|
+|CYCLE-11|自然到期|payload/dist/meter-quota-cycle.js|src/renderer/quota-cycle.js|in_progress|源码 450fe4c，未运行验收|
+|CYCLE-12|resetTime 跳变超过 10 分钟|payload/dist/meter-quota-cycle.js|src/renderer/quota-cycle.js|in_progress|源码 450fe4c，未运行验收|
+|CYCLE-13|回满反弹至少 10%|payload/dist/meter-quota-cycle.js|src/renderer/quota-cycle.js|in_progress|源码 450fe4c，未运行验收|
+|CYCLE-14|默认告警 50%|payload/dist/meter-quota-cycle.js|src/renderer/quota-cycle.js|in_progress|源码 450fe4c，未运行验收|
+|CYCLE-15|手填校准|payload/dist/meter-quota-cycle.js|src/renderer/quota-cycle.js|in_progress|源码 450fe4c，未运行验收|
+|CYCLE-16|单人校准|payload/dist/meter-quota-cycle.js|src/renderer/quota-cycle.js|in_progress|源码 450fe4c，未运行验收|
+|CYCLE-17|重置权重|payload/dist/meter-quota-cycle.js|src/renderer/quota-cycle.js|in_progress|源码 450fe4c，未运行验收|
+|CYCLE-18|保存权重|payload/dist/meter-quota-cycle.js|src/renderer/quota-cycle.js|in_progress|源码 450fe4c，未运行验收|
+|CYCLE-19|本机与 SSH 跨账号排除|payload/dist/meter-quota-cycle.js|src/renderer/quota-cycle.js|in_progress|源码 450fe4c，未运行验收|
+|CYCLE-20|本机与 SSH 同源一对一去重|payload/dist/meter-quota-cycle.js|src/renderer/quota-cycle.js|in_progress|源码 450fe4c，未运行验收|
+|DATA-10|桌面输入输出缓存|payload/dist/meter-collector.js|payload/dist/meter-collector.js|in_progress|源码 450fe4c，未运行验收|
+|DATA-11|CLI 输入输出缓存|payload/dist/meter-collector.js|payload/dist/meter-collector.js|in_progress|源码 450fe4c，未运行验收|
+|DATA-12|SSH 输入输出缓存|payload/dist/meter-collector.js|payload/dist/meter-collector.js|in_progress|源码 450fe4c，未运行验收|
+|DATA-13|来源全部|payload/dist/meter-collector.js|payload/dist/meter-collector.js|in_progress|源码 450fe4c，未运行验收|
+|DATA-14|输出速度中位数|payload/dist/meter-collector.js|payload/dist/meter-collector.js|in_progress|源码 450fe4c，未运行验收|
+|DATA-15|Ultra 5x 与 20x 区分|payload/dist/meter-collector.js|payload/dist/meter-collector.js|in_progress|源码 450fe4c，未运行验收|
+|DATA-16|Prompt 配额池|payload/dist/meter-collector.js|payload/dist/meter-collector.js|in_progress|源码 450fe4c，未运行验收|
+|DATA-17|Flow 配额池|payload/dist/meter-collector.js|payload/dist/meter-collector.js|in_progress|源码 450fe4c，未运行验收|
+|DATA-18|归档元数据 60 秒缓存|payload/dist/meter-collector.js|payload/dist/meter-collector.js|in_progress|源码 450fe4c，未运行验收|
+|METER-9|HTTP localhost 主框架|src/renderer/main.js|src/renderer/main.js|in_progress|源码 2498da3，未运行验收|
+|METER-10|HTTPS 回环主框架|src/renderer/main.js|src/renderer/main.js|in_progress|源码 2498da3，未运行验收|
+|METER-11|非回环拒绝|src/renderer/main.js|src/renderer/main.js|in_progress|源码 2498da3，未运行验收|
+|METER-12|窗口控制区 DPI 留白|src/renderer/main.js|src/renderer/main.js|in_progress|源码 2498da3，未运行验收|
+|METER-13|冷启动缓存提示|src/renderer/main.js|src/renderer/main.js|in_progress|源码 2498da3，未运行验收|
+|METER-14|多轮缓存失效告警|src/renderer/main.js|src/renderer/main.js|in_progress|源码 2498da3，未运行验收|
+|METER-15|四维缓存速览|src/renderer/main.js|src/renderer/main.js|in_progress|源码 2498da3，未运行验收|
+|METER-16|压缩异常处理|src/renderer/main.js|src/renderer/main.js|in_progress|源码 2498da3，未运行验收|
+|FILE-8|中文空格 file URI|payload/dist/meter-file-actions.js|payload/dist/meter-file-actions.js|in_progress|源码 bb3d005，未运行验收|
+|FILE-9|工作区相对路径|payload/dist/meter-file-actions.js|payload/dist/meter-file-actions.js|in_progress|源码 bb3d005，未运行验收|
+|FILE-10|用户主目录|payload/dist/meter-file-actions.js|payload/dist/meter-file-actions.js|in_progress|源码 bb3d005，未运行验收|
+|FILE-11|删除后定位父目录|payload/dist/meter-file-actions.js|payload/dist/meter-file-actions.js|in_progress|源码 bb3d005，未运行验收|
+|FILE-12|复制路径|payload/dist/meter-file-actions.js|payload/dist/meter-file-actions.js|in_progress|源码 bb3d005，未运行验收|
+|FILE-13|危险默认打开拦截|payload/dist/meter-file-actions.js|payload/dist/meter-file-actions.js|in_progress|源码 bb3d005，未运行验收|
+|FILE-14|排除网页、图片和编辑器|payload/dist/meter-file-actions.js|payload/dist/meter-file-actions.js|in_progress|源码 bb3d005，未运行验收|
+|FILE-15|远端禁用本地动作|payload/dist/meter-file-actions.js|payload/dist/meter-file-actions.js|in_progress|源码 bb3d005，未运行验收|
+|RUN-7|工作区缓存 15 秒|payload/dist/meter-shell-runner.js|payload/dist/meter-shell-runner.js|in_progress|源码 f577a62，未运行验收|
+|RUN-8|每窗并发上限 8|payload/dist/meter-shell-runner.js|payload/dist/meter-shell-runner.js|in_progress|源码 f577a62，未运行验收|
+|RUN-9|命令上限 64 KiB|payload/dist/meter-shell-runner.js|payload/dist/meter-shell-runner.js|in_progress|源码 f577a62，未运行验收|
+|RUN-10|输出上限 256 KiB|payload/dist/meter-shell-runner.js|payload/dist/meter-shell-runner.js|in_progress|源码 f577a62，未运行验收|
+|RUN-11|超时 10 分钟|payload/dist/meter-shell-runner.js|payload/dist/meter-shell-runner.js|in_progress|源码 f577a62，未运行验收|
+|RUN-12|关闭窗口清理|payload/dist/meter-shell-runner.js|payload/dist/meter-shell-runner.js|in_progress|源码 f577a62，未运行验收|
+|RUN-13|跨窗口停止拒绝|payload/dist/meter-shell-runner.js|payload/dist/meter-shell-runner.js|in_progress|源码 f577a62，未运行验收|
+|RUN-14|外部终端重启分流|payload/dist/meter-shell-runner.js|payload/dist/meter-shell-runner.js|in_progress|源码 f577a62，未运行验收|
+|RUN-15|ANSI 清理|payload/dist/meter-shell-runner.js|payload/dist/meter-shell-runner.js|in_progress|源码 f577a62，未运行验收|
+|RUN-16|远端禁用运行|payload/dist/meter-shell-runner.js|payload/dist/meter-shell-runner.js|in_progress|源码 f577a62，未运行验收|
+|UPDATE-10|初始 12 秒与每小时检查|payload/dist/hakimi-updater.js|payload/dist/windows-update.js|in_progress|源码 ffcb90c，未运行验收|
+|UPDATE-11|仅官方更新提示偏好|payload/dist/hakimi-updater.js|payload/dist/windows-update.js|in_progress|源码 ffcb90c，未运行验收|
+|UPDATE-12|复制不兼容诊断|payload/dist/hakimi-updater.js|payload/dist/windows-update.js|in_progress|源码 ffcb90c，未运行验收|
+|UPDATE-13|手动检查|payload/dist/hakimi-updater.js|payload/dist/windows-update.js|in_progress|源码 ffcb90c，未运行验收|
+|UPDATE-14|强制同步|payload/dist/hakimi-updater.js|未实现或缺少接口确认|pending|源码 ffcb90c，未运行验收|
+|UPDATE-15|单槽缓存|payload/dist/hakimi-updater.js|payload/dist/windows-update.js|in_progress|源码 ffcb90c，未运行验收|
+|UPDATE-16|校验失败保留旧版|payload/dist/hakimi-updater.js|payload/dist/windows-update.js|in_progress|源码 ffcb90c，未运行验收|
+|UPDATE-17|占用时不强杀|payload/dist/hakimi-updater.js|payload/dist/windows-update.js|in_progress|源码 ffcb90c，未运行验收|
+|UPDATE-18|启动后过早退出恢复|payload/dist/hakimi-updater.js|payload/dist/windows-update.js|in_progress|源码 ffcb90c，未运行验收|
+|TAB-6|Ctrl+Tab|payload/dist/hakimi-window-tabs.js|payload/dist/windows-tabs.js|in_progress|源码 b678303，未运行验收|
+|TAB-7|Ctrl+Shift+Tab|payload/dist/hakimi-window-tabs.js|payload/dist/windows-tabs.js|in_progress|源码 b678303，未运行验收|
+|TAB-8|拖出拆分|payload/dist/hakimi-window-tabs.js|payload/dist/windows-tabs.js|in_progress|源码 b678303，未运行验收|
+|TAB-9|单标签关闭|payload/dist/hakimi-window-tabs.js|payload/dist/windows-tabs.js|in_progress|源码 b678303，未运行验收|
+|TAB-10|关闭 SSH 断连|payload/dist/hakimi-window-tabs.js|payload/dist/windows-tabs.js|in_progress|源码 b678303，未运行验收|
+|TAB-11|标签栏默认常驻|payload/dist/hakimi-window-tabs.js|payload/dist/windows-tabs.js|in_progress|源码 b678303，未运行验收|
+|ICON-4|拖入图片|payload/dist/hakimi-icon-manager.js|payload/dist/windows-icon.js|in_progress|源码 0a1bf12，未运行验收|
+|ICON-5|文件选择|payload/dist/hakimi-icon-manager.js|payload/dist/windows-icon.js|in_progress|源码 0a1bf12，未运行验收|
+|ICON-6|圆角留白|payload/dist/hakimi-icon-manager.js|payload/dist/windows-icon.js|in_progress|源码 0a1bf12，未运行验收|
+|ICON-7|原图模式|payload/dist/hakimi-icon-manager.js|payload/dist/windows-icon.js|in_progress|源码 0a1bf12，未运行验收|
+|ICON-8|取消选择|payload/dist/hakimi-icon-manager.js|payload/dist/windows-icon.js|in_progress|源码 0a1bf12，未运行验收|
+|ICON-9|WebP 与 HEIC|payload/dist/hakimi-icon-manager.js|未实现或缺少接口确认|pending|源码 0a1bf12，未运行验收|
+|ICON-10|ICNS 来源|payload/dist/hakimi-icon-manager.js|未实现或缺少接口确认|pending|源码 0a1bf12，未运行验收|
+|AUTH-6|保存当前账号|payload/dist/meter-account-switcher.js|payload/dist/meter-account-switcher.js|blocked|源码 450fe4c，未运行验收|
+|AUTH-7|新增账号|payload/dist/meter-account-switcher.js|payload/dist/meter-account-switcher.js|blocked|源码 450fe4c，未运行验收|
+|AUTH-8|取消新增|payload/dist/meter-account-switcher.js|payload/dist/meter-account-switcher.js|blocked|源码 450fe4c，未运行验收|
+|AUTH-9|刷新|payload/dist/meter-account-switcher.js|payload/dist/meter-account-switcher.js|blocked|源码 450fe4c，未运行验收|
+|AUTH-10|改名|payload/dist/meter-account-switcher.js|payload/dist/meter-account-switcher.js|blocked|源码 450fe4c，未运行验收|
+|AUTH-11|删除|payload/dist/meter-account-switcher.js|payload/dist/meter-account-switcher.js|blocked|源码 450fe4c，未运行验收|
+|AUTH-12|远端账号切换|payload/dist/meter-account-switcher.js|payload/dist/meter-account-switcher.js|blocked|源码 450fe4c，未运行验收|
+|AUTH-13|跨账号错配保护|payload/dist/meter-account-switcher.js|payload/dist/meter-account-switcher.js|blocked|源码 450fe4c，未运行验收|
+|SSH-5|Linux x64 连接|payload/dist/meter-ssh.js|payload/dist/meter-ssh.js|in_progress|源码 6e0d301，未运行验收|
+|SSH-6|Linux arm64 连接|payload/dist/meter-ssh.js|payload/dist/meter-ssh.js|in_progress|源码 6e0d301，未运行验收|
+|SSH-7|Darwin 已有会话附着|payload/dist/meter-ssh.js|未实现或缺少接口确认|pending|源码 6e0d301，未运行验收|
+|SSH-8|独立 SOCKS 会话|payload/dist/meter-ssh.js|payload/dist/meter-ssh.js|in_progress|源码 6e0d301，未运行验收|
+|SSH-9|远端中文|payload/dist/meter-ssh.js|payload/dist/meter-ssh.js|in_progress|源码 6e0d301，未运行验收|
+|SSH-10|远端计量器|payload/dist/meter-ssh.js|payload/dist/meter-ssh.js|in_progress|源码 6e0d301，未运行验收|
+|SSH-11|断开后清理|payload/dist/meter-ssh.js|payload/dist/meter-ssh.js|in_progress|源码 6e0d301，未运行验收|
+|FORK-3|当前文件夹|payload/dist/i18n/zh-CN.json|宿主原生交互，词库见 payload/dist/i18n/zh-CN.json|pending|源码 450fe4c，未运行验收|
+|FORK-4|当前工作区|payload/dist/i18n/zh-CN.json|宿主原生交互，词库见 payload/dist/i18n/zh-CN.json|pending|源码 450fe4c，未运行验收|
+|FORK-5|新工作区|payload/dist/i18n/zh-CN.json|宿主原生交互，词库见 payload/dist/i18n/zh-CN.json|pending|源码 450fe4c，未运行验收|
+|FORK-6|新 Git Worktree|payload/dist/i18n/zh-CN.json|宿主原生交互，词库见 payload/dist/i18n/zh-CN.json|pending|源码 450fe4c，未运行验收|
+|FORK-7|共享工作区|payload/dist/i18n/zh-CN.json|宿主原生交互，词库见 payload/dist/i18n/zh-CN.json|pending|源码 450fe4c，未运行验收|

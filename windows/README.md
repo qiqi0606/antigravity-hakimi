@@ -11,7 +11,11 @@
 - 安装使用 `node windows/deploy.js activate <版本ID>`，或使用 `node windows/deploy.js install "D:\Trusted Source\Antigravity"` 一次执行离线准备和激活。双击桌面“哈基米”快捷方式启动。程序版本在 LocalAppData 的 HakimiDesktop，Electron 参数指向 HakimiProfile。内置服务是否遵守独立资料目录尚待核对。
 - 诊断使用 `node windows/deploy.js doctor`，核对当前 EXE 和 ASAR 摘要。运行时异常请先正常退出，使用 `node windows/deploy.js rollback` 切回上一次激活的版本。首次安装没有上一个版本。遇到文件占用不强杀进程。
 - 换图标使用配置页，或 `node windows/deploy.js icon "D:\Images\app.ico"`，还原使用 `node windows/deploy.js icon default`。
-- `node windows/deploy.js uninstall` 解除激活并移除受管快捷方式，保留版本和数据以便回滚。尚未实现全量清理。
+- `node windows/deploy.js uninstall` 解除激活并移除受管快捷方式，保留版本和数据以便回滚。确认不再需要该版本后，在完全退出应用的情况下使用 `node windows/deploy.js remove-version <版本ID>`。只有非活动且目录摘要一致的版本可删除，任何额外文件均会导致拒绝。不会清除配置、账号或下载缓存。
+
+## 更新边界
+官方源通过签名与摘要验证后使用当前工具暂存。应用内确认后，独立进程最多等待 90 秒正常退出，再切换快捷方式并启动。若新进程 10 秒内退出，尝试恢复前版。无法退出时不会强杀。打开新版本前应保留旧版以便回退。
+哈基米更新检查目标为个人 fork 的 windows-parity。新提交需用相应已通过 CI 的工具执行 stage。当前客户端不会自动运行远程源码。更新依赖构建时的 Node 路径和文件摘要保持一致。
 
 ## 参考仓核对
 下表为只读源码参考，均未运行或复制发布包。前三个仓库的 package.json 均声明 MIT 和 1.0.0，未据此推定 Google 程序文件可分发。
