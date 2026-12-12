@@ -1313,6 +1313,19 @@
 
   function t(key, vars = null) {
     if (typeof navigator !== 'undefined' && /Win/i.test(navigator.platform)) {
+      if (key.startsWith('icon.')) {
+        const messages = {
+          'icon.card.desc':['选择 PNG 或 JPEG 图片，预览后应用到窗口和桌面快捷方式。','Preview a PNG or JPEG for windows and the desktop shortcut.'],
+          'icon.maskLabel':['添加圆角和留白','Add rounded corners and padding'],
+          'icon.btn.apply':['应用图标','Apply icon'],
+          'icon.modal.applyTitle':['替换图标','Replace icon'],
+          'icon.modal.applyBody':['更新窗口和桌面快捷方式图标？','Change the window and shortcut icon?'],
+          'icon.modal.restoreTitle':['恢复默认图标','Restore default icon'],
+          'icon.modal.restoreBody':['恢复窗口和桌面快捷方式图标？','Restore the window and shortcut icon?'],
+          'icon.modal.staging':['正在更新图标…','Updating icon…'],
+        };
+        if (messages[key]) return messages[key][currentPanelLanguage === 'en' ? 1 : 0];
+      }
       if (key === 'windowTabs.title') return currentPanelLanguage === 'en' ? 'Window Tabs' : '窗口标签页';
       if (key === 'windowTabs.desc') return currentPanelLanguage === 'en'
         ? 'Switch grouped windows with Ctrl+Tab. Drag the active tab out to detach it.'

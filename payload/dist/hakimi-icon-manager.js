@@ -887,6 +887,7 @@ function readCurrentIconDataUrl(targetAppPath) {
 
 function getIconStatus(options = {}) {
   const plat = options.platform || process.platform;
+  if (plat === 'win32') return require('./windows-icon').status();
   if (plat !== 'darwin') {
     return {
       ok: true,
@@ -1238,6 +1239,7 @@ function runIconWorkerAction(action, spec, options = {}) {
 
 async function previewCustomIcon(payload = {}, options = {}) {
   const plat = options.platform || process.platform;
+  if (plat === 'win32') return require('./windows-icon').render(payload).preview;
   if (plat !== 'darwin') {
     return { ok: false, supported: false, error: '应用内换图标目前仅支持 macOS 哈基米.app' };
   }
@@ -1263,7 +1265,7 @@ async function previewCustomIcon(payload = {}, options = {}) {
 
 async function pickIconFileDialog(targetWin = null, options = {}) {
   const plat = options.platform || process.platform;
-  if (plat !== 'darwin') {
+  if (plat !== 'darwin' && plat !== 'win32') {
     return { ok: false, supported: false, error: '应用内换图标目前仅支持 macOS 哈基米.app' };
   }
   const electron = options.electronOverride || resolveElectron();
@@ -1275,7 +1277,7 @@ async function pickIconFileDialog(targetWin = null, options = {}) {
     buttonLabel: '选择图标',
     properties: ['openFile'],
     filters: [
-      { name: '图标与图片', extensions: SUPPORTED_ICON_EXTENSIONS },
+      { name: '图标与图片', extensions: plat === 'win32' ? ['png','jpg','jpeg'] : SUPPORTED_ICON_EXTENSIONS },
     ],
   };
   const result =
@@ -1290,6 +1292,7 @@ async function pickIconFileDialog(targetWin = null, options = {}) {
 
 async function executeInAppIconSwap(mode, payload = {}, options = {}) {
   const plat = options.platform || process.platform;
+  if (plat === 'win32') return require('./windows-icon').apply(mode,payload);
   if (plat !== 'darwin') {
     return { ok: false, supported: false, error: '应用内换图标目前仅支持 macOS 哈基米.app' };
   }

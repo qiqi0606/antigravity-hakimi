@@ -878,6 +878,9 @@ exports.installContextMeter = function (win) {
   if (!boundWindows.has(win)) {
     boundWindows.add(win);
     if (process.platform === 'win32') {
+      try { require('./windows-icon').restoreWindow(win); } catch {}
+    }
+    if (process.platform === 'win32') {
       try {
         if (typeof win.setMenuBarVisibility === 'function') win.setMenuBarVisibility(false);
         win.autoHideMenuBar = true;

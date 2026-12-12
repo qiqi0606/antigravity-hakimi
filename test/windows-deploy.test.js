@@ -16,3 +16,12 @@ test('Windows official guards handle case and directory boundaries', {skip:proce
     assert.ok(require('../payload/dist/meter-account-cold-helper').isOfficialAntigravityBundle(p));
   }
 });
+test('ICO directory points to the single 256px PNG frame', () => {
+  const png = Buffer.from([137,80,78,71,13,10,26,10]);
+  const ico = require('../payload/dist/windows-icon').toIco(png);
+  assert.equal(ico.readUInt16LE(2),1);
+  assert.equal(ico.readUInt16LE(4),1);
+  assert.equal(ico.readUInt16LE(6),0);
+  assert.equal(ico.readUInt32LE(14),png.length);
+  assert.deepEqual(ico.subarray(ico.readUInt32LE(18)),png);
+});

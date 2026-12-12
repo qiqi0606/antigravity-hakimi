@@ -1671,6 +1671,15 @@
           ? { inputPath: pendingIconFilePath, rawIcon: pendingIconRawMode }
           : {};
       const res = await invokeFn(payload);
+      if (res?.ok && res.applied) {
+        isHakimiIconApplyBusy = false;
+        if (btnModalIconConfirm) btnModalIconConfirm.disabled = false;
+        if (btnModalIconCancel) btnModalIconCancel.disabled = false;
+        closeHakimiIconModal();
+        clearPendingHakimiIcon();
+        await refreshHakimiIconStatus();
+        return;
+      }
       if (res && res.ok && res.coldSwapping) {
         if (modalIconFeedback) {
           modalIconFeedback.textContent = t('icon.modal.swapping');
