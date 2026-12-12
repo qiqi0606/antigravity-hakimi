@@ -10,7 +10,11 @@ test('reject traversal and overlapping installation directories', () => {
   separate('app','app2');
 });
 test('Windows official guards handle case and directory boundaries', {skip:process.platform !== 'win32'}, () => {
-  for (const p of ['C:\\Programs\\ANTIGRAVITY\\resources\\app.asar','C:\\Apps\\Google Antigravity\\resources']) {
+  for (const p of [
+    'C:\\Programs\\ANTIGRAVITY\\resources\\app.asar','C:\\Apps\\Google Antigravity\\resources',
+    '/Applications/Antigravity.app','/Applications/Antigravity.app.orig',
+    'C:\\中文 空格\\ANTIGRAVITY.APP.ORIG\\Contents','C:\\Apps\\Antigravity. \\resources',
+  ]) {
     assert.throws(() => guard(p), /official/i);
     assert.ok(require('../payload/dist/hakimi-upgrade-helper').isOfficialAntigravityBundle(p));
     assert.ok(require('../payload/dist/meter-account-cold-helper').isOfficialAntigravityBundle(p));

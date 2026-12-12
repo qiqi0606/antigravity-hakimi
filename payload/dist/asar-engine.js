@@ -47,7 +47,7 @@ function matchesOfficialBundlePath(candidatePath) {
     return true;
   }
   const parts = normalized.split(/[\\/]/).filter(Boolean);
-  if (process.platform === 'win32' && parts.some(part => /^(?:google )?antigravity(?:\.exe|\.orig)?$/i.test(part))) return true;
+  if (process.platform === 'win32' && parts.some(part => /^(?:google )?antigravity(?:\.exe|\.app)?(?:\.orig)?$/i.test(part.replace(/[ .]+$/, '')))) return true;
   for (const part of parts) {
     if (OFFICIAL_ANTIGRAVITY_NAMES.has(part)) return true;
   }

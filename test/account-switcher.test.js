@@ -553,7 +553,7 @@ test('executeColdAccountJob enforces exit barrier, swaps Keychain with auto-back
     // Relaunch invoked /usr/bin/open -n with stripped Electron env vars
     assert.equal(relaunches.length, 1);
     assert.equal(relaunches[0].bin, '/usr/bin/open');
-    assert.deepEqual(relaunches[0].args, ['-n', '/Applications/哈基米.app']);
+    assert.deepEqual(relaunches[0].args, ['-n', path.resolve('/Applications/哈基米.app')]);
     for (const k of coldHelper.RELAUNCH_STRIP_ENV_KEYS) {
       assert.equal(Object.prototype.hasOwnProperty.call(relaunches[0].opts.env, k), false, `env should strip ${k}`);
     }

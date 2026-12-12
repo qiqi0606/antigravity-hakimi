@@ -105,12 +105,20 @@ function isOfficialAntigravityBundle(targetPath) {
   if (!targetPath || typeof targetPath !== 'string') return false;
   const resolved = path.resolve(targetPath);
   const candidates = [resolved];
-  try {
-    candidates.push(fs.realpathSync(resolved));
-  } catch {}
+  let candidate = resolved;
+  for (;;) {
+    try {
+      candidates.push(fs.realpathSync(candidate));
+      break;
+    } catch {
+      const parent = path.dirname(candidate);
+      if (process.platform !== 'win32' || parent === candidate) break;
+      candidate = parent;
+    }
+  }
   for (const p of candidates) {
     if (process.platform === 'win32' && p.split(/[\\/]/).some(part =>
-      /^(?:google )?antigravity(?:\.exe|\.orig)?$/i.test(part))) return true;
+      /^(?:google )?antigravity(?:\.exe|\.app)?(?:\.orig)?$/i.test(part.replace(/[ .]+$/, '')))) return true;
     const clean = p.replace(/\/+$/, '');
     if (
       clean === '/Applications/Antigravity.app' ||
