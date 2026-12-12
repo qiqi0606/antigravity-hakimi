@@ -6,9 +6,21 @@ function tapCases(output) {
   const rows=[];
   const pattern=/^(not ok|ok) (\d+) - (.*?)(?:\s+# (SKIP|TODO)\b.*)?\r?$/gm;
   for (const [,result,number,title,directive] of output.matchAll(pattern)) {
-    rows.push({number:Number(number),title,result:directive?.toLowerCase() || (result==='ok'?'pass':'fail')});
+    rows.push({number:Number(number),title:title.replace(/\\([#\\])/g,'$1'),
+      result:directive?.toLowerCase() || (result==='ok'?'pass':'fail')});
   }
   return rows;
+}
+function caseCoverage(plan,rows) {
+  const titles = new Set(plan.expected.map(item=>item.name));
+  const counts = new Map();
+  for (const row of rows) counts.set(row.title,(counts.get(row.title) || 0)+1);
+  const missing=plan.expected.filter(item=>!counts.has(item.name));
+  const unexpected=rows.filter(row=>!titles.has(row.title));
+  const duplicates=[...counts].filter(([,count])=>count>1).map(([title])=>title);
+  const completed=rows.every((row,index)=>row.number===index+1 && row.result==='pass');
+  return {expected:plan.expected.length,missing,unexpected,duplicates,
+    complete:completed && rows.length>0 && !missing.length && !unexpected.length && !duplicates.length};
 }
 function featureEvidence(features,commands) {
   return features.map(item=>{
@@ -44,4 +56,4 @@ function desktopGate(report) {
   if (report?.deploymentComplete!==true) missing.push('deployment');
   return {observed:missing.length===0,missing};
 }
-module.exports={tapCases,featureEvidence,desktopGate,desktopEnvironment};
+module.exports={tapCases,caseCoverage,featureEvidence,desktopGate,desktopEnvironment};

@@ -7,7 +7,7 @@ const os = require('node:os');
 const {spawnSync} = require('node:child_process');
 const {createHash} = require('node:crypto');
 const {suitePlan,tapResult,exclusions} = require('./ci-policy');
-const {tapCases,featureEvidence,desktopGate}=require('./evidence');
+const {tapCases,caseCoverage,featureEvidence,desktopGate}=require('./evidence');
 const env=process.env;
 if (process.platform!=='win32' || process.arch!=='x64' || env.GITHUB_ACTIONS!=='true' ||
     env.HK_PUBLIC!=='true' || env.RUNNER_ENVIRONMENT!=='github-hosted' ||
@@ -43,6 +43,10 @@ function snapshot() {
     const tap=r.tap;
     lines.push('| '+r.id+' | '+(r.exit??'—')+' | '+(tap?.pass??'—')+' | '+
       (tap ? [tap.skipped,tap.todo,tap.cancelled].join(' / ') : '—')+' | '+r.status+' |');
+    if (r.coverage && !r.coverage.complete) {
+      lines.push('| '+r.id+' case mismatch | — | '+r.coverage.missing.length+' missing | '+
+        r.coverage.unexpected.length+' unexpected | '+r.coverage.duplicates.length+' repeated |');
+    }
   }
   if (report.desktop) {
     lines.push('','## Desktop evidence','',
@@ -103,6 +107,8 @@ function run(id,args,{timeout=150000,plan,kind='tool',requiresBuild=false}={}) {
     if (plan) {
       entry.tap=tapResult(result.stdout||'',plan.minimum);
       entry.cases=tapCases(safe);
+      entry.coverage=caseCoverage(plan,entry.cases);
+      if (!entry.coverage.complete) entry.tap.complete=false;
     }
     entry.status=entry.exit===0 && !entry.error && (!plan || entry.tap.complete) ? 'ok' : 'failed';
   } catch (error) {

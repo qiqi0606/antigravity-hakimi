@@ -24,6 +24,9 @@ test('predeclared Windows exclusions are enumerated per source line and never si
     const pattern=new RegExp(plan.args.find(arg=>arg.startsWith('--test-skip-pattern=')).split('=')[1]);
     assert.ok(plan.excluded.every(e=>pattern.test(e.name)));
     assert.equal(pattern.test('Windows synthetic fixture'),false);
+    for (const {name} of plan.excluded) {
+      assert.equal(pattern.test(name+' - Windows synthetic fixture'),false);
+    }
     assert.equal(plan.minimum+1,suitePlan(suite,source+"\ntest('Windows synthetic fixture',()=>{});\n").minimum);
   }
   assert.throws(()=>suitePlan('asar-and-pruning',''),/obsolete/);
@@ -33,4 +36,22 @@ test('new suites run unfiltered by default',()=>{
   assert.equal(unknown.minimum,1);
   assert.deepEqual(unknown.excluded,[]);
   assert.equal(unknown.args.at(-1),'test/additional.test.js');
+});
+
+test('Windows case evidence rejects substitutions, omissions, repeats, unexpected directives and unsupported dynamic names',()=>{
+  const {tapCases,caseCoverage}=require('../windows/evidence');
+  const plan=suitePlan('fixture',"test('alpha #1',()=>{});\ntest('beta',()=>{});");
+  const ok=tapCases("ok 1 - alpha \\#1\nok 2 - beta\n");
+  assert.equal(caseCoverage(plan,ok).complete,true);
+  for (const rows of [ok.slice(1),[ok[0],{...ok[1],title:'other'}],
+      [ok[0],{...ok[1],title:'alpha #1'}],[ok[0],{...ok[1],result:'skip'}],
+      [ok[0],{...ok[1],number:4}],[]]) {
+    assert.equal(caseCoverage(plan,rows).complete,false);
+  }
+  assert.throws(()=>suitePlan('fixture','test(makeTitle(),()=>{});'),/dynamic/);
+  assert.throws(()=>suitePlan('fixture',"test('dup',()=>{});\ntest('dup',()=>{});"),/Duplicate/);
+  const name='macos-window-reopen';
+  const source=fs.readFileSync(path.join(__dirname,name+'.test.js'),'utf8');
+  const titles=suitePlan(name,source).expected.map(item=>item.name);
+  for(const key of ['linux','win32']) assert.ok(titles.some(t=>t.startsWith(key+' retains background')));
 });
