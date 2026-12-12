@@ -31,6 +31,9 @@ function runWindowsDoctor(options={}) {
       state = records.readState(root);
       if (records.regular(records.journalFile(root))) add('pending_recovery','FAIL','切换中断','请在应用正常退出后运行 node windows/deploy.js recover');
     }
+    if (records.regular(require('./publication').file(root))) {
+      add('pending_publication','FAIL','暂存中断','运行 node windows/deploy.js recover 核对并恢复暂存。不会激活该版本');
+    }
     if (requested) {
       target = versionPath(root,path.basename(requested));
       if (path.relative(target,requested)) throw Error('outside root');

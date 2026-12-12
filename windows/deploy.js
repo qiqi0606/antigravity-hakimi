@@ -6,6 +6,7 @@ const { spawnSync } = require('node:child_process');
 const { randomUUID, createHash } = require('node:crypto');
 const state = require('../payload/dist/windows-state');
 const {marker,guard,atomic,readJson} = state;
+const publication = require('./publication');
 const { builtinAsar, computeAsarHeaderSha256 } = require('../payload/dist/asar-engine');
 const { packHakimiAsar } = require('../scripts/pack-hakimi-asar');
 const exe = 'Antigravity.exe';
@@ -16,7 +17,7 @@ function separate(a,b) {
     if (!path.isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + path.sep)) throw Error('Overlapping source and installation');
   }
 }
-const {digest,treeDigest,sealTools,writeReceipt,receiptPath,readBuild,buildIdentity} = require('../payload/dist/windows-integrity');
+const {digest,treeDigest,sealTools,receiptPath,readBuild,buildIdentity} = require('../payload/dist/windows-integrity');
 function powershell(script, vars) {
   const result = spawnSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),
     ['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; " + script],
@@ -96,12 +97,16 @@ function verifyForActivation(root,id,expected) {
   checkVendor(path.join(versionPath(root,id),exe));
   return info;
 }
+function finishPublication(root) {
+  return publication.resume(root,{verify:verifyForActivation,observe:require('./observe').observe});
+}
 function stage(root,source,toolRoot=path.resolve(__dirname,'..'),expected={}) {
   if (!source || !path.isAbsolute(source)) throw Error('Provide an absolute trusted application directory');
   const src = fs.realpathSync(source);
   separate(src,root);
   const id = randomUUID();
-  const destDir = versionPath(root,id);
+  if (state.regular(publication.file(root))) throw Error('Unfinished publication');
+  let publishing=false;
   const dir = path.join(root,'.stage-'+id);
   guard(dir);
   const original = path.join(src,archive);
@@ -151,14 +156,15 @@ function stage(root,source,toolRoot=path.resolve(__dirname,'..'),expected={}) {
   fs.renameSync(packed,dest);
   const hashes = {[exe]:digest(path.join(dir,exe)),[archive]:digest(dest)};
   const info = { marker,id,version:pkg.version,sourceSha256:before,installerSha512:expected.sha512 || null,header:result.sha256,hashes,
-    revision,branch,node:process.execPath,nodeHash:seal.nodeHash,toolsHash:seal.toolsHash,created:new Date().toISOString() };
+    revision,branch,node:process.execPath,nodeHash:seal.nodeHash,toolsHash:seal.toolsHash,created:new Date().toISOString(),
+    stagedFor:expected.expectedActive || null };
   info.tree = treeDigest(dir);
   atomic(path.join(dir,'hakimi-build.json'),info);
-  fs.renameSync(dir,destDir);
-  writeReceipt(root,info);
-  return verify(root,id);
+  publication.begin(root,info);
+  publishing=true;
+  return finishPublication(root);
   } finally {
-    if (fs.existsSync(dir) && path.dirname(dir)===root && path.basename(dir)==='.stage-'+id) {
+    if (!publishing && fs.existsSync(dir) && path.dirname(dir)===root && path.basename(dir)==='.stage-'+id) {
       guard(dir);
       fs.rmSync(dir,{recursive:true,force:true,maxRetries:2});
     }
@@ -219,9 +225,13 @@ function main(action,input,options={}) {
       if (record.active) verifyForActivation(base,record.active);
       shortcut(base,record);
     });
+    const pending=state.regular(publication.file(root));
+    if (operation && pending) throw Error('Unfinished publication, run recover first');
+    const staged=pending ? finishPublication(root) : null;
     if (action==='recover') {
-      console.log(JSON.stringify({recovered}));
-      return {recovered};
+      const result={recovered:recovered || !!staged,staged:staged?.id || null};
+      console.log(JSON.stringify(result));
+      return result;
     }
     const old = state.readState(root);
     if (Object.hasOwn(options,'expectedActive') && old.active!==options.expectedActive) throw Error('Active version changed');
@@ -240,10 +250,7 @@ function mutate(root,action,input,installing,old,options) {
     const info = stage(root,input,options.toolRoot,options);
     const {node, ...summary} = info;
     console.log(JSON.stringify(summary));
-    if (action === 'stage') {
-      atomic(path.join(root,'staged.json'),{id:info.id,base:old.active});
-      return summary;
-    }
+    if (action === 'stage') return summary;
     next.active = info.id;
     next.previous = old.active;
   } else if (action === 'rollback' || action === 'activate') {
