@@ -146,3 +146,46 @@ test('Windows startup cleanup only requests a verified worker when a retirement 
   assert.equal(removed,0);
   assert.equal(fs.existsSync(stray),true);
 });
+
+test('Windows interrupted receipt publication preserves occupied records and never exposes partial metadata',t=>{
+  const {root,info,id}=fixture(t);
+  const original=fs.readdirSync(root).sort();
+  const final=receiptPath(root,id);
+  assert.throws(()=>writeReceipt(root,info,(from,to)=>{
+    assert.equal(to,final);
+    assert.equal(fs.existsSync(to),false);
+    assert.equal(readJson(from).id,id);
+    throw Error('disk full before move');
+  }),/disk full/);
+  assert.deepEqual(fs.readdirSync(root).sort(),original);
+  const {moveExclusive}=require('../payload/dist/windows-integrity');
+  assert.throws(()=>writeReceipt(root,info,(from,to)=>{
+    fs.writeFileSync(to,'already present',{flag:'wx'});
+    moveExclusive(from,to);
+  }),/conflict/);
+  assert.equal(fs.readFileSync(final,'utf8'),'already present');
+});
+
+test('Windows explicit isolation detaches a corrupt candidate while leaving the previous version usable',t=>{
+  const {root,info,old,dir,id}=fixture(t);
+  build(root,old.active,null,false);
+  build(root,old.previous,null,false);
+  pub.begin(root,info);
+  const journal=readJson(pub.file(root));
+  const corrupt=receiptPath(root,id);
+  fs.writeFileSync(corrupt,'{"marker":',{flag:'wx'});
+  assert.throws(()=>pub.resume(root,options));
+  assert.throws(()=>pub.isolate(root,old.previous),/Cannot isolate/);
+  assert.throws(()=>pub.isolate(root,randomUUID()),/Cannot isolate/);
+  const result=state.withLock(root,()=>pub.isolate(root,id));
+  assert.deepEqual(readJson(path.join(root,result.record)),journal);
+  assert.equal(pub.resume(root,options),null);
+  assert.equal(fs.readFileSync(corrupt,'utf8'),'{"marker":');
+  assert.ok(fs.existsSync(dir));
+  assert.deepEqual(readState(root),old);
+  assert.equal(verify(root,old.active).id,old.active);
+  assert.equal(verify(root,old.previous).id,old.previous);
+  const rolledBack={...old,previous:old.active,active:old.previous};
+  state.commit(root,old,rolledBack,()=>{});
+  assert.deepEqual(readState(root),rolledBack);
+});

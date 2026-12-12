@@ -34,7 +34,10 @@ function runWindowsDoctor(options={}) {
       if (records.regular(records.journalFile(root))) add('pending_recovery','FAIL','切换中断','请在应用正常退出后运行 node windows/deploy.js recover');
     }
     if (records.regular(require('./publication').file(root))) {
-      add('pending_publication','FAIL','暂存中断','运行 node windows/deploy.js recover 核对并恢复暂存。不会激活该版本');
+      const pending=records.readJson(require('./publication').file(root));
+      const hint=pending.marker===records.marker && pending.kind==='publication' && typeof pending.id==='string' &&
+        records.uuid.test(pending.id) ? ' 冲突时可仅隔离暂存记录，使用 isolate-stage '+pending.id : '';
+      add('pending_publication','FAIL','暂存中断','运行 node windows/deploy.js recover 仅恢复暂存。'+hint);
     }
     if (requested) {
       target = versionPath(root,path.basename(requested));

@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const {createHash} = require('node:crypto');
+const {createHash,randomUUID} = require('node:crypto');
 const {guard,regular,readJson,marker,uuid} = require('./windows-state');
 
 function digest(file,algorithm='sha256',encoding='hex') {
@@ -47,11 +47,38 @@ function receiptPath(root,id) {
 function buildIdentity(info) {
   return createHash('sha256').update(JSON.stringify(info)).digest('hex');
 }
-function writeReceipt(root,info) {
+// Two-argument File.Move on the same volume fails when the destination
+// already exists. Unlike a replacement rename it never overwrites a receipt
+// that appeared after the initial check. No user input is interpolated.
+function moveExclusive(from,to) {
+  if (path.dirname(from)!==path.dirname(to) || !regular(from) || regular(to)) throw Error('Publication conflict');
+  if (process.platform==='win32') {
+    const exe=path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe');
+    const result=require('node:child_process').spawnSync(exe,['-NoProfile','-NonInteractive','-Command',
+      "$ErrorActionPreference='Stop'; [IO.File]::Move($env:HK_SOURCE_FILE,$env:HK_DEST_FILE)"],
+      {windowsHide:true,timeout:30000,stdio:'ignore',env:{...process.env,HK_SOURCE_FILE:from,HK_DEST_FILE:to}});
+    if (result.status!==0) throw Error('Exclusive record publication failed');
+  } else {
+    fs.linkSync(from,to);
+    fs.unlinkSync(from);
+  }
+}
+function writeReceipt(root,info,publish=moveExclusive) {
   const file=receiptPath(root,info.id);
   if (info.marker!==marker || regular(file)) throw Error('Build record conflict');
   const record={marker,id:info.id,sha256:buildIdentity(info)};
-  fs.writeFileSync(file,JSON.stringify(record),{flag:'wx',flush:true});
+  const temp=file+'.'+randomUUID()+'.tmp';
+  guard(temp);
+  const fd=fs.openSync(temp,'wx');
+  try {
+    try {
+      fs.writeFileSync(fd,JSON.stringify(record));
+      fs.fsyncSync(fd);
+    } finally { fs.closeSync(fd); }
+    publish(temp,file);
+  } finally {
+    try { if (regular(temp)) fs.unlinkSync(temp); } catch {}
+  }
 }
 function readBuild(root,id,expected) {
   const stored=readJson(receiptPath(root,id));
@@ -82,4 +109,4 @@ function verifyWorker(dir,info,seal,script) {
   }
   return {file,node};
 }
-module.exports = {digest,treeDigest,sealTools,verifyWorker,receiptPath,buildIdentity,writeReceipt,readBuild};
+module.exports = {digest,treeDigest,sealTools,verifyWorker,receiptPath,buildIdentity,writeReceipt,readBuild,moveExclusive};

@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {isDeepStrictEqual} = require('node:util');
 const state = require('../payload/dist/windows-state');
-const {buildIdentity,treeDigest,receiptPath,writeReceipt,readBuild} = require('../payload/dist/windows-integrity');
+const {buildIdentity,treeDigest,receiptPath,writeReceipt,readBuild,moveExclusive} = require('../payload/dist/windows-integrity');
 const {guard,regular,marker,uuid,readJson,atomic,readState} = state;
 const file = root => path.join(root,'publication.json');
 const pointer = root => path.join(root,'staged.json');
@@ -87,6 +87,22 @@ function resume(root,{verify,observe,onDisplaced,rename=fs.renameSync,save=atomi
   return info;
 }
 
+// Explicit recovery for a damaged candidate. Keep its bytes, receipt and
+// staged pointer unchanged. Detach only the recognized publication journal
+// after the operator supplies its exact ID, under the same writer lock.
+function isolate(root,id) {
+  state.checkSwitch(root);
+  if (!isId(id) || regular(state.journalFile(root))) throw Error('Cannot isolate this publication');
+  const old=readState(root);
+  const row=readJson(file(root));
+  if (row.marker!==marker || row.kind!=='publication' || row.id!==id ||
+      [old.active,old.previous].includes(id) || typeof row.identity!=='string' ||
+      !/^[a-f0-9]{64}$/.test(row.identity)) throw Error('Cannot isolate this publication');
+  const target=path.join(root,'.isolated-publication-'+id+'-'+require('node:crypto').randomUUID()+'.json');
+  moveExclusive(file(root),target);
+  return {isolated:id,record:path.basename(target)};
+}
+
 // A displaced background update is disposable. Manually prepared versions,
 // unknown directories, the current version and rollback copies never are.
 function retirementFile(root,id) {
@@ -145,4 +161,4 @@ function reclaim(root,removeBuild) {
   return result;
 }
 
-module.exports={file,readStage,begin,resume,remember,reclaim,retirements};
+module.exports={file,readStage,begin,resume,isolate,remember,reclaim,retirements};

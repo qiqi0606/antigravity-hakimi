@@ -235,6 +235,11 @@ function main(action,input,options={}) {
       if (record.active) verifyForActivation(base,record.active);
       shortcut(base,record);
     });
+    if (action==='isolate-stage') {
+      const result=publication.isolate(root,input);
+      console.log(JSON.stringify(result));
+      return result;
+    }
     const pending=state.regular(publication.file(root));
     if (operation && pending) throw Error('Unfinished publication, run recover first');
     const staged=pending ? finishPublication(root) : null;
@@ -286,7 +291,7 @@ function mutate(root,action,input,installing,old,options) {
     if (!old.active) throw Error('No active installation');
     next.previous = old.active;
     next.active = null;
-  } else throw Error('Expected install, stage, activate, rollback, doctor, recover, icon, remove-version or uninstall');
+  } else throw Error('Expected install, stage, activate, rollback, doctor, recover, isolate-stage, icon, remove-version or uninstall');
   if (next.active) verifyForActivation(root,next.active,options.expectedIdentity);
   if (action === 'activate' && next.active === old.active) return;
   if (old.active!==next.active) next.operation=options.switchId || randomUUID();
