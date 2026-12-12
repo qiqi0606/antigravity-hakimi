@@ -2,7 +2,7 @@
 未通过验收。不要在日常机器运行未验证的构建。按任务约定，构建和验证仅在经授权的免费个人 fork Windows Actions 中执行。
 
 ## 入口
-工作流调用 windows/verify.ps1，先从 src/renderer 生成 meter-renderer.js，再运行回归。源码检出时的生成文件仍为上游版本。需要 Node.js 22.4+、Windows PowerShell、7-Zip x64。Windows 远端测试另用 Python 3.12 构造合成 ZIP 与 tar.gz。CI 成功产物 windows-build-tools 包含构建工具，不含 Google 客户端。
+工作流调用 windows/verify.ps1，先从 src/renderer 生成 meter-renderer.js，再运行回归。源码检出时的生成文件仍为上游版本。需要 Node.js 22.4+、Windows PowerShell、7-Zip x64。Windows 远端测试另用 Python 3.12 构造合成 ZIP 与 tar.gz。工作流全部成功且源码中的渲染文件与生成结果逐字节相同时，才会发布运行对应的 windows-build-tools 制品。该制品按验证清单收集构建工具、项目说明和许可信息，不包含 Google 客户端。
 
 以下命令说明隔离环境中的流程，均从已生成渲染层的工具根目录运行。
 
@@ -41,7 +41,7 @@
 
 官方和哈基米同时有更新时优先组合准备。新版结构不兼容时可回到原官方版本并单独准备哈基米。失败的版本组合会记录，手动同步可以重试。Windows 分支落后于本机或分叉时自动检查会保护本机提交，手动同步仍受来源校验约束。没有旧版的匹配缓存或本机官方副本时，单独更新哈基米可能需要等待官方兼容版本。
 
-CI 工具根目录包含 windows/toolset.json，记录提交、分支和所需文件的 SHA-256。不要直接用源码检出替代这个产物。若当前提交尚未包含最新渲染层，工作流可以生成供验收的工具，自动更新的一致性检查会跳过。需要由维护者取得 CI 生成的 meter-renderer.js，按原字节纳入分支并再次通过 CI，禁止手改该生成文件。
+CI 工具根目录包含 windows/toolset.json，记录提交、分支和所需文件的 SHA-256。不要直接用源码检出替代这个产物。若渲染层与当前提交不一致，首次只上传 windows-evidence 证据，包含实际生成的 meter-renderer.js。该轮不会分发安装工具，也不能进入自动更新。需要由维护者取得 CI 生成的 meter-renderer.js，按原字节纳入分支并再次通过 CI，禁止手改该生成文件。
 
 ## 参考仓核对
 下表为只读源码参考，均未运行或复制发布包。前三个仓库的 package.json 均声明 MIT 和 1.0.0，未据此推定 Google 程序文件可分发。
