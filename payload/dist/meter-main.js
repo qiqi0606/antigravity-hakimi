@@ -391,7 +391,10 @@ function registerIpcOnce() {
   ipcMain.handle('context-meter:open-external', async (event, targetUrl) => {
     const url = isLocalMainFrameSender(event);
     if (!url) throw new Error('仅允许本机主聊天窗口');
-    if (!isValidExternalUrl(targetUrl)) {
+    const productHelp = process.platform === 'win32' &&
+      [require('./windows-products').CLI_HELP, require('./windows-products').EXTENSION_HELP].includes(targetUrl);
+    if (productHelp && getRemoteBackendForSender(event.sender)) return { ok:false, supported:false, error:'请在本机操作' };
+    if (!productHelp && !isValidExternalUrl(targetUrl)) {
       return { ok: false, error: '仅允许打开官方白名单链接（GitHub 仓库或作者署名主页）' };
     }
     try {
@@ -454,7 +457,10 @@ function registerIpcOnce() {
     const url = isLocalMainFrameSender(event);
     if (!url) throw new Error('仅允许本机主聊天窗口');
     try {
-      if (process.platform === 'win32') return { ok: false, supported: false, error: 'Windows 保留官方服务限制' };
+      if (process.platform === 'win32') {
+        if (getRemoteBackendForSender(event.sender)) return { ok:false, supported:false, scope:'ssh' };
+        return { ok:true, data:require('./windows-products').companions() };
+      }
       const { analyzeAgyCli } = require('./meter-cli-unlock');
       const opts = (options && typeof options === 'object') ? { ...options } : {};
       return { ok: true, data: analyzeAgyCli(opts.binaryPath || null, opts) };

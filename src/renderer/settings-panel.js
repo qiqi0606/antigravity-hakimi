@@ -860,6 +860,32 @@
   const cliUnlockResultBox = el('cli-unlock-result');
   const cliUnlockResultText = el('cli-unlock-result-text');
 
+  const windowsProducts = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
+  if (windowsProducts) {
+    if (btnCliUnlockApply) btnCliUnlockApply.hidden = true;
+    const links = [
+      ['btn-windows-cli-docs', 'https://antigravity.google/docs/cli/getting-started/'],
+      ['btn-windows-extension-docs', 'https://antigravity.google/docs/ide/extensions/vscode/'],
+    ];
+    for (const [id, url] of links) {
+      const button = el(id);
+      if (!button) continue;
+      button.hidden = false;
+      button.addEventListener('click', async () => {
+        if (getRemoteSshMeta()) return;
+        try {
+          const res = await window.contextMeterAPI?.openExternal?.(url);
+          if (!res?.ok) throw Error(res?.error || t('msg.noHostBridge'));
+        } catch (err) {
+          if (cliUnlockResultText && cliUnlockResultBox) {
+            cliUnlockResultText.textContent = err.message;
+            cliUnlockResultBox.style.display = 'block';
+          }
+        }
+      });
+    }
+  }
+
   let currentCliUnlockStatus = null;
   let isCliUnlockBusy = false;
 
@@ -875,6 +901,23 @@
 
   function renderCliUnlockState(res = currentCliUnlockStatus) {
     if (!cliUnlockBadge || !cliUnlockMeta) return;
+    if (windowsProducts) {
+      const card = el('cli-unlock-card');
+      if (card) card.hidden = Boolean(getRemoteSshMeta() || res?.scope === 'ssh');
+      if (res?.ok && res.data?.status === 'windows_products') {
+        const { cli, vscode, insiders } = res.data;
+        const count = Number(cli) + Number(Boolean(vscode || insiders));
+        cliUnlockBadge.className = 'key-pill ' + (count === 2 ? 'pill-ok' : 'pill-muted');
+        cliUnlockBadge.textContent = count + ' / 2';
+        const missing = t('windows.products.missing');
+        cliUnlockMeta.textContent = [
+          'agy CLI · ' + (cli ? t('windows.products.found') : missing),
+          'VS Code · ' + (vscode || missing),
+          ...(insiders ? ['Insiders · ' + insiders] : []),
+        ].join('   /   ');
+        return;
+      }
+    }
     if (!res || !res.ok || !res.data) {
       cliUnlockBadge.textContent = t('status.badge.unavailable');
       cliUnlockBadge.className = 'key-pill pill-muted';

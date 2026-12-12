@@ -1313,6 +1313,12 @@
 
   function t(key, vars = null) {
     if (typeof navigator !== 'undefined' && /Win/i.test(navigator.platform)) {
+      if (key === 'settings.cliUnlock.title') return '⌨️ agy CLI / VS Code';
+      if (key === 'settings.cliUnlock.desc') return currentPanelLanguage === 'en'
+        ? 'Checks the default installation folders. Use the buttons for official setup instructions. Account and regional restrictions remain in effect.'
+        : '检查默认安装位置。点击下方按钮可查看官方安装说明。账号与地区限制仍由官方服务决定。';
+      if (key === 'windows.products.missing') return currentPanelLanguage === 'en' ? 'Not detected' : '未检测到';
+      if (key === 'windows.products.found') return currentPanelLanguage === 'en' ? 'Detected' : '已检测到';
       if (key.startsWith('icon.')) {
         const messages = {
           'icon.card.desc':['选择 PNG 或 JPEG 图片，预览后应用到窗口和桌面快捷方式。','Preview a PNG or JPEG for windows and the desktop shortcut.'],

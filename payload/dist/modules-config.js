@@ -389,6 +389,11 @@ function compareBundleSemver(a, b) {
 }
 
 function checkAppVersionSync(options = {}) {
+  if ((options.platform || process.platform) === 'win32' && !options.officialPlist && !options.hakimiPlist) {
+    const { officialVersion, hakimiVersion } = require('./windows-products').desktopVersions(options);
+    const cmp = officialVersion && hakimiVersion ? compareBundleSemver(officialVersion, hakimiVersion) : 0;
+    return { officialVersion, hakimiVersion, outdated: cmp > 0, hakimiAhead: cmp < 0 };
+  }
   const officialPlist =
     options.officialPlist ||
     (fs.existsSync('/Applications/Antigravity.app.orig/Contents/Info.plist')
