@@ -4,14 +4,14 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {files,identify,verifyManifest,copyTools}=require('../windows/toolset');
-const {chooseRun,requireJob,approvalStep,selectFiles,blobId,fetchVerifiedSource}=require('../windows/source');
+const {chooseRun,requireJob,approvalStep,desktopStep,selectFiles,blobId,fetchVerifiedSource}=require('../windows/source');
 const revision='a'.repeat(40),treeId='b'.repeat(40),branch='windows-parity-unit';
 const repo='qiqi0606/antigravity-hakimi';
 const data=Buffer.from('test data only\n');
 const run={id:42,head_sha:revision,head_branch:branch,repository:{full_name:repo,private:false},
   head_repository:{full_name:repo},event:'push',path:'.github/workflows/windows-parity.yml',status:'completed',conclusion:'success'};
 const step={status:'completed',conclusion:'success',name:approvalStep};
-const job={name:'windows',run_id:42,head_sha:revision,labels:['windows-2022'],status:'completed',conclusion:'success',steps:[step]};
+const job={name:'windows',run_id:42,head_sha:revision,labels:['windows-2022'],status:'completed',conclusion:'success',steps:[step,{...step,name:desktopStep}]};
 const tree={sha:treeId,truncated:false,tree:files.map(name=>({path:name,type:'blob',mode:'100644',size:data.length,sha:blobId(data)}))};
 function request({corrupt=false}={}) {
   return async (url,options)=>{
@@ -44,7 +44,9 @@ test('accept only a passing push job on the matching public fork, branch and com
     {head_sha:treeId},{head_branch:'main'},{path:'untrusted.yml'}]) {
     assert.throws(()=>chooseRun({workflow_runs:[{...run,...bad}]},revision,branch));
   }
-  for (const bad of [{labels:['self-hosted']},{run_id:999},{steps:[]},{steps:[{...step,conclusion:'skipped'}]}]) {
+  for (const bad of [{labels:['self-hosted']},{run_id:999},{steps:[]},{steps:[step]},
+    {steps:[step,{...step,name:desktopStep,conclusion:'skipped'}]},
+    {steps:[{...step,conclusion:'skipped'}]}]) {
     assert.throws(()=>requireJob({jobs:[{...job,...bad}]},42,revision));
   }
   for (const name of ['main','windows-parity/other','windows-parity-../','windows-parity-bad?x']) {

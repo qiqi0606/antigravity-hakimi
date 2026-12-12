@@ -7,7 +7,7 @@ const os = require('node:os');
 const {spawnSync} = require('node:child_process');
 const {createHash} = require('node:crypto');
 const {suitePlan,tapResult,exclusions} = require('./ci-policy');
-const {tapCases,featureEvidence}=require('./evidence');
+const {tapCases,featureEvidence,desktopGate}=require('./evidence');
 const env=process.env;
 if (process.platform!=='win32' || process.arch!=='x64' || env.GITHUB_ACTIONS!=='true' ||
     env.HK_PUBLIC!=='true' || env.RUNNER_ENVIRONMENT!=='github-hosted' ||
@@ -46,7 +46,8 @@ function snapshot() {
   }
   if (report.desktop) {
     lines.push('','## Desktop evidence','',
-      'Verified window lifecycle · '+(report.desktop.lifecycleComplete ? 'recorded' : 'incomplete'),
+      'Deployment lifecycle · '+(report.desktop.deploymentComplete ? 'recorded' : 'incomplete'),
+      'Real desktop controls · '+(report.rendererGate?.observed ? 'observed' : 'unverified'),
       '','| Control | Evidence |','|---|---|');
     for (const [key,seen] of Object.entries(report.desktop.interactions || {})) {
       lines.push('| '+key+' | '+(seen?'observed':'unverified')+' |');
@@ -151,7 +152,8 @@ run('lifecycle',['windows/lifecycle.js'],{timeout:720000,kind:'signed-source-win
 const desktopEvidence=path.join(output,'lifecycle.json');
 try {report.desktop=JSON.parse(read(desktopEvidence));} catch {report.desktop=null;}
 report.finished=stamp();
-report.ok=report.desktop?.lifecycleComplete===true && report.powershellSyntax.length>0 && report.powershellSyntax.every(c=>c.ok) &&
+report.rendererGate=desktopGate(report.desktop);
+report.ok=report.rendererGate.observed && report.desktop?.lifecycleComplete===true && report.powershellSyntax.length>0 && report.powershellSyntax.every(c=>c.ok) &&
   files.length>0 && !report.missingSuites.length && report.commands.every(c=>c.status==='ok');
 const index=featureEvidence(features,report.commands);
 write('feature-evidence.json',index);

@@ -34,6 +34,13 @@ jobs:
         id: inspect
         shell: pwsh
         run: ./windows/verify.ps1
+      - name: Verify installed Windows meter, quota and restart controls
+        shell: pwsh
+        run: |
+          $evidence = Get-Content -Raw -LiteralPath artifacts/verify/ci/commands.json | ConvertFrom-Json
+          if ($evidence.commit -ne $env:GITHUB_SHA -or $evidence.rendererGate.observed -ne $true -or $evidence.rendererGate.missing.Count -ne 0) {
+              throw 'Installed Windows interaction evidence missing'
+          }
       - name: Verify packaged Windows renderer matches the branch
         if: steps.inspect.outputs.renderer_current == 'true'
         shell: pwsh

@@ -21,3 +21,22 @@ test('layout and host evidence remain distinct and never imply feature parity',(
   assert.equal(row.relatedCommands[2].status,'not_run');
   assert.equal(row.relatedCommands[0].cases,1);
 });
+
+test('window response alone cannot qualify a Windows source update',()=>{
+  const {desktopGate}=require('../windows/evidence');
+  const observed={spawned:true,responding:true,cleanClose:true,closeExitCode:0,
+    isolatedDirectories:true,interaction:{available:true}};
+  const live={meter:true,tokens:true,quota:true,defaultUsed:true,panel:true,preferenceSurvivesRestart:true};
+  const complete={deploymentComplete:true,interactions:live,windows:[observed,observed]};
+  assert.equal(desktopGate(complete).observed,true);
+  for (const key of Object.keys(live)) {
+    const result=desktopGate({...complete,interactions:{...live,[key]:false}});
+    assert.equal(result.observed,false);
+    assert.deepEqual(result.missing,[key]);
+  }
+  for (const broken of [null,{}, {...complete,windows:[]},{...complete,windows:[observed]},
+    {...complete,deploymentComplete:false},{...complete,windows:[observed,{...observed,interaction:{available:false}}]}]) {
+    assert.equal(desktopGate(broken).observed,false);
+  }
+  assert.equal(Object.hasOwn(complete,'authenticated'),false);
+});

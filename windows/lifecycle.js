@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const {main,shortcut,verify,versionPath,guard,digest} = require('./deploy');
 const {readCache} = require('./cache');
 const {observe} = require('./observe');
+const {desktopGate} = require('./evidence');
 const {waitForWindow,waitForExit} = require('./switch');
 const {readState} = require('../payload/dist/windows-state');
 const env = process.env;
@@ -52,6 +53,12 @@ async function launch(id,mode) {
     await waitForWindow(()=>({running:proc.exitCode===null,responding:observe(dir,proc.pid).responding}));
     sample.responding=true;
     save();
+    // Wait for delayed sidebar mounting without toggling a button twice.
+    for (let attempt=0;attempt<4;attempt++) {
+      const initial=probe(proc.pid,'observe');
+      if ((initial.meter && initial.quota) || proc.exitCode!==null) break;
+      await new Promise(resolve=>setTimeout(resolve,1500));
+    }
     sample.interaction=probe(proc.pid,mode);
     save();
     assert.equal(proc.exitCode,null);
@@ -119,6 +126,8 @@ async function run() {
   }
   report.interactions={
     meter:one.meter && two.meter || false,
+    tokens:one.tokens && two.tokens || false,
+    defaultUsed:one.defaultUsed===true,
     quota:one.quota && two.quota || false,
     panel:one.panel && one.closePanel || false,
     preferenceSurvivesRestart:one.toggled && two.remainingSelected && two.restored || false,
@@ -142,8 +151,14 @@ async function run() {
   for (const id of [next,first]) assert.ok(!fs.existsSync(versionPath(root,id)));
   if (!report.windowFailure) assert.ok(fs.existsSync(profile));
   step('Both managed versions removed. Isolated profile and verified source preserved.');
-  report.lifecycleComplete=!report.windowFailure && doctor.ok;
+  report.deploymentComplete=!report.windowFailure && doctor.ok;
+  report.rendererGate=desktopGate(report);
+  report.lifecycleComplete=report.rendererGate.observed;
   save();
+  if (!report.lifecycleComplete) {
+    console.error('Unverified real desktop observations',report.rendererGate.missing.join(', '));
+    process.exitCode=1;
+  }
 }
 run().catch(error=>{
   report.lifecycleComplete=false;

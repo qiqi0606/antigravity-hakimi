@@ -11,6 +11,7 @@ const {files,identify,writeManifest}=require('./toolset');
 const repo='qiqi0606/antigravity-hakimi';
 const workflow='windows-parity.yml';
 const approvalStep='Verify packaged Windows renderer matches the branch';
+const desktopStep='Verify installed Windows meter, quota and restart controls';
 const api='https://api.github.com/repos/'+repo;
 const maxBytes=16*1024*1024;
 
@@ -39,9 +40,9 @@ function requireJob(data,runId,revision) {
   const job=Array.isArray(data?.jobs) && data.jobs.find(j=>j.run_id===runId && j.head_sha===revision &&
     j.name==='windows' && j.status==='completed' && j.conclusion==='success' &&
     Array.isArray(j.labels) && j.labels.includes('windows-2022'));
-  if (!Array.isArray(job?.steps) || !job.steps.some(step=>step.name===approvalStep &&
-      step.status==='completed' && step.conclusion==='success')) {
-    throw Error('Windows 分支尚未包含经 CI 核对的渲染层');
+  if (!Array.isArray(job?.steps) || ![approvalStep,desktopStep].every(name=>job.steps.some(step=>
+      step.name===name && step.status==='completed' && step.conclusion==='success'))) {
+    throw Error('Windows 分支缺少渲染层或实际窗口交互证据');
   }
 }
 function selectFiles(tree,treeId,allowlist=files) {
@@ -103,4 +104,4 @@ async function fetchVerifiedSource(destination,revision,branch,progress=()=>{},r
   if (failed) throw failed;
   return writeManifest(destination,revision,branch);
 }
-module.exports={chooseRun,requireJob,selectFiles,blobId,fetchVerifiedSource,approvalStep};
+module.exports={chooseRun,requireJob,selectFiles,blobId,fetchVerifiedSource,approvalStep,desktopStep};

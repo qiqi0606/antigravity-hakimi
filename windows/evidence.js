@@ -19,4 +19,17 @@ function featureEvidence(features,commands) {
       verified:false,needs:['source-and-behavior-comparison','live-window','independent-review']};
   });
 }
-module.exports={tapCases,featureEvidence};
+// A responsive process or a synthetic Edge page alone cannot qualify the
+// renderer in the installed client. Only the known controls are observed.
+function desktopGate(report) {
+  const windows=report?.windows;
+  const controls=['meter','tokens','quota','defaultUsed','panel','preferenceSurvivesRestart'];
+  const missing=controls.filter(name=>report?.interactions?.[name]!==true);
+  const pair=Array.isArray(windows) && windows.length===2 &&
+    windows.every(item=>item.spawned===true && item.responding===true && item.cleanClose===true &&
+      item.closeExitCode===0 && item.isolatedDirectories===true && item.interaction?.available===true);
+  if (!pair) missing.push('twoObservableWindows');
+  if (report?.deploymentComplete!==true) missing.push('deployment');
+  return {observed:missing.length===0,missing};
+}
+module.exports={tapCases,featureEvidence,desktopGate};

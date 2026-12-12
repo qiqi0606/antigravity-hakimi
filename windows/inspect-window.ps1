@@ -14,9 +14,10 @@ $window = [System.Windows.Automation.AutomationElement]::FromHandle($process.Mai
 function Find-HakimiVisibleControl([string[]]$Labels) {
     foreach ($label in $Labels) {
         $condition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $label)
-        $element = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
-        if ($null -ne $element -and !$element.Current.IsOffscreen -and $element.Current.BoundingRectangle.Width -gt 0 -and $element.Current.BoundingRectangle.Height -gt 0) {
-            return $element
+        foreach ($element in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
+            if (!$element.Current.IsOffscreen -and $element.Current.BoundingRectangle.Width -gt 0 -and $element.Current.BoundingRectangle.Height -gt 0) {
+                return $element
+            }
         }
     }
     return $null
