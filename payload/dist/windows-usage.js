@@ -101,44 +101,56 @@ function uniqueRemoteCalls(calls, hosts) {
     if (id && host.hostId) installations.set(host.hostId,id);
   }
   if (installations.size < 2) return calls;
-  const keys = new Map();
-  const result = [];
-  const time = call => Date.parse(call.created_at) || Number(call.timestamp) || 0;
-  for (const call of calls) {
+  const groups = new Map();
+  const result = calls.slice();
+  const consumed = new Set();
+  for (const [index,call] of calls.entries()) {
     const installation = installations.get(call?.remoteHostId);
     const email = String(call?.accountEmail || '').trim().toLowerCase();
     if (!installation || !email || !call.callId || !call.cascadeId ||
-        call.status !== 'final' || call.isHydratedBackfill) {
-      result.push(call);
-      continue;
-    }
+        call.status !== 'final' || call.isHydratedBackfill) continue;
     const key = JSON.stringify([installation,email,call.cascadeId,call.callId]);
-    const candidates = keys.get(key) || [];
-    const position = candidates.find(i => result[i].remoteHostId !== call.remoteHostId &&
-      compatibleModels(result[i],call));
-    if (position === undefined) {
-      candidates.push(result.length);
-      keys.set(key,candidates);
-      result.push(call);
-      continue;
-    }
-    const previous = result[position];
-    const winner = compare(call,previous)>0 ? call : previous;
-    const earlier = time(call)>0 && (!time(previous) || time(call)<time(previous)) ? call : previous;
-    const merged = {...winner,created_at:earlier.created_at,timestamp:earlier.timestamp,date:earlier.date};
-    // A more complete usage sample can carry a less precise model. Retain
-    // the explicit ID so a third alias cannot bridge two different models.
-    const counterpart = winner === call ? previous : call;
-    if (!winner.modelSourceId && counterpart.modelSourceId) {
-      for (const id of ['modelSourceId','modelAliasId','modelExactId']) {
-        if (counterpart[id]) merged[id] = counterpart[id];
-      }
-      delete merged.modelIdFromLabel;
-    }
-    if (!merged.effort && counterpart.effort) merged.effort = counterpart.effort;
-    result[position] = merged;
+    if (!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(index);
   }
-  return result;
+  const time = call => Date.parse(call.created_at) || Number(call.timestamp) || 0;
+  const precision = call => call.modelSourceId ? 3 :
+    call.modelAliasId || (call.modelExactId && !call.modelIdFromLabel) ? 2 : 1;
+  // Compare stronger evidence first. A label-only correction must not erase
+  // either a raw ID or an explicit alias and connect two conflicting IDs.
+  const order = (a,b) => precision(b)-precision(a) || compare(b,a) ||
+    String(a.remoteHostId).localeCompare(String(b.remoteHostId));
+  for (const indices of groups.values()) {
+    if (indices.length===1) continue;
+    const clusters=[];
+    for (const index of indices.sort((a,b)=>order(calls[a],calls[b]))) {
+      const call = calls[index];
+      const cluster = clusters
+        .filter(c=>!c.hosts.has(call.remoteHostId) && compatibleModels(result[c.index],call))
+        .sort((a,b)=>b.hosts.size-a.hosts.size || order(result[a.index],result[b.index]))[0];
+      if (!cluster) {
+        clusters.push({index,hosts:new Set([call.remoteHostId])});
+        continue;
+      }
+      const previous = result[cluster.index];
+      const merged = {...previous};
+      if (compare(call,previous)>0) {
+        copyMeasurement(merged,call);
+        for (const field of ['durationSec','streamingSec','ttftSec','tps','origin','isEstimated']) {
+          if (call[field]!=null) merged[field]=call[field];
+        }
+      }
+      if (time(call)>0 && (!time(previous) || time(call)<time(previous))) {
+        for (const field of ['created_at','timestamp','date']) merged[field]=call[field];
+      }
+      if (!merged.effort && call.effort) merged.effort=call.effort;
+      if (!merged.modelAliasId && call.modelAliasId) merged.modelAliasId=call.modelAliasId;
+      result[cluster.index]=merged;
+      cluster.hosts.add(call.remoteHostId);
+      consumed.add(index);
+    }
+  }
+  return result.filter((_,index)=>!consumed.has(index));
 }
 
 function digest(value) {

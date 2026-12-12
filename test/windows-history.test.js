@@ -708,3 +708,23 @@ test('Windows matches raw, catalog and label-only receipts across one shared ins
     assert.equal(result[1].modelSourceId,'gemini-4-neon-alt');
   }
 });
+
+test('Windows SSH alias-only model evidence survives a larger label-only sample in all six orders',()=>{
+  const {uniqueRemoteCalls}=require('../payload/dist/windows-usage');
+  const {parseGeneratorCall}=require('../payload/dist/meter-core');
+  const hosts=['x','y','label'].map(hostId=>({hostId,installationId:'shared'}));
+  const calls=hosts.map(({hostId},i)=>{
+    const named=hostId!=='label';
+    const parsed=parseGeneratorCall({chatModel:{modelDisplayName:'Gemini 4 Neon (High)',
+      ...(named?{modelOrAlias:{model:'MODEL_'+hostId}}:{}),
+      usage:{responseId:'r',inputTokens:[9,11,15][i],outputTokens:4},finishReason:'STOP'}},
+      'shared-cascade','ssh',{windowsModelIdentity:true});
+    return {...parsed,remoteHostId:hostId,accountEmail:'current@example.invalid'};
+  });
+  for (const permutation of [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]]) {
+    const result=uniqueRemoteCalls(permutation.map(i=>calls[i]),hosts);
+    const amounts=result.map(call=>[call.modelAliasId,call.inputTokens]).sort();
+    assert.deepEqual(amounts,[['MODEL_x',9],['MODEL_y',15]]);
+  }
+  assert.equal(calls[1].inputTokens,11);
+});
