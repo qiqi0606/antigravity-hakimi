@@ -1,7 +1,8 @@
 'use strict';
 
-// Bind the main view at installation. A loopback URL alone is insufficient.
-// A replacement view must be independently identified by its window.
+// Only the host createWindow hook can nominate a hub. Electron's window events
+// also fire for permission dialogs, auth flows and unrelated browser windows.
+const hubs = new WeakMap();
 const bindings = new WeakMap();
 function origin(value) {
   try {
@@ -11,32 +12,73 @@ function origin(value) {
     return url.origin;
   } catch { return null; }
 }
-function scope(win, wc, adapter) {
-  if (!win || win.isDestroyed?.() || !wc || wc.isDestroyed?.() || adapter.mainView(win) !== wc) return null;
+function registerHub(win, url, ssh, resolveCurrent) {
+  if (!win || win.isDestroyed?.() || hubs.has(win)) return false;
+  const site = origin(url);
+  if (!site && !ssh) return false;
+  hubs.set(win,{site,ssh:!!ssh,resolveCurrent});
+  win.once?.('closed',()=>hubs.delete(win));
+  return true;
+}
+function isHub(win) {
+  return hubs.has(win) && !win.isDestroyed?.();
+}
+function mainView(win, utils) {
+  if (!isHub(win)) return null;
+  try {
+    if (typeof utils?.getHubWebContents === 'function') {
+      const view = utils.getHubWebContents(win);
+      return view && !view.isDestroyed?.() ? view : null;
+    }
+    if (win.webContents && !win.webContents.isDestroyed?.()) return win.webContents;
+    // Older BaseWindow hosts expose only children. Wait if more than one
+    // content view could be the hub. The curtain view uses a data URL.
+    const candidates = (win.contentView?.children || []).map(child=>child?.webContents)
+      .filter(wc=>wc && !wc.isDestroyed?.() && origin(wc.getURL?.()));
+    return candidates.length === 1 ? candidates[0] : null;
+  } catch { return null; }
+}
+function scope(win, wc, adapter, site) {
+  const hub = hubs.get(win);
+  if (!site || !hub || !isHub(win) || !wc?.session || wc.isDestroyed?.() || adapter.mainView(win) !== wc) return null;
   const fromWindow = adapter.windowBackend(win);
   const fromSender = adapter.senderBackend(wc);
-  if (fromWindow || fromSender) {
-    // Do not allow a registration race to downgrade a remote view to local.
+  if (hub.ssh || fromWindow || fromSender || adapter.isRemoteSession?.(wc.session)) {
+    // Both the backend and the currently registered SSH session must agree.
+    // A stale panel must not become a local one while the tunnel is down.
     if (!fromSender?.hostId || (fromWindow && fromWindow.hostId !== fromSender.hostId)) return null;
+    if (site !== origin(adapter.remoteOrigin?.(fromSender.hostId))) return null;
     return 'ssh:' + fromSender.hostId;
   }
-  if (!wc.session || wc.session !== adapter.defaultSession || adapter.isRemoteSession?.(wc.session)) return null;
-  return 'local';
+  if (wc.session !== adapter.defaultSession) return null;
+  const expected = typeof hub.resolveCurrent === 'function' ? origin(hub.resolveCurrent()) : hub.site;
+  return expected === site ? 'local' : null;
 }
 function bind(win, wc, adapter) {
-  const site = origin(wc?.getURL?.());
-  const host = site && scope(win,wc,adapter);
-  if (!host) return false;
-  const old = bindings.get(wc);
-  if (old && (old.win !== win || old.host !== host || old.site !== site)) return false;
-  bindings.set(wc,{win,site,host});
-  return true;
+  try {
+    const site = origin(wc?.getURL?.());
+    const host = scope(win,wc,adapter,site);
+    if (!host) return false;
+    const old = bindings.get(wc);
+    if (old && (old.win !== win || old.host !== host || old.session !== wc.session)) return false;
+    const hub = hubs.get(win);
+    if (hub.host && hub.host !== host) return false;
+    hub.host = host;
+    bindings.set(wc,{win,site,host,session:wc.session});
+    return true;
+  } catch { return false; }
+}
+function current(win,wc,adapter) {
+  try {
+    const row = bindings.get(wc);
+    return !!row && row.win === win && row.session === wc.session && origin(wc.getURL()) === row.site &&
+      scope(win,wc,adapter,row.site) === row.host;
+  } catch { return false; }
 }
 function accepts(event, adapter) {
   const wc = event?.sender;
   const row = bindings.get(wc);
   if (!row || !wc.mainFrame || event.senderFrame !== wc.mainFrame) return false;
-  if (origin(event.senderFrame.url) !== row.site || origin(wc.getURL()) !== row.site) return false;
-  return scope(row.win,wc,adapter) === row.host;
+  return origin(event.senderFrame.url) === row.site && current(row.win,wc,adapter);
 }
-module.exports = {bind,accepts};
+module.exports = {registerHub,isHub,mainView,bind,current,accepts};

@@ -16,6 +16,8 @@ function setup() {
 test('Windows IPC pins the registered main view, frame, session and loopback origin', () => {
   const {win,wc,event,adapter,mainFrame} = setup();
   assert.equal(guard.accepts(event,adapter),false);
+  assert.equal(guard.bind(win,wc,adapter),false);
+  assert.equal(guard.registerHub(win,mainFrame.url,false),true);
   assert.equal(guard.bind(win,wc,adapter),true);
   assert.equal(guard.accepts(event,adapter),true);
   assert.equal(guard.accepts({...event,senderFrame:{...mainFrame}},adapter),false);
@@ -33,10 +35,13 @@ test('Windows IPC pins the registered main view, frame, session and loopback ori
 
 test('Windows SSH view waits for sender registration and cannot fall back to local', () => {
   const {win,wc,event,adapter} = setup();
+  guard.registerHub(win,'data:,waiting',true);
   adapter.defaultSession = {};
   adapter.windowBackend = () => ({hostId:'fixture'});
   assert.equal(guard.bind(win,wc,adapter),false);
   adapter.senderBackend = adapter.windowBackend;
+  assert.equal(guard.bind(win,wc,adapter),false);
+  adapter.remoteOrigin = () => wc.getURL();
   assert.equal(guard.bind(win,wc,adapter),true);
   assert.equal(guard.accepts(event,adapter),true);
   adapter.senderBackend = () => ({hostId:'another'});
@@ -78,4 +83,74 @@ test('Windows remote history cannot silently fall through to local account data'
     panelLanguage:'en'},customPlanSettings:{account:'private'}});
   const remote = await main.handleTokenHistory({},false,deps);
   assert.deepEqual(remote.data,{summary:{total:3},uiPreferences:{panelLanguage:'en'}});
+});
+
+test('only the Windows packer nominates hubs and cleaning removes the nomination', () => {
+  const {generateMeterUtilsCode,cleanUtilsSource} = require('../payload/dist/modular-installer');
+  const ordinary = generateMeterUtilsCode().windowLoadHook;
+  const injected = generateMeterUtilsCode(true).windowLoadHook;
+  assert.ok(!ordinary.includes('registerHub'));
+  assert.ok(injected.includes('registerHub(win, url,'));
+  assert.ok(injected.indexOf('registerHub') < injected.indexOf('installContextMeter'));
+  assert.ok(!cleanUtilsSource(injected).includes('registerHub'));
+});
+
+test('Windows popup is refused even when it shares a session and URL with the hub', () => {
+  const {win,wc,adapter,mainFrame,event} = setup();
+  const popup = {webContents:wc};
+  assert.equal(guard.mainView(popup,{}),null);
+  assert.equal(guard.bind(popup,wc,adapter),false);
+  assert.equal(guard.registerHub(win,'https://elsewhere.invalid/',false),false);
+  assert.equal(guard.registerHub(win,mainFrame.url,false),true);
+  assert.equal(guard.registerHub(win,'http://localhost:22000/',false),false);
+  win.webContents = {};
+  const utils = {getHubWebContents:()=>wc};
+  assert.equal(guard.mainView(win,utils),wc);
+  assert.equal(guard.mainView(win,{getHubWebContents:()=>null}),null);
+  adapter.mainView = w=>guard.mainView(w,utils);
+  assert.equal(guard.bind(win,wc,adapter),true);
+  assert.equal(guard.accepts(event,adapter),true);
+  utils.getHubWebContents = ()=>({...wc});
+  assert.equal(guard.accepts(event,adapter),false);
+  assert.equal(guard.bind(popup,wc,adapter),false);
+});
+
+test('Windows main view accepts a new local port only after a matching host update', () => {
+  const {win,wc,adapter,event,mainFrame} = setup();
+  let url = mainFrame.url;
+  guard.registerHub(win,url,false,()=>url);
+  assert.equal(guard.bind(win,wc,adapter),true);
+  mainFrame.url = 'http://127.0.0.1:21002/';
+  assert.equal(guard.bind(win,wc,adapter),false);
+  url = mainFrame.url;
+  assert.equal(guard.accepts(event,adapter),false);
+  assert.equal(guard.bind(win,wc,adapter),true);
+  assert.equal(guard.accepts(event,adapter),true);
+  adapter.defaultSession = wc.session = {};
+  assert.equal(guard.bind(win,wc,adapter),false);
+  assert.equal(guard.accepts(event,adapter),false);
+});
+
+test('Windows SSH reconnect pins the host even when the view and port change', () => {
+  const {win,wc,adapter,event,mainFrame} = setup();
+  let hostId = 'fixture';
+  let url = mainFrame.url;
+  guard.registerHub(win,url,true);
+  assert.equal(guard.bind(win,wc,adapter),false);
+  adapter.windowBackend = adapter.senderBackend = () => ({hostId});
+  adapter.remoteOrigin = id=>id === hostId ? url : null;
+  assert.equal(guard.bind(win,wc,adapter),true);
+  url = null;
+  assert.equal(guard.accepts(event,adapter),false);
+  mainFrame.url = 'https://localhost:22000/';
+  assert.equal(guard.bind(win,wc,adapter),false);
+  url = mainFrame.url;
+  assert.equal(guard.bind(win,wc,adapter),true);
+  assert.equal(guard.accepts(event,adapter),true);
+  const replacement = {...wc};
+  adapter.mainView = ()=>replacement;
+  assert.equal(guard.accepts(event,adapter),false);
+  assert.equal(guard.bind(win,replacement,adapter),true);
+  hostId = 'other';
+  assert.equal(guard.bind(win,replacement,adapter),false);
 });

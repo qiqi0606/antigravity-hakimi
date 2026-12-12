@@ -35,13 +35,16 @@ function validateSyntax(code, filename = 'script.js') {
   }
 }
 
-function generateMeterUtilsCode() {
+function generateMeterUtilsCode(windowsProfile = false) {
+  const registerHub = windowsProfile
+    ? '    require("./windows-sender").registerHub(win, url, require("./hakimi-window-tabs").isSshWindowOptions(typeof options === "undefined" ? undefined : options, typeof windowOptions === "undefined" ? undefined : windowOptions), typeof resolveCurrentHubUrl === "function" ? () => resolveCurrentHubUrl(url) : undefined);\n'
+    : '';
   const storageFallbackLine =
     '    if (storageManager) globalThis.__agDefaultStorageManager = storageManager; else if (globalThis.__agDefaultStorageManager) storageManager = globalThis.__agDefaultStorageManager;';
   const hookLine = '    require("./meter-main").installContextMeter(win);\n';
   return {
     storageFallback: `\n${storageFallbackLine}`,
-    windowLoadHook: `${TAGS.METER_UTILS_START}\n${hookLine}${TAGS.METER_UTILS_END}\n`,
+    windowLoadHook: `${TAGS.METER_UTILS_START}\n${registerHub}${hookLine}${TAGS.METER_UTILS_END}\n`,
     focusHook: `\n        try { require("./meter-main").installContextMeter(wins[0]); require("./meter-main").ensureMeterInjected(wins[0], { force: true }); } catch {}`,
     createHook: `\n        try { require("./meter-main").installContextMeter(_mWin); require("./meter-main").ensureMeterInjected(_mWin, { force: true }); } catch {}`,
   };

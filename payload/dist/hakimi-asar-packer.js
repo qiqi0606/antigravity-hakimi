@@ -245,7 +245,7 @@ function packHakimiAsar(rawOpts = {}) {
       throw new Error('cleanUtilsSource failed verifyCleanStructure check on dist/utils.js');
     }
 
-    const hooks = generateMeterUtilsCode();
+    const hooks = generateMeterUtilsCode(rawOpts.windowsProfile === true);
     utils = replaceUniqueRegex(
       utils,
       /function createWindow\([^)]*\)\s*\{/,

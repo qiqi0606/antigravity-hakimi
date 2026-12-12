@@ -122,6 +122,7 @@ function getMeterSource(options = {}) {
 function windowsViewAdapter() {
   return {
     mainView:getWindowWebContents, senderBackend:getRemoteBackendForSender, windowBackend:getRemoteBackendForWindow,
+    remoteOrigin:hostId => getRemoteSession(hostId)?.origin,
     defaultSession:require('electron').session.defaultSession,
     isRemoteSession(session) {
       try { return require('./remote/remoteWindowSecurity').isRemoteSession?.(session); } catch { return false; }
@@ -754,6 +755,9 @@ function registerIpcOnce() {
 
 function getWindowWebContents(win) {
   if (!win || win.isDestroyed?.()) return null;
+  if (ipcMain && process.platform === 'win32') {
+    try { return require('./windows-sender').mainView(win, require('./utils')); } catch { return null; }
+  }
   // 1. 若为标准 BrowserWindow 或已定义 webContents getter
   if (win.webContents && !win.webContents.isDestroyed?.()) return win.webContents;
 
@@ -801,9 +805,27 @@ function syncWindowOverlayHeight(win) {
   } catch {}
 }
 
+function windowsHubReady(win) {
+  return !ipcMain || process.platform !== 'win32' || require('./windows-sender').isHub(win);
+}
+
+function retryHubBinding(win,options) {
+  const delays = [150,300,600,1000,1500,2500,4000,5000];
+  const attempt = Number(options.attempt || 0);
+  if (attempt >= delays.length || isAppQuitting || win.isDestroyed?.()) return false;
+  clearTimeout(injectionTimers.get(win));
+  const timer = setTimeout(() => {
+    injectionTimers.delete(win);
+    if (!isAppQuitting) void ensureMeterInjected(win,{...options,attempt:attempt+1});
+  },delays[attempt]);
+  timer.unref?.();
+  injectionTimers.set(win,timer);
+  return false;
+}
+
 async function ensureMeterInjected(win, options = {}) {
   try {
-    if (!win || win.isDestroyed?.()) return false;
+    if (!win || win.isDestroyed?.() || !windowsHubReady(win)) return false;
     const wc = getWindowWebContents(win);
     if (!wc || wc.isDestroyed?.()) {
       const attempt = Number(options.attempt || 0);
@@ -836,7 +858,11 @@ async function ensureMeterInjected(win, options = {}) {
     }
 
     if (ipcMain && process.platform === 'win32') {
-      if (!boundWindows.has(win) || !require('./windows-sender').bind(win,wc,windowsViewAdapter())) return false;
+      if (!boundWindows.has(win) || !require('./windows-sender').bind(win,wc,windowsViewAdapter())) {
+        return retryHubBinding(win,options);
+      }
+      clearTimeout(injectionTimers.get(win));
+      injectionTimers.delete(win);
       windowsViewBinders.get(win)?.(wc);
     }
     const remote = getRemoteBackendForWindow(win) || getRemoteBackendForSender(wc);
@@ -857,18 +883,21 @@ async function ensureMeterInjected(win, options = {}) {
       if (!win || win.isDestroyed?.() || !wc || wc.isDestroyed?.()) return false;
     }
 
+    const stillCurrent = () => !ipcMain || process.platform !== 'win32' ||
+      require('./windows-sender').current(win,wc,windowsViewAdapter());
     const runInjection = (async () => {
+      if (!stillCurrent()) return false;
       if (!options.force) {
         try {
           const alive = await wc.executeJavaScript(
             'Boolean(window.__AGContextMeter && document.getElementById("ag-context-meter") && (window.__AGContextMeter.ensureAlive ? window.__AGContextMeter.ensureAlive() : true))'
           );
-          if (alive === true) return true;
+          if (alive === true) return stillCurrent();
         } catch {}
       }
 
       const runtimeSource = getMeterSource({ remote });
-      if (!runtimeSource) return false;
+      if (!runtimeSource || !stillCurrent()) return false;
 
       await wc.executeJavaScript(runtimeSource);
       return true;
@@ -925,7 +954,7 @@ function shouldConfigureWindowProxySession(win, wc, deps = {}) {
 
 exports.installContextMeter = function (win) {
   registerIpcOnce();
-  if (!win || win.isDestroyed?.()) return;
+  if (!win || win.isDestroyed?.() || !windowsHubReady(win)) return;
 
   if (!boundWindows.has(win)) {
     boundWindows.add(win);
@@ -1156,6 +1185,7 @@ try {
     });
     app.on('browser-window-focus', (_event, win) => {
       try {
+        if (!windowsHubReady(win)) return;
         const remote = win ? getRemoteBackendForWindow(win) : null;
         if (remote) {
           scheduleQuotaBaselineRefresh(remote.hostId);
