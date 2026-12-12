@@ -235,7 +235,7 @@
   // 模块 1.3: macOS 原生窗口标签页（自动合并 SSH 窗口）
   // -------------------------------------------------------------
   function initWindowsTabs() {
-    if (typeof navigator === 'undefined' || !/Win/i.test(navigator.platform)) return;
+    if (typeof navigator === 'undefined' || !/^Win/i.test(navigator.platform)) return;
     const api = window.contextMeterAPI;
     if (!api?.windowsTabs || !api.onWindowsTabs) return;
     const bar = document.createElement('div');
@@ -289,7 +289,8 @@
       }
     }
     function cycle(e) {
-      if (tabs.length < 2 || !e.ctrlKey || e.key !== 'Tab' || e.altKey) return;
+      if (tabs.length < 2 || e.defaultPrevented || windowsTextComposition(e) ||
+          !e.ctrlKey || e.key !== 'Tab' || e.altKey || e.metaKey) return;
       e.preventDefault();
       e.stopPropagation();
       const index = tabs.findIndex(item => item.current);

@@ -1219,7 +1219,7 @@
   }
 
   function onModelShortcutsKeydown(e) {
-    if (state.disposed || !e) return;
+    if (state.disposed || !e || windowsTextComposition(e)) return;
     if (shortcutRecordingTarget) {
       e.preventDefault?.();
       e.stopPropagation?.();

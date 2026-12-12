@@ -691,6 +691,11 @@
     return combo;
   }
 
+  function windowsTextComposition(e) {
+    return typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform) &&
+      (e?.isComposing || e?.keyCode === 229 || e?.key === 'Process' || e?.getModifierState?.('AltGraph'));
+  }
+
   function eventToShortcutCombo(e) {
     if (!e) return { combo: '', valid: false, reason: 'empty' };
     const rawKey = String(e.key || '');
@@ -725,7 +730,8 @@
     if (hasShift) parts.push('Shift');
     parts.push(token);
     const combo = parts.join('+');
-    if (combo === 'Meta+KeyQ') {
+    const windowsClose = combo === 'Alt+F4' && typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
+    if (combo === 'Meta+KeyQ' || windowsClose) {
       return { combo: '', valid: false, reason: 'reserved' };
     }
     return { combo, valid: true, reason: '' };

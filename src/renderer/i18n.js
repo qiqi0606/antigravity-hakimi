@@ -1313,6 +1313,8 @@
 
   if (typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform)) {
     Object.assign(PANEL_I18N, {
+      'quota.shortcuts.recordingHint': { 'zh-CN': "按 Ctrl、Alt 或 Win 加另一个键，或按 F1–F12。Esc 取消，Backspace 清空", 'zh-TW': "按 Ctrl、Alt 或 Win 加另一個鍵，或按 F1–F12。Esc 取消，Backspace 清空", en: "Press Ctrl, Alt or Win with another key, or use F1–F12. Esc cancels and Backspace clears." },
+      'quota.shortcuts.errNeedModifier': { 'zh-CN': "请配合 Ctrl、Alt 或 Win 使用，或按 F1–F12，以免影响正常输入", 'zh-TW': "請配合 Ctrl、Alt 或 Win 使用，或按 F1–F12，以免影響正常輸入", en: "Use Ctrl, Alt or Win with another key, or choose F1–F12 to avoid typing conflicts." },
       'windowTabs.newWindow': { 'zh-CN': "新建本机窗口", 'zh-TW': "新增本機視窗", en: "New local window" },
       'icon.meta.previewIcns': { 'zh-CN': "{name} · ICNS\n使用最大的 PNG 图层生成多尺寸 Windows 图标", 'zh-TW': "{name} · ICNS\n使用最大的 PNG 圖層產生多尺寸 Windows 圖示", en: "{name} · ICNS\nUse the largest PNG layer for a multi-size Windows icon" },
       'upgrade.stage.source_check': { 'zh-CN': "核对 Windows 分支和 CI 结果", 'zh-TW': "核對 Windows 分支與 CI 結果", en: "Checking Windows branch and CI results" },

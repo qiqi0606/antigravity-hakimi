@@ -244,6 +244,9 @@ function createMinimalDomHarness() {
       this.shadowRoot = new FakeElement('shadow-root');
       return this.shadowRoot;
     }
+    append(...children) {
+      for (const child of children) this.appendChild(child);
+    }
     appendChild(child) {
       if (child.parentElement) child.remove();
       child.parentElement = this;
@@ -433,7 +436,7 @@ function bootQuotaRendererFixture(options = {}) {
     console, Date, Math, JSON, Number, String, Boolean, Array, Object, Map, Set, RegExp, Promise, Error, URL, AbortController,
     document: doc,
     location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/11111111-2222-3333-4444-555555555555' },
-    navigator: { platform: 'MacIntel', language: 'zh-CN' },
+    navigator: { platform: options.platform || 'MacIntel', language: 'zh-CN' },
     localStorage: { _m: new Map(), getItem(k) { return this._m.get(k) ?? null; }, setItem(k, v) { this._m.set(k, String(v)); } },
     matchMedia: () => ({ matches: true, addEventListener: () => {} }),
     getComputedStyle: (el) => el?.computedStyle || { backgroundColor: 'rgb(24, 24, 24)', display: 'block', visibility: 'visible', opacity: '1' },
@@ -1164,4 +1167,55 @@ test('quota forceRefresh triggers only after completed turns and enforces a 10-m
   assert.equal(quotaCalls.length, 5);
   assert.equal(quotaCalls[4].forceRefresh, true);
   assert.equal(s4.modelQuotaGroups[0].buckets[0].remainingFraction, 0.65);
+});
+
+test('Windows shortcut recording respects composition, the close shortcut and Ctrl Tab ownership',async()=>{
+  const selections=[];
+  const tabs=[{id:7,title:'First',current:true},{id:9,title:'Second',current:false}];
+  const {api,doc,trigger,dispatchWindowEvent}=bootQuotaRendererFixture({
+    platform:'Win32',contextMeterAPI:{
+      onWindowsTabs:()=>()=>{},
+      windowsTabs:async(action,id)=>{if (action==='select') selections.push(id);return tabs;},
+      getTokenHistory:async()=>null,getSessionMetadata:async()=>({ok:true,data:{generatorMetadata:[]}})
+    }
+  });
+  try {
+    const model=attachMockModelSelectorFiber(trigger);
+    api.applyTokenHistoryPayload({rawPlanStatus:{status:'identified',
+      modelQuotaGroups:[{displayName:'Gemini Models',buckets:[{window:'weekly',remainingFraction:.7}]}]},
+      summary:{grandTotalTokens:0},dailyMap:{}});
+    await new Promise(resolve=>setImmediate(resolve));
+    const key=props=>{
+      const event={defaultPrevented:false,preventDefault(){this.defaultPrevented=true;},stopPropagation(){},...props};
+      dispatchWindowEvent('keydown',event);
+      return event;
+    };
+    const ctrlTab={key:'Tab',code:'Tab',ctrlKey:true};
+    assert.equal(key(ctrlTab).defaultPrevented,true);
+    assert.deepEqual(selections,[9]);
+    const card=doc.getElementById('ag-model-quota-host').shadowRoot;
+    card.getElementById('model-quota-shortcuts-btn').click();
+    const layer=doc.getElementById('ag-model-shortcuts-host').shadowRoot;
+    const bind=name=>layer.querySelector('[data-ms-record-action="'+name+'"]').click();
+    const note=layer.getElementById('ms-status-note');
+    bind('effortDown');
+    assert.match(note.textContent,/Ctrl.*Alt.*Win/);
+    for (const extra of [{isComposing:true},{keyCode:229},{key:'Process'},
+      {getModifierState:name=>name==='AltGraph'}]) {
+      assert.equal(key({...ctrlTab,...extra}).defaultPrevented,false);
+      assert.equal(api.getModelShortcutsForTest().actions.effortDown,'');
+    }
+    assert.equal(key({key:'F4',code:'F4',altKey:true}).defaultPrevented,true);
+    assert.equal(api.getModelShortcutsForTest().actions.effortDown,'');
+    assert.equal(note.getAttribute('data-tone'),'warn');
+    assert.equal(key(ctrlTab).defaultPrevented,true);
+    assert.equal(api.getModelShortcutsForTest().actions.effortDown,'Ctrl+Tab');
+    key({key:'Escape',code:'Escape'});
+    assert.equal(api.getModelQuotaStateForTest().shortcutsPopoverOpen,false);
+    key(ctrlTab);
+    assert.equal(model.providerValue.selectedModel.modelId,'gemini-4-neon-medium');
+    assert.deepEqual(selections,[9]);
+    key({...ctrlTab,shiftKey:true});
+    assert.deepEqual(selections,[9,9]);
+  } finally {api.dispose();}
 });
