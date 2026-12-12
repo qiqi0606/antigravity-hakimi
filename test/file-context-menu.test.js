@@ -972,3 +972,21 @@ test('Windows renderer recognizes native project paths and preserves share names
     }
   } finally {env.cleanup();}
 });
+
+test('macOS and Linux keep native inline path semantics for backslashes and drive-like text',()=>{
+  for (const platform of ['MacIntel','Linux x86_64']) {
+    const env=bootRendererForFileMenuTest({platform});
+    const {doc,El,meter}=env;
+    try {
+      const main=new El('main'),code=new El('code');
+      main.appendChild(code);
+      doc.body.appendChild(main);
+      for (const raw of ['C:\\src\\file.md','C:/src/file.md','\\\\server\\share\\memo.txt','~\\docs\\demo.md']) {
+        code.textContent=raw;
+        assert.equal(meter.extractFileTargetForTest(code),null,raw);
+      }
+      code.textContent='/tmp/literal\\backslash.md';
+      assert.equal(meter.extractFileTargetForTest(code)?.cleanPath,code.textContent);
+    } finally {env.cleanup();}
+  }
+});
