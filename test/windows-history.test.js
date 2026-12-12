@@ -291,3 +291,45 @@ test('Windows cycle ownership requires nearby live evidence, including for a sha
   assert.equal(legacy.length,1);
   assert.equal(legacy[0].timestamp,start);
 });
+
+test('Windows mirrored desktop usage chooses one corrected measurement and keeps divergent anonymous events',
+  {skip:process.platform!=='win32'},async t=>{
+    const root=fs.mkdtempSync(path.join(os.tmpdir(),'镜像 校准 '));
+    t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+    initialize({setPath(){},setAppLogsPath(){},setAppUserModelId(){}},{LOCALAPPDATA:root,USERPROFILE:root});
+    const {agDir,agDesktopDir}=historySources();
+    const stamp=new Date();
+    const day=collector.formatLocalDateKey(stamp);
+    const line=(n,responseId,text)=>JSON.stringify({responseId,input_tokens:n,created_at:stamp.toISOString(),
+      model:'Gemini 4 Neon (High)',text})+'\n';
+    const create=(base,n,other,text)=>{
+      const parent=path.join(base,'brain','same');
+      fs.mkdirSync(parent,{recursive:true});
+      const file=path.join(parent,'transcript.jsonl');
+      fs.writeFileSync(file,line(n,'correction')+line(5,null,text)+line(other)+'null\n'+line(-2,'invalid'));
+      return file;
+    };
+    const managed=create(agDir,12,7,'IGNORE_THIS_BODY');
+    const desktop=create(agDesktopDir,20,9,'IGNORE_OTHER_BODY');
+    const check=async amount=>{
+      const report=await collector.collectTokenHistoryAsync({agDir,force:true,userStatus:null});
+      const data=report.dailyMapBySource.desktop[day];
+      assert.equal(data.total,amount+5+7+9);
+      assert.equal(data.steps,4);
+      assert.equal(report.summary.grandTotalTokens,data.total);
+      assert.equal(report.sources.desktop.transcriptsCount,1);
+      const ledger=collector.loadPricingLedger(agDir).calls;
+      assert.equal(Object.keys(ledger).length,4);
+      assert.equal(ledger.correction.inputTokens,amount);
+      assert.equal(Object.keys(ledger).filter(k=>k.includes('transcript.jsonl#')).length,3);
+      assert.ok(!JSON.stringify(ledger).includes('IGNORE_'));
+      assert.ok(!JSON.stringify(ledger).includes(root));
+    };
+    await check(20);
+    await check(20);
+    fs.appendFileSync(managed,line(24,'correction'));
+    await check(24);
+    fs.appendFileSync(desktop,line(28,'correction'));
+    await check(28);
+    await check(28);
+  });

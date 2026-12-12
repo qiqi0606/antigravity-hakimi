@@ -2316,6 +2316,21 @@ async function collectTokenHistoryAsync(options = {}) {
   };
   const seenEvents = new Set();
   const newlyParsedCalls = [];
+  const windowsEvents = fixedSources ? new Map() : null;
+  function accumulate(rec, source, isFreshlyParsed) {
+    const srcMap = scannedBySource[source] || scannedBySource.desktop;
+    if (!srcMap[rec.dateKey]) {
+      srcMap[rec.dateKey] = { total: 0, input: 0, output: 0, cache: 0, steps: 0 };
+    }
+    srcMap[rec.dateKey].total += rec.tot;
+    srcMap[rec.dateKey].input += rec.inp;
+    srcMap[rec.dateKey].output += rec.outp;
+    srcMap[rec.dateKey].cache += rec.cap;
+    srcMap[rec.dateKey].steps += 1;
+    if (isFreshlyParsed && rec.reqObj.callId) {
+      newlyParsedCalls.push(rec.reqObj);
+    }
+  }
 
   for (let jIdx = 0; jIdx < transcriptJobs.length; jIdx++) {
     const job = transcriptJobs[jIdx];
@@ -2346,6 +2361,7 @@ async function collectTokenHistoryAsync(options = {}) {
             continue;
           }
 
+          if (fixedSources && (!event || typeof event !== 'object')) continue;
           let dateKey = null;
           if (event.created_at) {
             const d = new Date(event.created_at);
@@ -2372,8 +2388,24 @@ async function collectTokenHistoryAsync(options = {}) {
 
           const tot = inp + outp + cap;
           if (tot > 0 && dateKey) {
-            const eventId = event.callId || event.responseId || event.chatModel?.usage?.responseId || `${job.name}#${event.step_index ?? i}`;
+            const explicitId = event.callId || event.responseId || event.chatModel?.usage?.responseId;
+            let eventId = explicitId || `${job.name}#${event.step_index ?? i}`;
             const modelKey = normalizeModelId(model);
+            if (fixedSources) {
+              if (![inp,outp,cap,thinking,tot].every(n => Number.isFinite(n) && n >= 0)) continue;
+              const validId = typeof explicitId === 'string' && explicitId.trim() && explicitId.length <= 1024 &&
+                !Object.hasOwn(Object.prototype,explicitId.trim()) && !/transcript\.jsonl#/i.test(explicitId);
+              if (validId) eventId = explicitId.trim();
+              else {
+                // Matching line numbers do not prove that two local copies
+                // contain the same event. Hash only usage metadata, never text.
+                const signature = require('node:crypto').createHash('sha256')
+                  .update(JSON.stringify([new Date(event.created_at).getTime(),inp,outp,cap,thinking,modelKey]))
+                  .digest('hex').slice(0,32);
+                const index = Number.isSafeInteger(event.step_index) ? event.step_index : i;
+                eventId = `${job.name}#${index}-${signature}`;
+              }
+            }
             const brainConvMatch = String(job.path || '').match(/[\\/]brain[\\/]([^\\/]+)[\\/]/);
             const transcriptCascadeId = event.cascadeId || (brainConvMatch && brainConvMatch[1]) || path.basename(job.path, '.jsonl');
             const reqObj = {
@@ -2422,24 +2454,25 @@ async function collectTokenHistoryAsync(options = {}) {
         const rec = fileRecords[rIdx];
         if (rec.dateKey) registerDate(rec.dateKey);
         if (!rec.tot || !rec.eventId) continue;
+        if (windowsEvents) {
+          const previous = windowsEvents.get(rec.eventId);
+          // Keep one complete measurement. Prefer final output and then the
+          // larger total for corrections in either desktop copy.
+          if (!previous || (job.source === 'desktop' && previous.source === 'desktop' &&
+              (rec.outp > previous.rec.outp || (rec.outp === previous.rec.outp && rec.tot > previous.rec.tot)))) {
+            windowsEvents.set(rec.eventId, {rec,source:job.source,isFreshlyParsed});
+          }
+          continue;
+        }
         if (seenEvents.has(rec.eventId)) continue;
         seenEvents.add(rec.eventId);
-
-        const srcMap = scannedBySource[job.source] || scannedBySource.desktop;
-        if (!srcMap[rec.dateKey]) {
-          srcMap[rec.dateKey] = { total: 0, input: 0, output: 0, cache: 0, steps: 0 };
-        }
-        srcMap[rec.dateKey].total += rec.tot;
-        srcMap[rec.dateKey].input += rec.inp;
-        srcMap[rec.dateKey].output += rec.outp;
-        srcMap[rec.dateKey].cache += rec.cap;
-        srcMap[rec.dateKey].steps += 1;
-
-        if (isFreshlyParsed && rec.reqObj.callId) {
-          newlyParsedCalls.push(rec.reqObj);
-        }
+        accumulate(rec,job.source,isFreshlyParsed);
       }
     } catch {}
+  }
+
+  if (windowsEvents) {
+    for (const {rec,source,isFreshlyParsed} of windowsEvents.values()) accumulate(rec,source,isFreshlyParsed);
   }
 
   // 6. 与旧归档做差异合并，防止简单相加或 Math.max 抹杀 CLI 增量
