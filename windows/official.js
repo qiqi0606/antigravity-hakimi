@@ -91,9 +91,9 @@ async function acquire(options={}) {
   } finally { workspace.remove(); }
 }
 async function prepareInstaller(options) {
-  const stage = source=>{
+  const stage = (source,sha512=null)=>{
     progress('pack');
-    return main('stage',source,options);
+    return main('stage',source,{...options,sha512});
   };
   if (options.local) {
     const official=desktopVersions();
@@ -136,7 +136,7 @@ async function prepareInstaller(options) {
     }
     progress('extract');
     const source=extractInstaller(seven,installer,temp.dir,asset);
-    const result=stage(source);
+    const result=stage(source,asset.sha512);
     if (incoming) {
       progress('promote');
       const stored=promote(cache,installer,asset,checkSignature);
@@ -148,11 +148,36 @@ async function prepareInstaller(options) {
     try {temp.remove();} finally {incoming?.remove();}
   }
 }
+function verifyStage(root,base,id,identity,verify=require('./deploy').verifyForActivation) {
+  const state=require('../payload/dist/windows-state');
+  if (![base,id].every(v=>typeof v==='string' && uuid.test(v)) ||
+      id===base || typeof identity!=='string' || !/^[a-f0-9]{64}$/.test(identity)) throw Error('Invalid candidate');
+  const matches=()=>{
+    const staged=state.readJson(path.join(root,'staged.json'));
+    return state.readState(root).active===base && staged.base===base && staged.id===id;
+  };
+  if (!matches()) throw Error('Stage changed before verification');
+  const info=verify(root,id,identity);
+  if (require('../payload/dist/windows-integrity').buildIdentity(info)!==identity || !matches()) {
+    throw Error('Stage changed during verification');
+  }
+  return {type:'verified',base,id,identity};
+}
+async function run(args) {
+  if (args[0]!=='--verify-stage') return acquire(parseOptions(args));
+  if (args.length!==4 || !process.connected || process.platform!=='win32' || process.arch!=='x64') {
+    throw Error('Invalid verification request');
+  }
+  const root=path.join(process.env.LOCALAPPDATA,'HakimiDesktop');
+  guard(root);
+  const reply=verifyStage(root,...args.slice(1));
+  await new Promise((resolve,reject)=>process.send(reply,error=>error ? reject(error) : resolve()));
+}
 if (require.main===module) {
-  Promise.resolve().then(()=>acquire(parseOptions(process.argv.slice(2)))).catch(error=>{
+  Promise.resolve().then(()=>run(process.argv.slice(2))).catch(error=>{
     if (process.connected) process.send({type:'stage-error',incompatible:error.code==='INCOMPATIBLE_ASAR'},()=>{});
     console.error(error.message);
     process.exitCode=1;
   });
 }
-module.exports={acquire,chooseSource,parseOptions,temporary,progress};
+module.exports={acquire,chooseSource,parseOptions,temporary,progress,verifyStage};

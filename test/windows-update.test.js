@@ -19,15 +19,25 @@ function fixture(t) {
   const getContext=()=>({root,info:installed});
   function stage(ctx,target,onProgress) {
     const id=randomUUID();
-    fs.mkdirSync(path.join(root,id));
-    const build={...installed,id,version:target.version,revision:target.revision};
+    const dir=path.join(root,id);
+    fs.mkdirSync(dir);
+    fs.mkdirSync(path.join(dir,'resources'));
+    fs.mkdirSync(path.join(dir,'hakimi-tools'));
+    fs.writeFileSync(path.join(dir,'Antigravity.exe'),'synthetic');
+    fs.writeFileSync(path.join(dir,'resources','app.asar'),'fixture');
+    const build={...installed,id,version:target.version,revision:target.revision,installerSha512:target.sha512};
     state.atomic(path.join(root,id,'hakimi-build.json'),build);
     require('../payload/dist/windows-integrity').writeReceipt(root,build);
     state.atomic(path.join(root,'staged.json'),{base:ctx.info.id,id});
     onProgress({phase:'download',bytes:12,total:48,percent:25});
     return {staged:true,code:0};
   }
-  const make=overrides=>create({getContext,stage,latest:async()=>ag,checkSource:async()=>hk,...overrides});
+  const verifyStage=async(ctx,target,identity)=>{
+    const {verifyStage:verify}=require('../windows/official');
+    const result=verify(ctx.root,ctx.info.id,target.id,identity,require('../payload/dist/windows-integrity').readBuild);
+    return result.type==='verified';
+  };
+  const make=overrides=>create({getContext,stage,verifyStage,latest:async()=>ag,checkSource:async()=>hk,...overrides});
   return {root,stage,make};
 }
 test('Windows branch is pinned and forced sync only follows a manual request',()=>{
@@ -63,9 +73,10 @@ test('separate manual requests coalesce and a verified stage survives restart wi
   assert.equal(checks[0].status,'checking');
   await updater.check();
   assert.equal(count,1);
-  const reloaded=f.make().status();
-  assert.equal(reloaded.ready,true);
-  assert.ok(reloaded.lastCheckedAt);
+  const reloaded=f.make({stage:()=>assert.fail('unexpected download')});
+  assert.equal(reloaded.status().ready,false);
+  assert.ok(reloaded.status().lastCheckedAt);
+  assert.equal((await reloaded.check()).ready,true);
 });
 test('incompatible official version falls back to a source-only stage and the diagnostic persists',async t=>{
   const f=fixture(t);
@@ -114,4 +125,56 @@ test('progress messages are bounded and never pass through process output',()=>{
   const result=progress({type:'progress',phase:'download',bytes:200,total:120,detail:'private'});
   assert.deepEqual(result,{phase:'download',bytes:200,total:120,percent:100});
   assert.equal(progress({type:'progress',phase:'extract',bytes:-1,total:0}).percent,null);
+});
+
+test('Windows update withdraws stale offers when both checks fail, the candidate disappears or files change',async t=>{
+  const f=fixture(t);
+  let fail=false,withdraw=false;
+  const updater=f.make({
+    latest:async()=>{if (fail) throw Error('offline');return withdraw ? {...ag,version:installed.version} : ag;},
+    checkSource:async()=>{if (fail) throw Error('offline');return withdraw ? {status:'current'} : hk;}
+  });
+  assert.equal((await updater.check()).ready,true);
+  fail=true;
+  assert.equal((await updater.check()).status,'error');
+  assert.equal(updater.status().staged,null);
+  fail=false;
+  withdraw=true;
+  assert.equal((await updater.check()).ready,false);
+  withdraw=false;
+  assert.equal((await updater.check()).ready,true);
+  const {id}=state.readJson(path.join(f.root,'staged.json'));
+  fs.appendFileSync(path.join(f.root,id,'resources','app.asar'),'changed');
+  assert.equal(updater.status().status,'error');
+  assert.equal((await updater.install(()=>{})).ok,false);
+});
+
+test('Windows refuses stages when the signed asset digest changes or the worker declines verification',async t=>{
+  const f=fixture(t);
+  const first=f.make();
+  assert.equal((await first.check()).ready,true);
+  const replacement = f.make({
+    latest:async()=>({...ag,sha512:Buffer.alloc(64,1).toString('base64')}),
+    stage:()=>({code:1,staged:false}),
+  });
+  assert.equal((await replacement.check()).ready,false);
+  const declined=f.make({verifyStage:async()=>false});
+  const status=await declined.check();
+  assert.equal(status.ready,false);
+  assert.equal(status.status,'error');
+  assert.equal(status.staged,null);
+  const failed=f.make({verifyStage:async()=>false,stage:(...args)=>({...f.stage(...args),code:1})});
+  assert.equal((await failed.check()).ready,false);
+});
+test('Windows verification rejects a changed staged pointer even while the installed build is unchanged',async t=>{
+  const f=fixture(t);
+  await f.make().check();
+  const {id,base}=state.readJson(path.join(f.root,'staged.json'));
+  const {readBuild,buildIdentity}=require('../payload/dist/windows-integrity');
+  const {verifyStage}=require('../windows/official');
+  const build=readBuild(f.root,id);
+  assert.throws(()=>verifyStage(f.root,base,id,buildIdentity(build),()=>{
+    state.atomic(path.join(f.root,'staged.json'),{base,id:randomUUID()});
+    return build;
+  }),/changed during/);
 });

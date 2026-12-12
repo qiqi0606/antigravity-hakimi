@@ -1,5 +1,6 @@
 'use strict';
 const path = require('path');
+const fs = require('node:fs');
 const records = require('./windows-state');
 const {verifyWorker,readBuild,buildIdentity} = require('./windows-integrity');
 const {spawn} = require('child_process');
@@ -135,13 +136,75 @@ async function stageWorker(ctx,target,onProgress) {
   });
   return {...outcome,staged:plan.samePair(pending(ctx),target)};
 }
-function create({getContext=current,latest=feed.latest,checkSource=builder.checkHakimiMainUpdate,stage=stageWorker}={}) {
-  let live={},installing=false,checking=null;
+function verifyStageWorker(ctx,dest,identity) {
+  const base=ctx.info.id,id=dest.id;
+  return new Promise((resolve,reject)=>{
+    const child=worker(ctx,'official.js',['--verify-stage',base,id,identity],false);
+    let valid=false;
+    const timer=setTimeout(()=>resolve(false),180000);
+    child.once('error',error=>{clearTimeout(timer);reject(error);});
+    child.once('message',result=>{
+      valid=result?.type==='verified' && result.base===base && result.id===id && result.identity===identity;
+    });
+    child.once('close',code=>{clearTimeout(timer);resolve(code===0 && valid);});
+  });
+}
+function matchesTarget(dest,target) {
+  return plan.samePair(dest,target) && (!target.officialChanged ||
+    (typeof target.sha512==='string' && target.sha512.length===88 && dest.installerSha512===target.sha512));
+}
+// Avoid hashing the entire client on the UI thread. Recheck the receipt and
+// key files on every status read. The worker always verifies the full tree
+// again before allowing either display or an actual handoff.
+function stamp(ctx,dest) {
+  const dir=path.join(ctx.root,dest.id);
+  records.guard(dir);
+  const archive=path.join(dir,'resources','app.asar');
+  records.guard(path.dirname(archive));
+  return [dir,path.join(dir,'Antigravity.exe'),archive,path.join(dir,'hakimi-tools')].map((file,index)=>{
+    const s=fs.lstatSync(file,{bigint:true});
+    if (s.isSymbolicLink() || ((index===0 || index===3) ? !s.isDirectory() : !s.isFile() || s.nlink!==1n)) {
+      throw Error('Unexpected staged file');
+    }
+    return [s.ino,s.size,s.mtimeNs,s.ctimeNs].join('/');
+  }).join('|');
+}
+function create({getContext=current,latest=feed.latest,checkSource=builder.checkHakimiMainUpdate,stage=stageWorker,
+                 verifyStage=verifyStageWorker,fingerprint=stamp}={}) {
+  let live={},installing=false,checking=null,accepted=null;
+  function readyCandidate(ctx) {
+    if (live.busy || !accepted) return null;
+    const dest=pending(ctx);
+    try {
+      if (dest && accepted.base===ctx.info.id && dest.id===accepted.id &&
+          accepted.identity===buildIdentity(dest) && accepted.stamp===fingerprint(ctx,dest)) return dest;
+    } catch {}
+    accepted=null;
+    live.status='error';
+    live.lastError='暂存文件已变化，请重新检查更新';
+    return null;
+  }
+  async function confirm(ctx,target,notify) {
+    const dest=pending(ctx);
+    if (!matchesTarget(dest,target)) return false;
+    const identity=buildIdentity(dest);
+    live.progress={phase:'signature',bytes:0,total:0,percent:null};
+    notify();
+    try {
+      const before=fingerprint(ctx,dest);
+      if (!await verifyStage(ctx,dest,identity)) return false;
+      const after=pending(ctx);
+      if (!after || buildIdentity(after)!==identity || fingerprint(ctx,after)!==before ||
+          records.readState(ctx.root).active!==ctx.info.id) return false;
+      accepted={base:ctx.info.id,id:dest.id,identity,stamp:before};
+      return true;
+    } catch { return false; }
+  }
   function status() {
     try {
       const ctx=getContext();
       const {info}=ctx;
-      const next=pending(ctx);
+      const next=readyCandidate(ctx);
       const staged=next && {
         targetAntigravityVersion:next.version,targetHakimiCommit:next.revision,
         targetHakimiCommitShort:next.revision?.slice(0,7),antigravityChanged:info.version!==next.version,
@@ -158,6 +221,7 @@ function create({getContext=current,latest=feed.latest,checkSource=builder.check
   async function performCheck(notify,options) {
     let ctx;
     const errors=[];
+    accepted=null;
     live={busy:true,status:'checking',progress:null};
     notify();
     try {
@@ -179,15 +243,14 @@ function create({getContext=current,latest=feed.latest,checkSource=builder.check
       let sourceUnavailable=false;
       for (const target of desired.tasks) {
         if (sourceUnavailable && target.sourceChanged) continue;
-        if (plan.samePair(pending(ctx),target)) break;
         live.status='staging';
         live.progress=null;
         notify();
+        if (await confirm(ctx,target,notify)) break;
+        const previousId=pending(ctx)?.id;
         const result=await stage(ctx,target,progress=>{live.progress=progress;notify();});
-        if (result.staged && plan.samePair(pending(ctx),target)) {
-          if (result.code!==0) errors.push('已暂存，缓存保存或临时目录清理失败');
-          break;
-        }
+        if (result.code===0 && result.staged && pending(ctx)?.id!==previousId &&
+            await confirm(ctx,target,notify)) break;
         if (result.incompatible) {
           if (!live.incompatible || target.officialChanged) live.incompatible=plan.incompatibleRecord(target);
         } else if (['source_check','source_download'].includes(result.phase)) {
@@ -200,6 +263,7 @@ function create({getContext=current,latest=feed.latest,checkSource=builder.check
       live.lastError=[...new Set(errors)].join('。');
       live.status=live.incompatible?'incompatible':errors.length?'error':desired.localDev?'local_dev':'idle';
     } catch {
+      accepted=null;
       live.status='error';
       live.lastError='无法检查或准备 Windows 更新，请运行只读诊断';
     } finally {
@@ -209,6 +273,7 @@ function create({getContext=current,latest=feed.latest,checkSource=builder.check
       if (ctx) {
         try {writeHistory(ctx,live);}
         catch {
+          accepted=null;
           live.lastError='更新检查记录未能保存';
           live.status='error';
         }
@@ -221,16 +286,20 @@ function create({getContext=current,latest=feed.latest,checkSource=builder.check
     if (installing || live.busy) return {ok:false,error:'正在更新'};
     try {
       const ctx = getContext();
-      const dest = pending(ctx);
+      const dest = readyCandidate(ctx);
       if (!dest) throw Error('暂无可用更新');
       installing=true;
       notify();
       const proc = worker(ctx,'switch.js',[ctx.info.id,dest.id,String(process.pid),buildIdentity(ctx.info),buildIdentity(dest)],true);
       await prepared(proc);
-      proc.once('error',()=>{installing=false;notify();});
+      proc.once('error',()=>{accepted=null;live.status='error';installing=false;notify();});
       proc.once('exit',code=>{
         installing=false;
-        if (code!==0) live.lastError='更新未完成，请查看更新记录';
+        if (code!==0) {
+          accepted=null;
+          live.status='error';
+          live.lastError='更新未完成，请查看更新记录';
+        }
         notify();
       });
       proc.unref();
@@ -238,6 +307,8 @@ function create({getContext=current,latest=feed.latest,checkSource=builder.check
       return {ok:true,supported:true,coldInstalling:true};
     } catch(error) {
       installing=false;
+      accepted=null;
+      live.status='error';
       live.lastError=error.message;
       notify();
       return {ok:false,error:error.message};
@@ -250,4 +321,4 @@ function create({getContext=current,latest=feed.latest,checkSource=builder.check
   }
   return {status,check,install};
 }
-module.exports = {create,pending,prepared,switchResult,stageWorker,readHistory};
+module.exports = {create,pending,prepared,switchResult,stageWorker,readHistory,verifyStageWorker,matchesTarget,stamp};

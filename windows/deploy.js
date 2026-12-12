@@ -136,7 +136,7 @@ function stage(root,source,toolRoot=path.resolve(__dirname,'..'),expected={}) {
   if (computeAsarHeaderSha256(packed) !== result.sha256 || digest(original)!==before) throw Error('Archive verification failed');
   fs.renameSync(packed,dest);
   const hashes = {[exe]:digest(path.join(dir,exe)),[archive]:digest(dest)};
-  const info = { marker,id,version:pkg.version,sourceSha256:before,header:result.sha256,hashes,
+  const info = { marker,id,version:pkg.version,sourceSha256:before,installerSha512:expected.sha512 || null,header:result.sha256,hashes,
     revision,branch,node:process.execPath,nodeHash:seal.nodeHash,toolsHash:seal.toolsHash,created:new Date().toISOString() };
   info.tree = treeDigest(dir);
   atomic(path.join(dir,'hakimi-build.json'),info);
