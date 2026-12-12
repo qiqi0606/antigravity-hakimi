@@ -19,7 +19,7 @@ function releaseOther(win,wc) {
   windows.delete(win);
   if (bindings.delete(old)) watchers.get(old)?.();
 }
-function watch(win,wc,stop) {
+function watch(win,wc,stop,resume) {
   const changed=windows.get(win)!==wc;
   releaseOther(win,wc);
   windows.set(win,wc);
@@ -37,10 +37,28 @@ function watch(win,wc,stop) {
     navigating.add(wc);
     if (active) stop();
   };
-  wc.on('did-start-navigation',(...args)=>{ if (changesDocument(...args)) invalidate(); });
-  wc.on('render-process-gone',invalidate);
-  wc.on('dom-ready',()=>navigating.delete(wc));
-  wc.on('did-stop-loading',()=>navigating.delete(wc));
+  let suspended=null;
+  wc.on('did-start-navigation',(...args)=>{
+    if (!changesDocument(...args)) return;
+    suspended=bindings.get(wc) || suspended;
+    invalidate();
+  });
+  wc.on('render-process-gone',()=>{suspended=null;invalidate();});
+  wc.on('did-navigate',()=>{suspended=null;});
+  wc.on('dom-ready',()=>{suspended=null;navigating.delete(wc);});
+  wc.on('did-stop-loading',()=>{
+    const old=suspended;
+    suspended=null;
+    navigating.delete(wc);
+    // A cancelled navigation can leave a still-live, hidden tab with no
+    // dom-ready or did-finish-load event. Use the ordinary binding path,
+    // never put the revoked row (and its outstanding work) back in service.
+    if (!old || bindings.has(wc) || windows.get(win)!==wc || !isHub(win) || wc.isDestroyed?.()) return;
+    try {
+      if (!old.frame.detached && old.frame===wc.mainFrame && wc.session===old.session &&
+          origin(old.frame.url)===old.site && origin(wc.getURL())===old.site) resume?.();
+    } catch {}
+  });
   wc.once('destroyed',()=>{
     bindings.delete(wc);
     watchers.delete(wc);

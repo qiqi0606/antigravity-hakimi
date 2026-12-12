@@ -1091,6 +1091,9 @@ exports.installContextMeter = function (win) {
         inFlightInjections.delete(wc);
         require('./windows-icon-selection').selections.clear(wc);
         try { require('./meter-shell-runner').stopAllRunsForOwner(String(wc.id)); } catch {}
+      },()=>{
+        if (isAppQuitting || win.isDestroyed?.() || getWindowWebContents(win)!==wc) return;
+        void ensureMeterInjected(win,{force:false});
       });
     }
     if (process.platform === 'win32') {

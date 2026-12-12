@@ -159,3 +159,50 @@ test('Windows changes the active tab sender on a return to the first living view
     assert.equal(win.listenerCount('focus'),1);
   }
 });
+
+test('Windows cancelled main-frame navigation restores an otherwise hidden tab through a fresh binding',()=>{
+  const sender=require('../payload/dist/windows-sender');
+  const session={};
+  const adapter={mainView:win=>win.webContents,defaultSession:session,windowBackend:()=>null,senderBackend:()=>null};
+  const tabs=createWindowsTabs((win,wc)=>sender.current(win,wc,adapter));
+  const config={mode:'all',alwaysShowTabBar:true};
+  let stopped=0,resumed=0;
+  const views=[fixture(51,'visible'),fixture(52,'hidden')];
+  for (const {win,view} of views) {
+    win.webContents=view;
+    view.mainFrame={url:'http://127.0.0.1:23172/home',send:view.send};
+    view.getURL=()=>view.mainFrame.url;
+    view.session=session;
+    assert.ok(sender.registerHub(win,view.getURL(),false));
+    sender.watch(win,view,()=>stopped++,()=>{
+      if (sender.bind(win,view,adapter)) {
+        resumed++;
+        tabs.request(view,'list');
+      }
+    });
+    assert.ok(sender.bind(win,view,adapter));
+    tabs.attach(win,false,config,view);
+    tabs.request(view,'list');
+  }
+  const [a,b]=views;
+  const event={sender:b.view,senderFrame:b.view.mainFrame};
+  assert.equal(b.win.visible,false);
+  const prior=sender.capture(event,adapter);
+  assert.ok(prior());
+  b.view.emit('did-start-navigation',{isMainFrame:true,isSameDocument:false});
+  assert.equal(prior(),false);
+  assert.equal(tabs.status().tabbedWindowCount,1);
+  a.win.close();
+  assert.equal(b.win.visible,false);
+  b.view.emit('did-stop-loading');
+  b.view.emit('did-stop-loading');
+  assert.equal(stopped,2); // the navigation and the closed peer
+  assert.equal(resumed,1);
+  assert.equal(prior(),false);
+  assert.ok(sender.accepts(event,adapter));
+  assert.equal(tabs.status().tabbedWindowCount,1);
+  assert.equal(b.win.visible,true);
+  assert.equal(b.win.focused,false);
+  assert.deepEqual(b.messages.at(-1).map(row=>row.id),[b.win.id]);
+  b.win.close();
+});

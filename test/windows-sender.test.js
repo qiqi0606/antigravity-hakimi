@@ -304,3 +304,33 @@ test('Windows reuses A after A to B to A without reviving stale work or duplicat
   assert.deepEqual(stopped,[a,b,a]);
   win.emit('closed');
 });
+
+test('Windows navigation recovery excludes new frames, detached or foreign documents and lost renderers',()=>{
+  const {EventEmitter}=require('node:events');
+  for (const mutate of [
+    ({wc})=>{wc.mainFrame={url:wc.mainFrame.url};},
+    ({wc})=>{wc.mainFrame.detached=true;},
+    ({wc})=>{wc.mainFrame.url='https://example.invalid/';},
+    ({wc})=>{wc.session={};},
+    ({wc})=>wc.emit('render-process-gone'),
+    ({wc})=>wc.emit('did-navigate'),
+    ({wc})=>wc.emit('dom-ready'),
+    ({wc})=>wc.emit('destroyed'),
+    ({win})=>guard.releaseOther(win,null),
+  ]) {
+    const ctx=setup();
+    const {win,wc,adapter,event}=ctx;
+    Object.setPrototypeOf(wc,EventEmitter.prototype);
+    let resumed=0;
+    guard.registerHub(win,wc.getURL(),false);
+    guard.watch(win,wc,()=>{},()=>resumed++);
+    assert.ok(guard.bind(win,wc,adapter));
+    const old=guard.capture(event,adapter);
+    wc.emit('did-start-navigation',{},'',false,true);
+    mutate(ctx);
+    wc.emit('did-stop-loading');
+    assert.equal(resumed,0);
+    assert.equal(old(),false);
+    assert.equal(guard.accepts(event,adapter),false);
+  }
+});
