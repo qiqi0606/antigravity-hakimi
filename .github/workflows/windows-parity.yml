@@ -60,16 +60,14 @@ jobs:
           path: artifacts/verify/ci/
           if-no-files-found: error
           retention-days: 14
+      - name: Assemble the verified Windows toolset
+        if: success() && steps.inspect.outputs.renderer_current == 'true'
+        shell: pwsh
+        run: node windows/package-tools.js
       - uses: actions/upload-artifact@v4
-        if: success()
+        if: success() && steps.inspect.outputs.renderer_current == 'true'
         with:
           name: windows-build-tools-${{ github.sha }}
           if-no-files-found: error
-          path: |
-            windows/
-            payload/dist/
-            scripts/pack-hakimi-asar.js
-            scripts/doctor.js
-            package.json
-            README.md
+          path: artifacts/windows-build-tools/
           retention-days: 14

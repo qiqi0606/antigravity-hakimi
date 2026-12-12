@@ -122,3 +122,23 @@ test('source retrieval checks both immutable commits and refuses stale or missin
   await assert.rejects(fetchVerifiedSource(missing,revision,branch,()=>{},request({missing:true})),/尚未确认/);
   assert.equal(fs.existsSync(missing),false);
 });
+
+test('Windows downloadable bundle matches the installed manifest and excludes stray files and platform patch helpers',t=>{
+  const {root,profile}=fixture(t);
+  const {assemble,docs}=require('../windows/package-tools');
+  for (const name of docs) fs.copyFileSync(path.join(base,name),path.join(profile,name));
+  fs.writeFileSync(path.join(profile,'payload/dist/unlisted.exe'),'not a program');
+  fs.writeFileSync(path.join(profile,'windows/not-for-distribution.txt'),'unused');
+  const target=path.join(root,'tools');
+  assert.throws(()=>assemble(profile,target,revision,branch),/revision/);
+  assert.equal(fs.existsSync(target),false);
+  const result=assemble(profile,target,source,branch);
+  assert.equal(result.revision,source);
+  assert.deepEqual(verifyManifest(target),result);
+  const packaged=fs.readdirSync(target,{recursive:true})
+    .filter(name=>fs.statSync(path.join(target,name)).isFile()).map(name=>name.split(path.sep).join('/')).sort();
+  assert.deepEqual(packaged,[...files,'windows/toolset.json',...docs].sort());
+  assert.ok(!packaged.some(name=>/unlock|\.exe$|\.asar$|fixture\.js$/.test(name)));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(target,'package.json'),'utf8')).license,'MIT');
+  assert.throws(()=>assemble(profile,target,source,branch));
+});
