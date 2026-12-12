@@ -6,7 +6,7 @@
 | AC-1 | 未通过 | feature_list.json 和 windows/PARITY.md 已索引 292 项，含逐条核对要点，默认值、交互与错误行为仍需实测。 |
 | AC-2 | 未运行 | 个人 fork 已核实，Windows GitHub CLI 未授权。没有 CI run、远端执行 SHA、退出码或产物。未在本地编译或测试。 |
 | AC-3 | 未运行 | Edge 回环页面为模拟宿主。lifecycle 计划观察托管机窗口响应、可用控件、偏好重启、同版本切换与卸载。真实登录、额度刷新、历史、SSH、跨版本升级、回滚及原安装共存未验证。 |
-| AC-4 | 未通过 | 独立子代理完成 65c3116、a52a09b、b36af8f、7e7bace、bcb27af、ffc7e6e、1608ce9、602e2fc、07f39cb、de26d82、1eb0d9d、ce2d702 十二轮只读评审，见 [发现与修正记录](REVIEW.md)。新提交未复核。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
+| AC-4 | 未通过 | 独立子代理完成 65c3116、a52a09b、b36af8f、7e7bace、bcb27af、ffc7e6e、1608ce9、602e2fc、07f39cb、de26d82、1eb0d9d、ce2d702、9271c16、35637f2 十四轮只读评审，见 [发现与修正记录](REVIEW.md)。新提交未复核。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
 
 远端工作流 .github/workflows/windows-parity.yml 在公开个人 fork 运行。windows/verify.ps1 保存 Windows 镜像、架构、提交、Node 与 PowerShell 版本、命令及退出码到 ci/results.md，逐套件保留 TAP 和模拟页面截图。零退出码不能替代依赖平台的用例审计，特别是原测试内直接 return 的情形。
 
@@ -82,6 +82,9 @@
 | 7e00e62、52490ef | windows-evidence、Edge 模拟 | 六种共享核算状态、真实比例及重置后禁用校准 |
 | 9148a20、d43c41f、ce2d702 | windows-ssh-pack、windows-source | 离线源额外条目、发布清单和渲染产物条件 |
 | ef21cd5、8292227 | windows-setup、windows-switch | 安装来源、选择时的状态摘要、维护操作、提交后未观察到启动的提示 |
+| b11cd5e、e1a6f47、c9f1d28 | windows-deploy、windows-setup | 跨版本占用、启动结果、首次恢复、旧版回收 |
+| 0f73375、6df533d | windows-evidence、lifecycle | 在线、诊断、缓存、回滚、卸载的进程协议及两次受管启动 |
+| 35637f2、928ebf5 | windows-source、native-setup | WPF 窗口、四种来源、忙碌保护、截图、程序及配置摘要与交付字节 |
 
 以上入口均未在远端执行。不得把提交、候选入口或文本审查视为成功的测试结果。
 
