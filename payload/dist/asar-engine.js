@@ -180,6 +180,11 @@ function readAsarHeader(asarPath) {
       }
       const headerSizeField = pre.readUInt32LE(4);
       const strLen = pre.readUInt32LE(12);
+      const fileSize = fs.fstatSync(fd).size;
+      if (strLen < 2 || strLen > 64 * 1024 * 1024 || 8 + headerSizeField > fileSize ||
+          headerSizeField !== 8 + Math.ceil(strLen / 4) * 4 || pre.readUInt32LE(8) !== headerSizeField - 4) {
+        throw new Error('Invalid or truncated ASAR header length');
+      }
       const headerBuf = Buffer.alloc(strLen);
       let readTotal = 0;
       while (readTotal < strLen) {
@@ -286,6 +291,51 @@ function getAsarNode(header, relPath) {
   return { node, parts };
 }
 
+function validateEntryName(name) {
+  if (!name || name === '.' || name === '..' || /[\/\0]/.test(name) ||
+      (process.platform === 'win32' && (/[\\:*?"<>|\x00-\x1f]|[. ]$/.test(name) ||
+        /^(?:con|prn|aux|nul|com[\d¹²³]|lpt[\d¹²³])(?:\.|$)/i.test(name)))) {
+    throw new Error('Unsafe ASAR entry name');
+  }
+}
+function asarSize(node) {
+  if (!Number.isSafeInteger(node?.size) || node.size < 0) throw new Error('Invalid ASAR entry size');
+  return node.size;
+}
+function packedBytes(fd, dataOffset, fileSize, node, rel) {
+  const size = asarSize(node);
+  const raw = size === 0 && node.offset == null ? 0 : node.offset;
+  if (!(typeof raw === 'number' || (typeof raw === 'string' && /^\d+$/.test(raw)))) {
+    throw new Error('Invalid ASAR entry offset');
+  }
+  const offset = Number(raw);
+  if (!Number.isSafeInteger(offset) || offset < 0 || offset > fileSize - dataOffset ||
+      size > fileSize - dataOffset - offset) throw new Error('Truncated ASAR entry: ' + rel);
+  const buf = Buffer.alloc(size);
+  for (let pos = 0; pos < size;) {
+    const n = fs.readSync(fd,buf,pos,size-pos,dataOffset+offset+pos);
+    if (n <= 0) throw new Error('Truncated ASAR entry: ' + rel);
+    pos += n;
+  }
+  return buf;
+}
+function unpackedFile(root, parts, node) {
+  const file = path.join(root,...parts);
+  if (process.platform === 'win32') {
+    let dir = root;
+    for (const name of parts) {
+      const stat = fs.lstatSync(dir);
+      if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('Invalid unpacked ASAR directory');
+      dir = path.join(dir,name);
+    }
+  }
+  const stat = fs.lstatSync(file);
+  if (!stat.isFile() || stat.isSymbolicLink() || stat.size !== asarSize(node)) {
+    throw new Error('Incomplete unpacked ASAR entry');
+  }
+  return file;
+}
+
 const builtinAsar = {
   statFile(asarPath, relPath) {
     const { header } = readAsarHeader(asarPath);
@@ -314,48 +364,41 @@ const builtinAsar = {
       const { header, dataOffset } = readAsarHeader(asarPath);
       const { node, parts } = getAsarNode(header, relPath);
       if (!node || node.files) throw new Error(`Path is a directory in ASAR: ${relPath}`);
+      parts.forEach(validateEntryName);
       if (node.unpacked) {
-        const unpackedPath = path.join(`${asarPath}.unpacked`, ...parts);
-        return fs.readFileSync(unpackedPath);
+        const data = fs.readFileSync(unpackedFile(asarPath+'.unpacked',parts,node));
+        if (data.length !== node.size) throw new Error('Truncated unpacked ASAR entry');
+        return data;
       }
-      const size = Number(node.size || 0);
-      const offset = Number(node.offset || 0);
-      const buf = Buffer.alloc(size);
-      if (size > 0) {
-        const fd = fs.openSync(asarPath, 'r');
-        try {
-          let readTotal = 0;
-          while (readTotal < size) {
-            const n = fs.readSync(fd, buf, readTotal, size - readTotal, dataOffset + offset + readTotal);
-            if (n <= 0) break;
-            readTotal += n;
-          }
-          if (readTotal !== size) throw new Error(`Truncated ASAR entry: ${relPath}`);
-        } finally {
-          fs.closeSync(fd);
-        }
+      const fd = fs.openSync(asarPath, 'r');
+      try {
+        return packedBytes(fd,dataOffset,fs.fstatSync(fd).size,node,relPath);
+      } finally {
+        fs.closeSync(fd);
       }
-      return buf;
     });
   },
 
   extractAll(asarPath, destDir) {
+    assertNotOfficialAntigravityApp(destDir, 'extract ASAR');
     return withNoAsar(() => {
       const { header, dataOffset } = readAsarHeader(asarPath);
       const unpackedRoot = `${asarPath}.unpacked`;
       fs.mkdirSync(destDir, { recursive: true });
       const fd = fs.openSync(asarPath, 'r');
       try {
+        const fileSize = fs.fstatSync(fd).size;
         function walk(node, curDest, relParts) {
-          if (!node || !node.files) return;
+          if (!node?.files || typeof node.files !== 'object' || Array.isArray(node.files)) throw new Error('Invalid ASAR directory');
           for (const name of Object.keys(node.files)) {
             const child = node.files[name];
-            if (process.platform === 'win32' && (!name || /[\\/:]|[. ]$/.test(name) || child?.link ||
-                /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i.test(name))) {
-              throw new Error('Unsafe or unsupported Windows ASAR entry');
-            }
+            validateEntryName(name);
+            if (process.platform === 'win32' && child?.link != null) throw new Error('Unsupported Windows ASAR link');
             const nextDest = path.join(curDest, name);
             const nextParts = relParts.concat(name);
+            if (process.platform === 'win32' && fs.lstatSync(nextDest,{throwIfNoEntry:false})) {
+              throw new Error('Conflicting Windows ASAR destination');
+            }
             if (child && child.files) {
               fs.mkdirSync(nextDest, { recursive: true });
               walk(child, nextDest, nextParts);
@@ -373,25 +416,13 @@ const builtinAsar = {
             }
             fs.mkdirSync(path.dirname(nextDest), { recursive: true });
             if (child && child.unpacked) {
-              const srcUnpacked = path.join(unpackedRoot, ...nextParts);
-              if (fs.existsSync(srcUnpacked)) {
-                fs.copyFileSync(srcUnpacked, nextDest);
-                if (child.executable) fs.chmodSync(nextDest, 0o755);
-              }
-              continue;
+              const srcUnpacked = unpackedFile(unpackedRoot,nextParts,child);
+              fs.copyFileSync(srcUnpacked,nextDest,process.platform === 'win32' ? fs.constants.COPYFILE_EXCL : 0);
+              if (fs.statSync(nextDest).size !== child.size) throw new Error('Truncated unpacked ASAR entry');
+            } else {
+              const buf = packedBytes(fd,dataOffset,fileSize,child,nextParts.join('/'));
+              fs.writeFileSync(nextDest,buf,{flag:process.platform === 'win32' ? 'wx' : 'w'});
             }
-            const size = Number((child && child.size) || 0);
-            const offset = Number((child && child.offset) || 0);
-            const buf = Buffer.alloc(size);
-            if (size > 0) {
-              let readTotal = 0;
-              while (readTotal < size) {
-                const n = fs.readSync(fd, buf, readTotal, size - readTotal, dataOffset + offset + readTotal);
-                if (n <= 0) break;
-                readTotal += n;
-              }
-            }
-            fs.writeFileSync(nextDest, buf);
             if (child && child.executable) fs.chmodSync(nextDest, 0o755);
           }
         }
