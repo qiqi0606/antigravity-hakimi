@@ -350,6 +350,16 @@ function deduplicateCycleCalls(calls) {
       if (cand.ts === null) cand.ts = getCallTimestampMs(cand.call);
       if (liveTs > 0 && cand.ts > 0 && liveTs < cand.ts - LIVE_BEFORE_TRANSCRIPT_SKEW_MS) continue;
       const absDiff = liveTs > 0 && cand.ts > 0 ? Math.abs(liveTs - cand.ts) : 0;
+      if (cand.call.requiresAccountMatch) {
+        // History from a second desktop profile cannot prove identity. Only
+        // accept a nearby, final live receipt from the same usage source.
+        if (call.isHydratedBackfill || call.requiresAccountMatch || call.status !== 'final' || !liveEmail) continue;
+        if ((call.remoteHostId || call.source === 'ssh') && !call.sharedLocalDesktop) continue;
+        if (!(Number(call.timestamp) > 0 || Date.parse(call.created_at) > 0) ||
+            !(Number(cand.call.timestamp) > 0 || Date.parse(cand.call.created_at) > 0) ||
+            !liveTs || !cand.ts || absDiff > LIVE_BEFORE_TRANSCRIPT_SKEW_MS) continue;
+        if (call.modelExactId && cand.call.modelExactId && call.modelExactId !== cand.call.modelExactId) continue;
+      }
       if (absDiff < bestAbs) {
         bestAbs = absDiff;
         best = cand;

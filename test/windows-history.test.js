@@ -262,3 +262,32 @@ test('Windows history and initial route hydration never confer account ownership
     assert.equal(lower.accountEmail,email);
     assert.equal(lower.totalTokens,12);
   });
+
+test('Windows cycle ownership requires nearby live evidence, including for a shared SSH home',()=>{
+  const {deduplicateCycleCalls}=require('../payload/dist/meter-quota-cycle');
+  const start=Date.parse('2026-12-05T00:00:00Z');
+  const email='current@example.invalid';
+  const common={source:'desktop',cascadeId:'one',modelExactId:'g1',status:'final',
+    inputTokens:120,outputTokens:40,cacheReadTokens:2};
+  const history={...common,requiresAccountMatch:true,timestamp:start,
+    callId:'/desktop/brain/one/transcript.jsonl#2'};
+  const live={...common,callId:'real',timestamp:start+2000,accountEmail:email};
+  for (const variant of [
+    {isHydratedBackfill:true},{requiresAccountMatch:true},{accountEmail:''},
+    {timestamp:undefined,updatedAt:start+10},{timestamp:start+300001},{timestamp:start-300001},
+    {source:'ssh',remoteHostId:'unrelated'},{source:'cli'},{status:'streaming'},{modelExactId:'g2'}
+  ]) {
+    const entries=deduplicateCycleCalls([history,{...live,...variant}]);
+    assert.equal(entries.length,2);
+    assert.equal(entries[0].accountEmail,undefined);
+  }
+  for (const receipt of [live,{...live,source:'ssh',remoteHostId:'home',sharedLocalDesktop:true}]) {
+    const merged=deduplicateCycleCalls([receipt,history]);
+    assert.equal(merged.length,1);
+    assert.equal(merged[0].accountEmail,email);
+    assert.equal(merged[0].timestamp,start);
+  }
+  const legacy=deduplicateCycleCalls([{...history,requiresAccountMatch:undefined},{...live,timestamp:start+500000}]);
+  assert.equal(legacy.length,1);
+  assert.equal(legacy[0].timestamp,start);
+});

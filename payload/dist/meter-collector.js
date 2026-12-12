@@ -1795,6 +1795,25 @@ function aggregateRemoteTokenUsage(store, options = {}) {
   };
 }
 
+function prepareCycleCalls(calls, agDir) {
+  if (!Array.isArray(calls)) return [];
+  const roots = process.platform === 'win32' && require('./windows-profile').historySources();
+  if (!roots || !agDir || path.relative(roots.agDir, agDir) ||
+      !calls.some(c => c?.remoteHostId || c?.source === 'ssh')) return calls;
+  // This is a per-scan observation, never persisted or supplied by the renderer.
+  const localIds = new Set(readLocalInstallationIds(agDir));
+  const sharedHosts = new Set();
+  if (localIds.size) {
+    for (const host of Object.values(loadRemoteTokenUsageStore(agDir).hosts)) {
+      if (host?.hostId && typeof host.installationId === 'string' && localIds.has(host.installationId.trim())) {
+        sharedHosts.add(host.hostId);
+      }
+    }
+  }
+  return calls.map(c => c?.remoteHostId || c?.source === 'ssh'
+    ? {...c, sharedLocalDesktop:sharedHosts.has(c.remoteHostId)} : c);
+}
+
 function reconcileAndBuildQuotaCycleSummary({
   agDir,
   accountEmail,
@@ -1807,6 +1826,7 @@ function reconcileAndBuildQuotaCycleSummary({
 }) {
   try {
     const cycleNow = Number.isFinite(Number(now)) ? Number(now) : Date.now();
+    const cycleCalls = prepareCycleCalls(calls, agDir);
     const cycleStore = loadQuotaCycleStore(agDir);
     const knownSettingsAccounts = Object.keys(customSettingsAll?.accounts || {}).filter(k => k && k !== 'default');
     const knownCycleAccounts = Object.keys(cycleStore.accounts || {}).filter(Boolean);
@@ -1816,7 +1836,7 @@ function reconcileAndBuildQuotaCycleSummary({
       const recRes = reconcileAccountQuotaCycles(cycleStore, accountEmail, groups, {
         now: cycleNow,
         multiAccountDetected,
-        calls: Array.isArray(calls) ? calls : [],
+        calls: cycleCalls,
       });
       if (recRes.changed) {
         saveQuotaCycleStore(cycleStore, agDir);
@@ -1826,7 +1846,7 @@ function reconcileAndBuildQuotaCycleSummary({
       accountEmail,
       tierName: tierName || null,
       quotaGroups: groups,
-      calls: Array.isArray(calls) ? calls : [],
+      calls: cycleCalls,
       store: cycleStore,
       now: cycleNow,
     });
@@ -2793,7 +2813,7 @@ function resolveQuotaCycleContext(payload = {}, options = {}) {
             ? (cachedHostUserStatus?.modelQuotaGroups || cachedTokenHistory?.rawPlanStatus?.modelQuotaGroups || [])
             : []));
   const now = Number.isFinite(Number(options?.now)) ? Number(options.now) : Date.now();
-  const ledgerCalls = Object.values(loadPricingLedger(targetDir || undefined).calls || {});
+  const ledgerCalls = prepareCycleCalls(Object.values(loadPricingLedger(targetDir || undefined).calls || {}), agDir);
   return { targetDir, isRemoteScope, agDir, accountEmail, tierName, quotaGroups, now, ledgerCalls };
 }
 
