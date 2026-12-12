@@ -109,13 +109,13 @@ function retirementFile(root,id) {
   if (!isId(id)) throw Error('Invalid retirement ID');
   return path.join(root,'.superseded-'+id+'.json');
 }
-function remember(root,displaced) {
+function remember(root,displaced,expected) {
   if (!validStage(displaced) || !displaced.base) return false;
   const {base,id}=displaced;
   const old=readState(root);
   if ([old.active,old.previous].includes(id)) return false;
   let info;
-  try { info=readBuild(root,id); } catch { return false; }
+  try { info=readBuild(root,id,expected); } catch { return false; }
   if (info.stagedFor!==base) return false;
   const record={marker,id,base,identity:buildIdentity(info)};
   const ticket=retirementFile(root,id);
@@ -125,6 +125,35 @@ function remember(root,displaced) {
     atomic(ticket,record);
   }
   return true;
+}
+
+// Pin the outgoing rollback version while this process owns the switch.
+function outgoingRollback(root,operation) {
+  const reservation=state.checkSwitch(root,operation);
+  if (!reservation) return null;
+  const {from,to}=reservation;
+  const {active,previous:id}=readState(root);
+  if (active!==from || !isId(id) || id===from || id===to) return null;
+  const info=readBuild(root,id);
+  if (!isId(info.stagedFor) || info.stagedFor===id) return null;
+  return {operation,from,to,id,base:info.stagedFor,identity:buildIdentity(info)};
+}
+
+// The newly started app may have changed state since the reservation was
+// released. Only our own confirmed, still-current switch can retire a copy.
+function retireRollback(root,prior,result,removeBuild) {
+  if (!prior || result?.ok!==true || result.reason!=='ready') return null;
+  const {from,to,id,operation,base,identity}=prior;
+  if (![from,to,id,operation,base].every(isId) || !/^[a-f0-9]{64}$/.test(identity) ||
+      new Set([from,to,id]).size!==3) return null;
+  return state.withLock(root,()=>{
+    if (regular(file(root)) || regular(state.journalFile(root)) || regular(state.switchFile(root))) return null;
+    const current=readState(root);
+    const staged=readStage(root);
+    if (current.operation!==operation || current.active!==to || current.previous!==from ||
+        staged?.id===id || staged?.base===id || !remember(root,{base,id},identity)) return null;
+    return reclaim(root,removeBuild);
+  });
 }
 
 function unfinished(root) {
@@ -173,4 +202,4 @@ function reclaim(root,removeBuild) {
   return result;
 }
 
-module.exports={file,readStage,begin,resume,isolate,remember,reclaim,retirements,unfinished};
+module.exports={file,readStage,begin,resume,isolate,remember,reclaim,retirements,unfinished,outgoingRollback,retireRollback};

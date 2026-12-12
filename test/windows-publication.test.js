@@ -212,3 +212,54 @@ test('Windows reports interrupted copies without claiming or changing unsealed d
   assert.ok(fs.existsSync(dir));
   assert.ok(fs.existsSync(extra));
 });
+
+test('Windows retires only the outgoing auto-update after a confirmed launch and a fresh reference check',t=>{
+  const {root,id,old}=fixture(t);
+  const copy=build(root,old.previous,randomUUID(),false);
+  const operation=state.reserveSwitch(root,old.active,id);
+  const prior=pub.outgoingRollback(root,operation);
+  assert.equal(prior.id,old.previous);
+  const ready={ok:true,reason:'ready'};
+  const remove=(root,id,state,opts)=>require('../windows/deploy').removeBuild(root,id,state,{...opts,observe:idle});
+  const finish=(result=ready,pinned=prior)=>pub.retireRollback(root,pinned,result,remove);
+  const current={marker,active:id,previous:old.active,operation};
+  const write=value=>atomic(path.join(root,'installation.json'),value);
+  write(current);
+  assert.equal(finish(),null); // The reservation is still live.
+  state.releaseSwitch(root,operation);
+  assert.equal(finish({ok:false,reason:'early_exit'}),null);
+  assert.equal(finish({ok:null,reason:'switching'}),null);
+  write({...current,operation:randomUUID()});
+  assert.equal(finish(),null);
+  write(old);
+  assert.equal(finish(),null);
+  write(current);
+  assert.equal(finish(ready,{...prior,identity:'0'.repeat(64)}),null);
+  atomic(path.join(root,'staged.json'),{base:id,id:old.previous});
+  assert.equal(finish(),null);
+  assert.deepEqual(pub.retirements(root),[]);
+  assert.equal(fs.existsSync(copy.dir),true);
+  fs.unlinkSync(path.join(root,'staged.json'));
+  const occupied=(root,id,state,opts)=>require('../windows/deploy').removeBuild(root,id,state,
+    {...opts,observe:()=>({count:1})});
+  assert.deepEqual(pub.retireRollback(root,prior,ready,occupied),{removed:0,retained:1});
+  assert.equal(fs.existsSync(copy.dir),true);
+  assert.deepEqual(pub.retirements(root),[old.previous]);
+  assert.deepEqual(finish(),{removed:1,retained:0});
+  assert.equal(fs.existsSync(copy.dir),false);
+  assert.deepEqual(readState(root),current);
+  assert.equal(finish(),null);
+});
+
+test('Windows never tickets a manual rollback copy or a rollback destination',t=>{
+  const {root,id,old}=fixture(t);
+  const manual=build(root,old.previous,null,false);
+  const operation=state.reserveSwitch(root,old.active,id);
+  assert.equal(pub.outgoingRollback(root,operation),null);
+  state.releaseSwitch(root,operation);
+  const roll=state.reserveSwitch(root,old.active,old.previous);
+  assert.equal(pub.outgoingRollback(root,roll),null);
+  state.releaseSwitch(root,roll);
+  assert.deepEqual(pub.retirements(root),[]);
+  assert.equal(fs.existsSync(manual.dir),true);
+});

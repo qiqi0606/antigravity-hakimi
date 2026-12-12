@@ -1,7 +1,8 @@
 'use strict';
 const path = require('node:path');
 const {spawn} = require('node:child_process');
-const {main,verifyForActivation,versionPath} = require('./deploy');
+const {main,verifyForActivation,versionPath,removeBuild} = require('./deploy');
+const {outgoingRollback,retireRollback} = require('./publication');
 const {guard,readState,readJson,atomic,marker,uuid,alive,reserveSwitch,releaseSwitch} = require('../payload/dist/windows-state');
 const {observe} = require('./observe');
 
@@ -117,8 +118,11 @@ async function switchBuild(root,from,to,pid,originIdentity,targetIdentity) {
     });
   };
   const switchId=reserveSwitch(root,from,to);
+  let prior=null,result=null;
   try {
-    const result = await transition({
+    // Unknown, manual and damaged rollback copies must survive a later upgrade.
+    try { prior=outgoingRollback(root,switchId); } catch {}
+    result = await transition({
       from,to,active,save,empty,launch,requestExit,
       committed(before,after) {
         const state=readState(root);
@@ -139,6 +143,8 @@ async function switchBuild(root,from,to,pid,originIdentity,targetIdentity) {
     return result;
   } finally {
     releaseSwitch(root,switchId);
+    // Cleanup can fail independently of the already committed launch.
+    try { retireRollback(root,prior,result,removeBuild); } catch {}
   }
 }
 if (require.main===module) {
