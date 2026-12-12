@@ -2317,6 +2317,14 @@ test('isHydratedBackfill excludes bulk historical conversation replay from quota
               },
             };
           }
+          if (pollStep === 4) return { ok:true, data:{generatorMetadata:[
+            { ...makeRow('timestamped', 5), created_at:'2026-01-01T10:00:00Z' }, makeRow('old', 3)
+          ]} };
+          if (pollStep === 5) return { ok:true, data:{generatorMetadata:[
+            makeRow('timestamped', 8), makeRow('old', 5), makeRow('new-turn', 9)
+          ]} };
+          if (pollStep === 6) return { ok:true, data:{generatorMetadata:[]} };
+          if (pollStep === 7) return { ok:true, data:{generatorMetadata:[makeRow('first-turn', 6)]} };
           return {
             ok: true,
             data: {
@@ -2364,6 +2372,25 @@ test('isHydratedBackfill excludes bulk historical conversation replay from quota
       assert.equal(recordedBatches.length, 3);
       assert.equal(recordedBatches[2].length, 2);
       assert.equal(recordedBatches[2].every((c) => c.isHydratedBackfill === undefined), true);
+
+      // Windows opens an isolated profile alongside a second, read-only history.
+      sandbox.navigator = {platform:'Win32'};
+      const poll = async (index, routeId) => {
+        Date.now = () => origNow() + 10000 * index;
+        if (routeId) sandbox.location.pathname = '/c/' + routeId;
+        tickFn();
+        await new Promise(r => setImmediate(r));
+        await new Promise(r => setImmediate(r));
+      };
+      await poll(4,'aaaaaaaa-2222-3333-4444-555555555555');
+      assert.deepEqual(Array.from(recordedBatches[3], c=>c.isHydratedBackfill),[true,true]);
+      await poll(5);
+      assert.deepEqual(Array.from(recordedBatches[4], c=>c.isHydratedBackfill),[true,true,undefined]);
+      await poll(6,'bbbbbbbb-2222-3333-4444-555555555555');
+      assert.equal(recordedBatches.length,5);
+      await poll(7);
+      assert.equal(recordedBatches[5][0].callId,'first-turn');
+      assert.equal(recordedBatches[5][0].isHydratedBackfill,undefined);
     } finally {
       Date.now = origNow;
     }

@@ -2201,7 +2201,9 @@
       if (generation !== state.generation || state.disposed) return;
       const rows = data.generatorMetadata || [];
       const isInitialRouteHydration = !state.routeHydrated && offset === 0;
-      if (rows.length > 0) state.routeHydrated = true;
+      const windowsHistory = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
+      // A successful empty poll establishes a baseline for a new Windows chat.
+      if (rows.length > 0 || (windowsHistory && Array.isArray(data.generatorMetadata))) state.routeHydrated = true;
       state.count = rows.length ? offset + rows.length : 0;
       if (!state.sessionCallsMap) state.sessionCallsMap = new Map();
       const parsedEntries = [];
@@ -2217,6 +2219,12 @@
           );
           if (isInitialRouteHydration && call.status === 'final' && !hasExplicitRowTs) {
             timelessInitialFinalCount++;
+          }
+          // A short or timestamped conversation can also be an old account's
+          // history. Repeated polls can correct its usage without proving ownership.
+          if (windowsHistory && ((isInitialRouteHydration && call.status === 'final') ||
+              state.sessionCallsMap.get(call.callId)?.isHydratedBackfill)) {
+            call.isHydratedBackfill = true;
           }
           state.sessionCallsMap.set(call.callId, call);
           parsedEntries.push({ call, hasExplicitRowTs });
