@@ -574,3 +574,41 @@ test('Windows anonymous mirrored rows retain distinct products and effort from g
     assert.equal(calls.filter(entry=>entry.effort?.toLowerCase()==='low').length,1);
     assert.equal(calls.filter(entry=>entry.effort?.toLowerCase()==='high').length,4);
   });
+
+test('Windows keeps indexed same-day siblings while one log is temporarily missing before a cross-day correction',
+  {skip:process.platform!=='win32'},async t=>{
+    const root=fs.mkdtempSync(path.join(os.tmpdir(),'暂缺 归档 '));
+    t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+    initialize({setPath(){},setAppLogsPath(){},setAppUserModelId(){}},{LOCALAPPDATA:root,USERPROFILE:root});
+    const {agDir}=historySources();
+    const a=new Date(2026,10,30,12),b=new Date(2026,11,1,12);
+    const dayA=collector.formatLocalDateKey(a),dayB=collector.formatLocalDateKey(b);
+    function put(id,date,input_tokens) {
+      const parent=path.join(agDir,'brain',id);
+      fs.mkdirSync(parent,{recursive:true});
+      const file=path.join(parent,'transcript.jsonl');
+      fs.writeFileSync(file,JSON.stringify({responseId:id,created_at:date.toISOString(),input_tokens})+'\n');
+      return file;
+    }
+    const file=put('moved',a,12);
+    put('unchanged',a,6);
+    const entry=require.resolve('../payload/dist/meter-collector');
+    const original=require.cache[entry];
+    t.after(()=>{require.cache[entry]=original;});
+    const scan=async (expectedA,expectedB)=>{
+      delete require.cache[entry];
+      const row=await require(entry).collectTokenHistoryAsync({agDir,force:true,userStatus:null});
+      assert.equal(row.summary.grandTotalTokens,expectedA+expectedB);
+      assert.equal(row.dailyMapBySource.desktop[dayA].total,expectedA);
+      assert.equal(row.dailyMapBySource.desktop[dayB]?.total || 0,expectedB);
+      assert.deepEqual(row.dailyMapBySource.legacyUnallocated,{});
+      assert.equal(row.summary.totalSteps,2);
+    };
+    await scan(18,0);
+    fs.renameSync(file,file+'.archived');
+    await scan(18,0);
+    await scan(18,0);
+    put('moved',b,20);
+    await scan(6,20);
+    await scan(6,20);
+  });

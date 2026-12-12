@@ -116,6 +116,8 @@ function desktopArchive(v2, legacyDaily) {
   const interrupted = all && stored?.beforeV1 === beforeV1 && digest(JSON.stringify(all)) !== beforeV1;
   const legacy = {...(interrupted ? all : legacyDaily)};
   const receipts = Object.create(null);
+  const unvisited = new Map();
+  const available = {...desktop};
   const index = {version:1,beforeV1,receipts};
   let changed = !stored || !!interrupted;
   for (const [key,values] of Object.entries(stored?.receipts || {})) {
@@ -123,13 +125,17 @@ function desktopArchive(v2, legacyDaily) {
     const [dateKey,inp,outp,cap] = values;
     if (!/^\d{4}-\d\d-\d\d$/.test(dateKey) ||
         ![inp,outp,cap].every(n => Number.isSafeInteger(n) && n >= 0)) continue;
-    const tot = inp+outp+cap;
-    if (tot && hasContribution(desktop[dateKey],{inp,outp,cap,tot})) receipts[key] = values;
+    const row = {dateKey,inp,outp,cap,tot:inp+outp+cap};
+    if (row.tot && deduct(available,row)) {
+      receipts[key] = values;
+      unvisited.set(key,row);
+    }
   }
   function select(rec) {
     if (/transcript\.jsonl#/i.test(rec.eventId)) return rec;
     const key = digest(rec.eventId);
     const old = receipts[key];
+    unvisited.delete(key);
     if (old) {
       const [dateKey,inp,outp,cap] = old;
       const prior = {dateKey,inp,outp,cap,tot:inp+outp+cap};
@@ -144,6 +150,13 @@ function desktopArchive(v2, legacyDaily) {
     changed = true;
     return rec;
   }
-  return {desktop,legacy,index,select,get changed() {return changed;}};
+  function retainMissing(scanned) {
+    // Entirely missing days already fall back to their archived total. A
+    // partial directory scan must not demote absent receipts to anonymous V1.
+    for (const row of unvisited.values()) {
+      if (Object.hasOwn(scanned,row.dateKey)) credit(scanned,row);
+    }
+  }
+  return {desktop,legacy,index,select,retainMissing,get changed() {return changed;}};
 }
 module.exports = {total,compare,copyMeasurement,transcriptModel,compatibleModels,keyPrefix,remoteKey,mergeSharedReceipt,desktopArchive};

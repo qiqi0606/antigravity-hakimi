@@ -2531,6 +2531,7 @@ async function collectTokenHistoryAsync(options = {}) {
       const selected = source === 'desktop' ? windowsArchive.select(rec) : rec;
       accumulate(selected,source,selected === rec && isFreshlyParsed);
     }
+    windowsArchive.retainMissing(scannedBySource.desktop);
   }
 
   // 6. 与旧归档做差异合并，防止简单相加或 Math.max 抹杀 CLI 增量
