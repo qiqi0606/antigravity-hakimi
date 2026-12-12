@@ -76,6 +76,20 @@ test('Windows packs keep the host bootstrap byte-for-byte and observe connection
     assert.equal(asar.extractFile(destAsar,'dist/utils.js').toString().split('.registerHub(').length,2);
     srcAsar=destAsar;
   }
+  const {PAYLOAD_FILES,WINDOWS_PAYLOAD_FILES}=require('../payload/dist/hakimi-asar-packer');
+  for (const [index,name] of PAYLOAD_FILES.filter(n=>!WINDOWS_PAYLOAD_FILES.includes(n)).entries()) {
+    const legacy='dist/'+name.toUpperCase();
+    put(legacy,'inert fixture');
+    const original=path.join(base,'mixed-'+index+'.asar');
+    const destAsar=path.join(base,'rejected-'+index+'.asar');
+    asar.createPackageWithOptions(src,original,{unpack:rel=>index===1 && rel===legacy});
+    const bytes=fs.readFileSync(original);
+    assert.throws(()=>packHakimiAsar({srcAsar:original,windowsProfile:true,skipConfig:true,destAsar}),
+      {code:'INCOMPATIBLE_ASAR'});
+    assert.deepEqual(fs.readFileSync(original),bytes);
+    assert.equal(fs.existsSync(destAsar),false);
+    fs.unlinkSync(path.join(src,legacy));
+  }
   for (const [index,tag] of [TAGS.SSH_BOOTSTRAP_START,TAGS.SSH_BOOTSTRAP_END].entries()) {
     put(script,tag+'\n'+bootstrap.toString());
     const original=path.join(base,'unexpected-'+index+'.asar');

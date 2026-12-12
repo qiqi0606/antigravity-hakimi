@@ -106,8 +106,8 @@ const PAYLOAD_FILES = [
 // Windows uses the signed host's supported services and original SSH
 // bootstrap. Keep the other platforms' patch helpers out of both Windows
 // installations and the offline update toolset.
-const WINDOWS_PAYLOAD_FILES = Object.freeze(PAYLOAD_FILES.filter(name =>
-  !['meter-cli-unlock.js','meter-region-unlock.js','region-unlock-core.py'].includes(name)));
+const OTHER_PLATFORM_FILES = new Set(['meter-cli-unlock.js','meter-region-unlock.js','region-unlock-core.py']);
+const WINDOWS_PAYLOAD_FILES = Object.freeze(PAYLOAD_FILES.filter(name => !OTHER_PLATFORM_FILES.has(name)));
 
 function replaceUniqueExact(source, search, replacement, label) {
   const parts = source.split(search);
@@ -200,6 +200,19 @@ function packHakimiAsar(rawOpts = {}) {
     throw new Error(`Source ASAR not found: ${srcAsar}`);
   }
   assertNotOfficialAntigravityApp(destAsar, 'pack ASAR');
+
+  if (rawOpts.windowsProfile === true) {
+    // Filtering newly copied files is insufficient when an offline source
+    // already contains earlier platform-specific additions, even unpacked.
+    for (const entry of builtinAsar.listPackage(srcAsar)) {
+      const name = entry.replace(/\\/g,'/').toLowerCase();
+      if (name.startsWith('/dist/') && OTHER_PLATFORM_FILES.has(name.slice(6))) {
+        const error = new Error('Windows requires an unmodified official source');
+        error.code = 'INCOMPATIBLE_ASAR';
+        throw error;
+      }
+    }
+  }
 
   const hasExplicitLang = Boolean(rawOpts.hasExplicitLang);
   const clientLang = rawOpts.clientLang || 'zh-CN';
