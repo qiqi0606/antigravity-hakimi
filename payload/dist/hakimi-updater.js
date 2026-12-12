@@ -165,6 +165,11 @@ function createHakimiUpdater(defaultOptions = {}) {
   let lastLatestHakimi = null;
   let lastCheckedAt = null;
   const listeners = new Set();
+  let windows;
+  function windowsUpdater() {
+    if (!windows) windows = require('./windows-update').create();
+    return windows;
+  }
 
   const getOpts = (override = {}) => ({ ...defaultOptions, ...override });
 
@@ -203,6 +208,7 @@ function createHakimiUpdater(defaultOptions = {}) {
 
   function buildStatusSnapshot(override = {}) {
     const opts = getOpts(override);
+    if ((opts.platform || process.platform) === 'win32') return windowsUpdater().status();
     const supported = (opts.platform || process.platform) === 'darwin';
     const paths = builder.getUpdaterPaths(opts);
     let targetAppPath = '';
@@ -525,6 +531,10 @@ function createHakimiUpdater(defaultOptions = {}) {
   async function checkAndStageUpgrade(runOptions = {}) {
     if (inFlightCheck) return inFlightCheck;
     const opts = getOpts(runOptions);
+    if ((opts.platform || process.platform) === 'win32') {
+      inFlightCheck = windowsUpdater().check(() => notifyStatusChange(opts)).finally(() => { inFlightCheck = null; });
+      return inFlightCheck;
+    }
 
     if ((opts.platform || process.platform) !== 'darwin') {
       return buildStatusSnapshot(opts);
@@ -742,6 +752,7 @@ function createHakimiUpdater(defaultOptions = {}) {
 
   function installStagedUpgrade(override = {}) {
     const opts = getOpts(override);
+    if ((opts.platform || process.platform) === 'win32') return windowsUpdater().install(() => notifyStatusChange(opts));
     if ((opts.platform || process.platform) !== 'darwin') {
       return { ok: false, supported: false, error: '自动更新仅支持 macOS 哈基米.app' };
     }
@@ -894,8 +905,8 @@ function createHakimiUpdater(defaultOptions = {}) {
     initialized = true;
     const opts = getOpts(override);
 
-    // Run non-blocking startup orphan GC immediately
-    try {
+    // macOS cleanup paths must never be used against a Windows profile.
+    if ((opts.platform || process.platform) === 'darwin') try {
       builder.cleanupOrphanUpdaterArtifacts({
         stateDir: opts.stateDir,
         homeDir: opts.homeDir,

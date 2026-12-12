@@ -108,7 +108,22 @@ function stage(root,source) {
   if (computeAsarHeaderSha256(packed) !== result.sha256 || digest(original)!==before) throw Error('Archive verification failed');
   fs.renameSync(packed,dest);
   const hashes = {[exe]:digest(path.join(dir,exe)),[archive]:digest(dest)};
-  const info = { marker,id,version:pkg.version,sourceSha256:before,header:result.sha256,hashes };
+  // Keep the exact verified tooling with its version for updates after the checkout moves.
+  const tools = path.join(dir,'hakimi-tools');
+  fs.mkdirSync(tools);
+  fs.mkdirSync(path.join(tools,'windows'));
+  fs.mkdirSync(path.join(tools,'scripts'));
+  fs.mkdirSync(path.join(tools,'payload'));
+  fs.mkdirSync(path.join(tools,'payload','dist'));
+  copyTree(path.resolve(__dirname,'../payload/dist'),path.join(tools,'payload','dist'));
+  for (const file of ['windows/deploy.js','windows/official.js','windows/desktop.ps1','windows/switch.js','scripts/pack-hakimi-asar.js']) {
+    fs.copyFileSync(path.resolve(__dirname,'..',file),path.join(tools,file));
+  }
+  const stamp = path.join(__dirname,'commit.txt');
+  const revision = fs.existsSync(stamp) ? fs.readFileSync(stamp,'utf8').trim() : '';
+  if (/^[a-f0-9]{40}$/.test(revision)) fs.writeFileSync(path.join(tools,'windows','commit.txt'),revision);
+  const info = { marker,id,version:pkg.version,sourceSha256:before,header:result.sha256,hashes,
+    revision, node:process.execPath,nodeHash:digest(process.execPath),created:new Date().toISOString() };
   atomic(path.join(dir,'hakimi-build.json'),info);
   return verify(root,id);
 }
@@ -144,7 +159,10 @@ function main(action,input) {
   if (installing) {
     const info = stage(root,input);
     console.log(JSON.stringify(info));
-    if (action === 'stage') return;
+    if (action === 'stage') {
+      atomic(path.join(root,'staged.json'),{id:info.id,base:old.active});
+      return;
+    }
     next.active = info.id;
     next.previous = old.active;
   } else if (action === 'rollback' || action === 'activate') {
@@ -172,6 +190,7 @@ function main(action,input) {
     next.active = null;
   } else throw Error('Expected install, stage, activate, rollback, doctor, icon or uninstall');
   if (next.active) verify(root,next.active);
+  if (action === 'activate' && next.active === old.active) return;
   shortcut(root,next);
   try { atomic(stateFile,next); }
   catch (error) { shortcut(root,old); throw error; }

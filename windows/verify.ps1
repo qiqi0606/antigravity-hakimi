@@ -3,6 +3,7 @@ if (!$IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or $env:GITHUB_REPOSITORY -n
     throw 'Only run on the authorized Windows Actions runner'
 }
 $PSNativeCommandUseErrorActionPreference = $false
+Set-Content -LiteralPath windows/commit.txt -Value $env:GITHUB_SHA -Encoding utf8NoBOM
 $dir = New-Item -ItemType Directory -Path artifacts/verify/ci -Force
 $summary = Join-Path $dir.FullName 'results.md'
 @(

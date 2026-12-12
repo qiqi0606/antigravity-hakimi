@@ -1,0 +1,110 @@
+'use strict';
+const path = require('path');
+const fs = require('fs');
+const {spawn} = require('child_process');
+const crypto = require('crypto');
+const builder = require('./hakimi-builder');
+const feed = require('./windows-feed');
+const {assertNotOfficialAntigravityApp} = require('./asar-engine');
+
+function read(file) {
+  if (fs.lstatSync(file).isSymbolicLink()) throw Error('Linked file rejected');
+  return JSON.parse(fs.readFileSync(file,'utf8'));
+}
+function current() {
+  const dir = path.dirname(process.execPath);
+  const root = path.join(process.env.LOCALAPPDATA,'HakimiDesktop');
+  if (path.relative(root,path.dirname(dir))) throw Error('非托管版本');
+  assertNotOfficialAntigravityApp(dir,'update');
+  const state = read(path.join(root,'installation.json'));
+  const info = read(path.join(dir,'hakimi-build.json'));
+  if (state.marker!=='hakimi-windows-x64-v1' || info.marker!==state.marker || state.active!==path.basename(dir) ||
+      info.id!==state.active || !/^[0-9a-f-]{36}$/.test(info.id)) throw Error('当前版本不匹配');
+  return {dir,root,info};
+}
+function pending({root,info}) {
+  try {
+    const record = read(path.join(root,'staged.json'));
+    if (record.base!==info.id || record.id===info.id || !/^[a-f0-9-]{36}$/.test(record.id)) return null;
+    const target = read(path.join(root,record.id,'hakimi-build.json'));
+    if (target.id!==record.id || target.marker!==info.marker || builder.compareSemver(target.version,info.version)<0) return null;
+    return target;
+  } catch { return null; }
+}
+function worker(ctx,script,args,detached) {
+  const {dir,info} = ctx;
+  const node = info.node;
+  if (!path.isAbsolute(node) || path.basename(node).toLowerCase()!=='node.exe' ||
+      crypto.createHash('sha256').update(fs.readFileSync(node)).digest('hex')!==info.nodeHash) throw Error('Node 运行时已变更，请重新构建');
+  const env = {...process.env};
+  for (const k of ['NODE_OPTIONS','NODE_PATH','ELECTRON_RUN_AS_NODE','ELECTRON_NO_ASAR']) delete env[k];
+  const file = path.join(dir,'hakimi-tools','windows',script);
+  if (path.relative(dir,fs.realpathSync(file)).startsWith('..')) throw Error('无效的更新工具目录');
+  return spawn(node,[file,...args],{cwd:dir,env,windowsHide:true,shell:false,detached,stdio:'ignore'});
+}
+function create() {
+  let live = {}, installing = false;
+  function status() {
+    try {
+      const ctx = current();
+      const {info} = ctx;
+      const next = pending(ctx);
+      const staged = next && {
+        targetAntigravityVersion:next.version,targetHakimiCommit:next.revision,
+        targetHakimiCommitShort:next.revision?.slice(0,7),antigravityChanged:info.version!==next.version,
+        hakimiChanged:info.revision!==next.revision,builtAt:next.created,
+      };
+      const phase = live.busy ? live.status : staged ? 'ready' : live.status || 'idle';
+      return {ok:true,supported:true,...live,status:phase,ready:phase==='ready',coldInstalling:installing,
+        installed:{antigravityVersion:info.version,hakimiCommit:info.revision,hakimiCommitShort:info.revision?.slice(0,7)},staged};
+    } catch(error) { return {ok:false,supported:false,status:'unsupported',error:error.message}; }
+  }
+  async function check(notify) {
+    live = {busy:true,status:'checking'};
+    notify();
+    try {
+      const ctx = current();
+      const [official,hakimi] = await Promise.allSettled([
+        feed.latest(),builder.checkHakimiMainUpdate({githubOwner:'qiqi0606',githubBranch:'windows-parity',installedCommit:ctx.info.revision}),
+      ]);
+      const errors = [];
+      if (hakimi.status==='fulfilled') live.latestHakimi = hakimi.value;
+      else errors.push('哈基米版本检查失败');
+      if (official.status==='fulfilled') {
+        const asset = official.value;
+        live.latestOfficial = {version:asset.version};
+        if (builder.compareSemver(asset.version,ctx.info.version)>0 && !pending(ctx)) {
+          live.status='staging';
+          notify();
+          const exit = await new Promise((resolve,reject) => {
+            const child = worker(ctx,'official.js',[],false);
+            child.once('error',reject);
+            child.once('close',resolve);
+          });
+          if (exit!==0 || !pending(ctx)) {
+            live.incompatible = {antigravityVersion:asset.version,failedStage:'Windows stage',error:'构建未完成，请检查签名、7-Zip、磁盘空间和版本兼容性'};
+          }
+        }
+      } else errors.push('官方版本检查失败');
+      if (live.latestHakimi?.updateAvailable && !pending(ctx)) errors.push('检测到 Windows 分支更新，请使用已通过 CI 的构建工具准备新版');
+      live.lastError = errors.join('。');
+      live.status = live.incompatible ? 'incompatible' : errors.length ? 'error' : 'idle';
+    } catch(error) { live.status='error'; live.lastError=error.message; }
+    finally { live.busy=false;live.lastCheckedAt=new Date().toISOString();notify(); }
+    return status();
+  }
+  function install(notify) {
+    try {
+      const ctx = current();
+      const dest = pending(ctx);
+      if (installing || !dest || live.busy) throw Error('暂无可用更新或正在更新');
+      const proc = worker(ctx,'switch.js',[ctx.info.id,dest.id,String(process.pid)],true);
+      installing=true;
+      proc.once('error',error=>{installing=false;live.lastError=error.message;notify();});
+      proc.once('spawn',()=>{proc.unref();require('electron').app.quit();});
+      return {ok:true,supported:true,coldInstalling:true};
+    } catch(error) {return {ok:false,error:error.message};}
+  }
+  return {status,check,install};
+}
+module.exports = {create,pending};
