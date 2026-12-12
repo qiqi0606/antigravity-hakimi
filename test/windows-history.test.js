@@ -509,3 +509,41 @@ test('Windows corrects a response across days once and recovers a stale V1 file 
     fs.renameSync(newer,newer+'.archived');
     await check(cold);
   });
+
+test('Windows same-day desktop correction preserves the CLI and unallocated V1 residual on cold reload',
+  {skip:process.platform!=='win32'},async t=>{
+    const root=fs.mkdtempSync(path.join(os.tmpdir(),'同日 归档 '));
+    t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+    initialize({setPath(){},setAppLogsPath(){},setAppUserModelId(){}},{LOCALAPPDATA:root,USERPROFILE:root});
+    const {agDir,agDesktopDir,agCliDir}=historySources();
+    const at=new Date(2026,10,30,12);
+    const day=collector.formatLocalDateKey(at);
+    const put=(dir,responseId,input_tokens)=>{
+      const folder=path.join(dir,'brain','one');
+      fs.mkdirSync(folder,{recursive:true});
+      fs.writeFileSync(path.join(folder,'transcript.jsonl'),JSON.stringify({
+        responseId,input_tokens,model:'Gemini 4 Neon (High)',created_at:at.toISOString()
+      })+'\n');
+    };
+    const v1=path.join(agDir,'token_usage_archive_v1.json');
+    fs.writeFileSync(v1,JSON.stringify({dailyMap:{[day]:{total:23,input:23,output:0,cache:0,steps:3}}}));
+    put(agDir,'desktop-id',12);
+    put(agCliDir,'cli-id',6);
+    const check=async (instance,expected)=>{
+      const row=await instance.collectTokenHistoryAsync({agDir,force:true,userStatus:null});
+      assert.equal(row.dailyMapBySource.desktop[day].total,expected);
+      assert.equal(row.dailyMapBySource.cli[day].total,6);
+      assert.equal(row.dailyMapBySource.legacyUnallocated[day].total,5);
+      assert.equal(row.summary.grandTotalTokens,expected+11);
+      assert.equal(row.summary.totalSteps,3);
+      assert.equal(JSON.parse(fs.readFileSync(v1,'utf8')).dailyMap[day].total,expected+11);
+    };
+    await check(collector,12);
+    put(agDesktopDir,'desktop-id',20);
+    await check(collector,20);
+    const entry=require.resolve('../payload/dist/meter-collector');
+    const original=require.cache[entry];
+    t.after(()=>{require.cache[entry]=original;});
+    delete require.cache[entry];
+    await check(require(entry),20);
+  });

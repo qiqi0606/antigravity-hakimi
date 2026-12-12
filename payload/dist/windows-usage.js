@@ -75,11 +75,19 @@ function hasContribution(day, row) {
 }
 function deduct(map, row) {
   const day = map[row.dateKey];
-  if (!hasContribution(day,row)) return;
+  if (!hasContribution(day,row)) return false;
   if (day.total === row.tot && day.steps === 1) delete map[row.dateKey];
   else map[row.dateKey] = {
     ...day,total:day.total-row.tot,input:day.input-row.inp,
     output:day.output-row.outp,cache:day.cache-row.cap,steps:day.steps-1
+  };
+  return true;
+}
+function credit(map,row) {
+  const day = map[row.dateKey] || {total:0,input:0,output:0,cache:0,steps:0};
+  map[row.dateKey] = {
+    ...day,total:day.total+row.tot,input:day.input+row.inp,
+    output:day.output+row.outp,cache:day.cache+row.cap,steps:day.steps+1
   };
 }
 
@@ -113,11 +121,11 @@ function desktopArchive(v2, legacyDaily) {
       const [dateKey,inp,outp,cap] = old;
       const prior = {dateKey,inp,outp,cap,tot:inp+outp+cap};
       if (prior.outp > rec.outp || (prior.outp === rec.outp && prior.tot > rec.tot)) return prior;
-      if (dateKey !== rec.dateKey) {
-        // Leave all CLI, anonymous and unassigned legacy contributions alone.
-        deduct(desktop,prior);
-        deduct(legacy,prior);
-      } else if (inp === rec.inp && outp === rec.outp && cap === rec.cap) return rec;
+      if (dateKey === rec.dateKey && inp === rec.inp && outp === rec.outp && cap === rec.cap) return rec;
+      // Replace the known contribution in the baseline before computing the
+      // residual. A same-day correction must not consume unrelated history.
+      if (deduct(legacy,prior)) credit(legacy,rec);
+      if (dateKey !== rec.dateKey) deduct(desktop,prior);
     }
     receipts[key] = [rec.dateKey,rec.inp,rec.outp,rec.cap];
     changed = true;
