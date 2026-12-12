@@ -6,7 +6,7 @@
 | AC-1 | 未通过 | feature_list.json 和 windows/PARITY.md 已索引 292 项，含逐条核对要点，默认值、交互与错误行为仍需实测。 |
 | AC-2 | 未运行 | 个人 fork 已核实，Windows GitHub CLI 未授权。没有 CI run、远端执行 SHA、退出码或产物。未在本地编译或测试。 |
 | AC-3 | 未运行 | Edge 回环页面为模拟宿主。lifecycle 计划观察托管机窗口响应、可用控件、偏好重启、同版本切换与卸载。真实登录、额度刷新、历史、SSH、跨版本升级、回滚及原安装共存未验证。 |
-| AC-4 | 未通过 | 独立子代理完成 65c3116、a52a09b、b36af8f、7e7bace、bcb27af、ffc7e6e、1608ce9、602e2fc 八轮只读评审，见 [发现与修正记录](REVIEW.md)。新提交未复核。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
+| AC-4 | 未通过 | 独立子代理完成 65c3116、a52a09b、b36af8f、7e7bace、bcb27af、ffc7e6e、1608ce9、602e2fc、07f39cb、de26d82 十轮只读评审，见 [发现与修正记录](REVIEW.md)。新提交未复核。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
 
 远端工作流 .github/workflows/windows-parity.yml 在公开个人 fork 运行。windows/verify.ps1 保存 Windows 镜像、架构、提交、Node 与 PowerShell 版本、命令及退出码到 ci/results.md，逐套件保留 TAP 和模拟页面截图。零退出码不能替代依赖平台的用例审计，特别是原测试内直接 return 的情形。
 
@@ -73,6 +73,11 @@
 | 899953f、5afaea5 | windows-history | 同日已知贡献修订、旧档余量、部分日志缺失、跨日冷读 |
 | c1830b2、7a848c2 | windows-history | 匿名模型档位、宿主显示名和 SSH 多别名同源去重 |
 | 15a2368 | quota-cycle | 缓存单独变化、确认失败再试和路由切换隔离 |
+| c78e7db、f635aaa | quota-cycle、windows-preferences | 归档中转、失联再登录、初次归属保留和无效编号隔离 |
+| 5cc5b4a | model-quota | 旧 Alt+F4 的动作与预设，Windows 忽略，macOS 仍接受 |
+| cd65a31、b904d69 | windows-history | 原始 ID、配置别名和标签回退，三条 SSH 记录的六种顺序 |
+| de26d82、c9341c9 | model-quota、quota-cycle、windows-preferences | 异步表单切换、旧响应、非空历史中的仅计划刷新、语言和统计来源切换 |
+| 13931bb | windows-evidence、Edge 模拟 | 默认关闭、左下角直达、告警、复制、权重、手填及单人校准、重置确认与关闭 |
 
 以上入口均未在远端执行。不得把提交、候选入口或文本审查视为成功的测试结果。
 
