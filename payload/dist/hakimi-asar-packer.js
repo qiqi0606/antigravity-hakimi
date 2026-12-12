@@ -66,6 +66,7 @@ const PAYLOAD_FILES = [
   'windows-feed.js',
   'windows-profile.js',
   'windows-state.js',
+  'windows-integrity.js',
   'windows-products.js',
   'windows-update.js',
   'hakimi-upgrade-helper.js',
@@ -368,6 +369,10 @@ function packHakimiAsar(rawOpts = {}) {
     }
 
     // 3. Copy payload files into workDir/dist (using Buffer read/write so virtual app.asar sources work reliably)
+    if (rawOpts.windowsProfile && rawOpts.windowsToolSeal) {
+      const sealFile = path.join(workDir,'dist','hakimi-win-tools.json');
+      fs.writeFileSync(sealFile,JSON.stringify(rawOpts.windowsToolSeal),{flag:'wx'});
+    }
     for (const rel of PAYLOAD_FILES) {
       const srcFile = path.join(payloadDistDir, rel);
       if (!fs.existsSync(srcFile)) {

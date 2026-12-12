@@ -1,0 +1,57 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const {createHash} = require('node:crypto');
+const {guard,regular} = require('./windows-state');
+
+function digest(file) {
+  const hash = createHash('sha256');
+  const fd = fs.openSync(file,'r');
+  const buf = Buffer.alloc(1024*1024);
+  try {
+    for (let n; (n=fs.readSync(fd,buf,0,buf.length,null))>0;) hash.update(buf.subarray(0,n));
+    return hash.digest('hex');
+  } finally { fs.closeSync(fd); }
+}
+function treeDigest(dir,{excludeBuildMeta=true}={}) {
+  guard(dir);
+  const hash = createHash('sha256');
+  function visit(base, rel) {
+    for (const name of fs.readdirSync(base).sort()) {
+      if (excludeBuildMeta && !rel && name === 'hakimi-build.json') continue;
+      const file = path.join(base,name);
+      const entry = path.join(rel,name);
+      const stat = fs.lstatSync(file);
+      if (stat.isSymbolicLink()) throw Error('Unexpected link in installation');
+      if (stat.isDirectory()) {
+        hash.update(JSON.stringify(['directory',entry]));
+        visit(file,entry);
+      } else if (stat.isFile() && stat.nlink===1) {
+        hash.update(JSON.stringify(['file',entry,digest(file)]));
+      } else throw Error('Unexpected installation entry');
+    }
+  }
+  visit(dir,'');
+  return hash.digest('hex');
+}
+
+function sealTools(tools,node,revision) {
+  return {schema:1,revision,nodeHash:digest(node),toolsHash:treeDigest(tools,{excludeBuildMeta:false})};
+}
+function verifyWorker(dir,info,seal,script) {
+  if (!seal || seal.schema!==1 || seal.revision!==info.revision || seal.nodeHash!==info.nodeHash ||
+      seal.toolsHash!==info.toolsHash || !['official.js','switch.js'].includes(script)) {
+    throw Error('更新工具与运行版本不匹配');
+  }
+  const node = info.node;
+  if (typeof node!=='string' || !path.isAbsolute(node) || path.basename(node).toLowerCase()!=='node.exe' ||
+      (process.platform==='win32' && !/^[a-z]:[\\/]/i.test(node)) ||
+      !regular(node) || digest(node)!==seal.nodeHash) throw Error('Node 运行时已变更，请重新构建');
+  const tools = path.join(dir,'hakimi-tools');
+  const file = path.join(tools,'windows',script);
+  if (!regular(file) || treeDigest(tools,{excludeBuildMeta:false})!==seal.toolsHash) {
+    throw Error('更新工具校验失败，请重新构建');
+  }
+  return {file,node};
+}
+module.exports = {digest,treeDigest,sealTools,verifyWorker};

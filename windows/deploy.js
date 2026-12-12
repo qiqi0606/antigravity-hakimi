@@ -16,15 +16,7 @@ function separate(a,b) {
     if (!path.isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + path.sep)) throw Error('Overlapping source and installation');
   }
 }
-function digest(file) {
-  const hash = createHash('sha256');
-  const fd = fs.openSync(file,'r');
-  const buf = Buffer.alloc(1024*1024);
-  try {
-    for (let n; (n=fs.readSync(fd,buf,0,buf.length,null))>0;) hash.update(buf.subarray(0,n));
-    return hash.digest('hex');
-  } finally { fs.closeSync(fd); }
-}
+const {digest,treeDigest,sealTools} = require('../payload/dist/windows-integrity');
 function powershell(script, vars) {
   const result = spawnSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),
     ['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; " + script],
@@ -52,26 +44,7 @@ function versionPath(root,id) {
   guard(dir);
   return dir;
 }
-function treeDigest(dir) {
-  const hash = createHash('sha256');
-  function visit(base, rel) {
-    for (const name of fs.readdirSync(base).sort()) {
-      if (!rel && name === 'hakimi-build.json') continue;
-      const file = path.join(base,name);
-      const entry = path.join(rel,name);
-      const stat = fs.lstatSync(file);
-      if (stat.isSymbolicLink()) throw Error('Unexpected link in installation');
-      if (stat.isDirectory()) {
-        hash.update(JSON.stringify(['directory',entry]));
-        visit(file,entry);
-      } else if (stat.isFile() && stat.nlink===1) {
-        hash.update(JSON.stringify(['file',entry,digest(file)]));
-      } else throw Error('Unexpected installation entry');
-    }
-  }
-  visit(dir,'');
-  return hash.digest('hex');
-}
+
 function removeBuild(root,id,state) {
   if (state.active===id) throw Error('Deactivate the running version first');
   const dir = versionPath(root,id);
@@ -134,10 +107,7 @@ function stage(root,source) {
   const pkg = JSON.parse(builtinAsar.extractFile(dest,'package.json').toString('utf8'));
   const packed = path.join(dir,'resources','hakimi.new.asar');
   if (fs.existsSync(packed)) throw Error('Staging conflict');
-  const result = packHakimiAsar({srcAsar:dest,destAsar:packed,skipConfig:true,preserveOfficialBootstrap:true,windowsProfile:true});
-  if (computeAsarHeaderSha256(packed) !== result.sha256 || digest(original)!==before) throw Error('Archive verification failed');
-  fs.renameSync(packed,dest);
-  const hashes = {[exe]:digest(path.join(dir,exe)),[archive]:digest(dest)};
+
   // Keep the exact verified tooling with its version for updates after the checkout moves.
   const tools = path.join(dir,'hakimi-tools');
   fs.mkdirSync(tools);
@@ -152,8 +122,13 @@ function stage(root,source) {
   const stamp = path.join(__dirname,'commit.txt');
   const revision = fs.existsSync(stamp) ? fs.readFileSync(stamp,'utf8').trim() : '';
   if (/^[a-f0-9]{40}$/.test(revision)) fs.writeFileSync(path.join(tools,'windows','commit.txt'),revision);
+  const seal = sealTools(tools,process.execPath,revision);
+  const result = packHakimiAsar({srcAsar:dest,destAsar:packed,skipConfig:true,preserveOfficialBootstrap:true,windowsProfile:true,windowsToolSeal:seal});
+  if (computeAsarHeaderSha256(packed) !== result.sha256 || digest(original)!==before) throw Error('Archive verification failed');
+  fs.renameSync(packed,dest);
+  const hashes = {[exe]:digest(path.join(dir,exe)),[archive]:digest(dest)};
   const info = { marker,id,version:pkg.version,sourceSha256:before,header:result.sha256,hashes,
-    revision, node:process.execPath,nodeHash:digest(process.execPath),created:new Date().toISOString() };
+    revision, node:process.execPath,nodeHash:seal.nodeHash,toolsHash:seal.toolsHash,created:new Date().toISOString() };
   info.tree = treeDigest(dir);
   atomic(path.join(dir,'hakimi-build.json'),info);
   fs.renameSync(dir,destDir);

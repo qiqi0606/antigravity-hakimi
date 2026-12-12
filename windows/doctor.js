@@ -88,6 +88,11 @@ function runWindowsDoctor(options={}) {
         add('vendor_signature','OK','客户端 EXE','原始 Google LLC 签名有效');
       }
       check('worker',path.relative(meta.node,process.execPath)==='' && digest(process.execPath)===meta.nodeHash,'更新运行时');
+      if (meta.toolsHash) {
+        const seal = JSON.parse(builtinAsar.extractFile(archive,'dist/hakimi-win-tools.json').toString('utf8'));
+        require('../payload/dist/windows-integrity').verifyWorker(target,meta,seal,'switch.js');
+        check('tools',true,'更新工具摘要');
+      } else add('tools','WARN','更新工具摘要','缺少校验清单');
     } catch { add('install_integrity','FAIL','安装完整性','文件、签名或安装记录异常，保留当前目录进行排查'); }
 
     const disk = inspectDiskModules(archive);
