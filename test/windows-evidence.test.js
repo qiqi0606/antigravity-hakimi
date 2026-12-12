@@ -138,3 +138,26 @@ test('Windows profile evidence requires both isolated and runner checkpoints wit
   const denied=observe('after',()=>{throw Error('inaccessible');});
   assert.equal(observedAt([rows[0],denied],runnerChecks),false);
 });
+
+test('Windows relaunch checks Tokens independently of the first quota toggle or preference write',()=>{
+  const {relaunchMode,desktopGate}=require('../windows/evidence');
+  const {desktopFixture}=require('./helpers/windows-observations');
+  assert.equal(relaunchMode({available:true,toggled:true}),'restore');
+  assert.equal(relaunchMode({available:false}),'tokens');
+  for (const hidden of [true,false]) {
+    const report=desktopFixture();
+    const [first,second]=report.windows;
+    Object.assign(first.interaction,{toggled:false,quota:!hidden,defaultUsed:!hidden});
+    Object.assign(second.interaction,{restored:false,remainingSelected:false,defaultUsed:!hidden,quota:!hidden});
+    first.preferenceWritten=false;
+    second.preferenceWritten=false;
+    second.mode=relaunchMode(first.interaction);
+    assert.equal(second.mode,'tokens');
+    Object.assign(report.interactions,{quota:!hidden,defaultUsed:!hidden,preferenceSurvivesRestart:false});
+    const gate=desktopGate(report);
+    assert.equal(gate.observed,false);
+    assert.deepEqual(gate.missing,hidden ? ['quota','defaultUsed','preferenceSurvivesRestart'] : ['preferenceSurvivesRestart']);
+    second.interaction.tokenPanelClosed=false;
+    assert.ok(desktopGate(report).missing.includes('tokens'));
+  }
+});

@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const {main,shortcut,verify,versionPath,guard,digest} = require('./deploy');
 const {readCache} = require('./cache');
 const {observe} = require('./observe');
-const {desktopGate,desktopEnvironment,tokenAccess} = require('./evidence');
+const {desktopGate,desktopEnvironment,tokenAccess,relaunchMode} = require('./evidence');
 const {waitForWindow,waitForExit} = require('./switch');
 const {readState} = require('../payload/dist/windows-state');
 const env = process.env;
@@ -103,7 +103,7 @@ async function launch(id,mode) {
       sample.cleanClose=true;
       sample.preferenceWritten=(mode==='exercise' && sample.interaction?.toggled && preferenceWritten('remaining')) ||
         (mode==='restore' && sample.interaction?.restored && preferenceWritten('used')) || false;
-      if (!sampleDefaults(mode+'Closed')) throw Error('Unexpected default profile after window close');
+      if (!sampleDefaults(mode==='exercise'?'exerciseClosed':'relaunchClosed')) throw Error('Unexpected default profile after window close');
     } finally {proc.unref();save();}
   }
   return sample.interaction;
@@ -144,7 +144,7 @@ async function run() {
   for (let index=0;index<2;index++) {
     try {
       if (!index) one=await launch(first,'exercise');
-      else two=await launch(first,one.toggled?'restore':'observe');
+      else two=await launch(first,relaunchMode(one));
     } catch (error) {
       report.windowFailure=error.code||error.name;
       save();
@@ -161,7 +161,8 @@ async function run() {
     defaultUsed:one.defaultUsed===true,
     quota:one.quota && two.quota || false,
     panel:one.panel && one.closePanel || false,
-    preferenceSurvivesRestart:one.toggled && two.remainingSelected && two.restored || false,
+    preferenceSurvivesRestart:one.toggled && two.remainingSelected && two.restored &&
+      report.windows.length===2 && report.windows.every(w=>w.preferenceWritten) || false,
     liveQuotaRefresh:false,
   };
   step(report.windowFailure ? 'Window checks incomplete. Continuing isolated deployment checks.' : 'Relaunch recorded. No account or live quota verification.');

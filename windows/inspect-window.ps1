@@ -82,7 +82,7 @@ if ($null -ne $meter -and $env:HK_PROBE_MODE -eq 'restore' -and $null -ne $used)
 }
 # Follow the visible route. An unavailable token entry in ring-only mode
 # remains unverified. Never invoke off-screen or hidden controls.
-if ($null -ne $meter -and $env:HK_PROBE_MODE -in @('exercise','restore')) {
+if ($null -ne $meter -and $env:HK_PROBE_MODE -in @('exercise','restore','tokens')) {
     if ($evidence.tokenOverflow -and !$evidence.tokenDirect) {
         $more = Find-HakimiVisibleControl $moreLabels $true
         if (Invoke-HakimiVisibleButton $more) {

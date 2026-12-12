@@ -4,7 +4,7 @@
 const path=require('node:path');
 const {inspectLocal}=require('../payload/dist/windows-local');
 const names=['desktopAbsent','cliAbsent','roamingAbsent','localAbsent','installationAbsent'];
-const checkpoints=['before','staged','exerciseClosed','restoreClosed','uninstalled'];
+const checkpoints=['before','staged','exerciseClosed','relaunchClosed','uninstalled'];
 const runnerChecks=['before','after'];
 function observeDefaults(env,phase,inspect=inspectLocal) {
   const absent=(dir,...parts)=>{

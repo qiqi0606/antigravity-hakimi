@@ -48,6 +48,11 @@ function tokenAccess(sample) {
   const overflow=sample?.tokenDirect===false && sample.tokenOverflow===true && sample.tokenMenuOpened===true;
   return (direct || overflow) && sample.tokens===true && sample.tokenPanel===true && sample.tokenPanelClosed===true;
 }
+// Waiting for the renderer is observation-only. The second formal pass must
+// still exercise Tokens if the first pass could not toggle a quota preference.
+function relaunchMode(first) {
+  return first?.available === true && first.toggled === true ? 'restore' : 'tokens';
+}
 function desktopGate(report) {
   const windows=report?.windows;
   const first=windows?.[0]?.interaction || {},second=windows?.[1]?.interaction || {};
@@ -57,14 +62,15 @@ function desktopGate(report) {
     defaultUsed:first.defaultUsed===true && first.remainingSelected===false,
     panel:first.panel===true && first.closePanel===true,
     preferenceSurvivesRestart:first.toggled===true && second.remainingSelected===true &&
-      second.defaultUsed===false && second.restored===true,
+      second.defaultUsed===false && second.restored===true &&
+      windows?.[0]?.preferenceWritten===true && windows?.[1]?.preferenceWritten===true,
   };
   const missing=Object.keys(controls).filter(name=>!controls[name] || report?.interactions?.[name]!==true);
   const pair=Array.isArray(windows) && windows.length===2 &&
-    windows.every((item,index)=>item?.mode===(index?'restore':'exercise') &&
+    windows.every((item,index)=>item?.mode===(index?relaunchMode(first):'exercise') &&
       item.spawned===true && item.responding===true && item.cleanClose===true &&
       item.closeExitCode===0 && item.isolatedDirectories===true && item.noProfileOverrides===true &&
-      item.preferenceWritten===true && item.interaction?.available===true);
+      item.interaction?.available===true);
   const {observedAt,checkpoints}=require('./profile-observation');
   if (report?.profileInitiallyAbsent!==true || !observedAt(report?.defaultLocations,checkpoints)) missing.push('profileIsolation');
   if (!pair) missing.push('twoObservableWindows');
@@ -83,4 +89,4 @@ function desktopGate(report) {
         .every(k=>deploy[k]===true)) missing.push('deployment');
   return {observed:missing.length===0,missing};
 }
-module.exports={tapCases,caseCoverage,featureEvidence,desktopGate,desktopEnvironment,tokenAccess};
+module.exports={tapCases,caseCoverage,featureEvidence,desktopGate,desktopEnvironment,tokenAccess,relaunchMode};

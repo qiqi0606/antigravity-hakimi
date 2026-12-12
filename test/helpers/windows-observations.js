@@ -21,7 +21,7 @@ function desktopFixture() {
     .map(([action,target])=>({action,target,verified:true}));
   return {
     deploymentComplete:true,lifecycleComplete:true,profileInitiallyAbsent:true,
-    defaultLocations:profileFixture(['before','staged','exerciseClosed','restoreClosed','uninstalled']),
+    defaultLocations:profileFixture(['before','staged','exerciseClosed','relaunchClosed','uninstalled']),
     doctor:{ok:true,checks},
     deployment:{actions,sameVersionCache:true,cacheAndOriginalIntact:true,managedVersionsRemoved:true,profileRetained:true},
     interactions:{meter:true,tokens:true,quota:true,defaultUsed:true,panel:true,preferenceSurvivesRestart:true},
