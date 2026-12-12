@@ -296,6 +296,8 @@
 
   function isShellLanguage(lang) {
     const norm = normalizeCodeLangToken(lang);
+    if (typeof navigator !== 'undefined' && /Win/i.test(navigator.platform) &&
+        ['powershell','ps1','pwsh','bat','cmd','dos'].includes(norm)) return true;
     return Boolean(norm && CODE_RUN_SHELL_LANGS.has(norm));
   }
 
@@ -642,6 +644,7 @@
     try {
       const res = await window.contextMeterAPI.runCodeBlock({
         command,
+        language: detectCodeBlockLanguage(record.targetEl, record.wrapperEl),
         cascadeId,
         workspaceUriHint: readWorkspaceUriHintFromLocation(),
         mode

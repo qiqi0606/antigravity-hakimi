@@ -221,7 +221,21 @@ function resolveLoginShell(options = {}) {
   const fsImpl = options.fs || fs;
   const platform = options.platform || process.platform;
   if (platform === 'win32') {
-    return { shell: env.ComSpec || 'cmd.exe', argsFor: (cmd) => ['/d', '/s', '/c', cmd] };
+    const system = path.win32.join(env.SystemRoot || 'C:\\Windows', 'System32');
+    const lang = String(options.language || '').toLowerCase();
+    if (['cmd','bat','dos'].includes(lang)) {
+      return { shell: path.win32.join(system, 'cmd.exe'), argsFor: cmd =>
+        ['/d', options.external ? '/k' : '/c', 'chcp 65001 >nul & ' + cmd] };
+    }
+    if (['sh','bash','zsh'].includes(lang)) {
+      const roots = [env.ProgramFiles, env.LOCALAPPDATA && path.win32.join(env.LOCALAPPDATA, 'Programs')].filter(Boolean);
+      const shell = roots.map(root => path.win32.join(root, 'Git', 'bin', 'bash.exe')).find(p => fsImpl.existsSync(p));
+      if (!shell || lang === 'zsh') throw new Error('该代码块需要匹配的 Shell。仅支持已安装的 Git Bash 或 PowerShell');
+      return { shell, argsFor: cmd => ['-lc', options.external ? cmd + '\nexec bash -i' : cmd] };
+    }
+    const shell = path.win32.join(system, 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    return { shell, argsFor: cmd => ['-NoLogo', '-NoProfile', ...(options.external ? ['-NoExit'] : []),
+      '-Command', '[Console]::OutputEncoding = $OutputEncoding = [Text.UTF8Encoding]::new($false);\n' + cmd] };
   }
   const preferred = [env.SHELL, '/bin/zsh', '/bin/bash', '/bin/sh'].filter(Boolean);
   for (const cand of preferred) {
@@ -263,6 +277,18 @@ function buildCleanChildEnv(options = {}) {
 
 function launchInExternalTerminal(command, cwd, options = {}) {
   const platform = options.platform || process.platform;
+  if (platform === 'win32') {
+    try {
+      const { shell, argsFor } = resolveLoginShell({ ...options, external: true });
+      const child = (options.spawn || spawn)(shell, argsFor(command), {
+        cwd, env: buildCleanChildEnv(options), detached: true, stdio: 'ignore', shell: false, windowsHide: false,
+      });
+      child.once?.('error', () => {});
+      child.unref?.();
+      if (!child.pid) return { ok: false, error: '独立终端启动失败' };
+      return { ok: true, mode: 'terminal' };
+    } catch (err) { return { ok: false, error: err.message }; }
+  }
   if (platform !== 'darwin') {
     return { ok: false, error: '当前平台暂不支持独立终端启动，请使用内嵌运行模式' };
   }
@@ -306,6 +332,12 @@ function launchInExternalTerminal(command, cwd, options = {}) {
 function killProcessGroup(pid, signal) {
   if (!Number.isInteger(pid) || pid <= 0) return;
   try {
+    if (process.platform === 'win32') {
+      const taskkill = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe');
+      const result = require('child_process').spawnSync(taskkill, ['/PID', String(pid), '/T', '/F'],
+        { windowsHide: true, stdio: 'ignore', timeout: 1200 });
+      if (result.status === 0) return;
+    }
     if (process.platform !== 'win32') {
       process.kill(-pid, signal);
       return;
@@ -335,6 +367,7 @@ function startCodeBlockRun(payload = {}, options = {}) {
 
   const cwd = options.cwd || os.homedir();
   const cwdSource = options.cwdSource || 'home';
+  options = { ...options, language: payload.language };
   const requestedMode = payload.mode === 'terminal' ? 'terminal' : payload.mode === 'inline' ? 'inline' : 'auto';
 
   const restartCheck = requestedMode === 'auto' ? detectHostRestartCommand(command) : { needsExternalTerminal: false, reason: null };
@@ -363,14 +396,14 @@ function startCodeBlockRun(payload = {}, options = {}) {
   const spawnImpl = options.spawn || spawn;
   const maxOutputBytes = Number(options.maxOutputBytes) > 0 ? Number(options.maxOutputBytes) : MAX_OUTPUT_BYTES;
   const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : DEFAULT_TIMEOUT_MS;
-  const { shell, argsFor } = resolveLoginShell(options);
-
   let child;
   try {
+    const { shell, argsFor } = resolveLoginShell(options);
     child = spawnImpl(shell, argsFor(command), {
       cwd,
       env: buildCleanChildEnv(options),
       detached: (options.platform || process.platform) !== 'win32',
+      windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
   } catch (err) {
@@ -472,9 +505,11 @@ function startCodeBlockRun(payload = {}, options = {}) {
   };
 
   if (child.stdout) {
+    child.stdout.setEncoding?.('utf8');
     child.stdout.on('data', (chunk) => enqueueChunk('stdout', chunk));
   }
   if (child.stderr) {
+    child.stderr.setEncoding?.('utf8');
     child.stderr.on('data', (chunk) => enqueueChunk('stderr', chunk));
   }
   child.on('error', (err) => {
