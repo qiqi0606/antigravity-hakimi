@@ -31,4 +31,5 @@ if ($parseErrors) { $script:failed = $true; $parseErrors | Out-File (Join-Path $
 foreach ($file in Get-ChildItem -Path test -Filter '*.test.js' -File | Sort-Object Name) {
     Invoke-RecordedNode $file.BaseName @('--test','--test-reporter=tap',('test/' + $file.Name))
 }
+Invoke-RecordedNode 'lifecycle' @('windows/lifecycle.js')
 if ($script:failed) { throw 'Failures or missing evidence. Review per-suite TAP logs.' }
