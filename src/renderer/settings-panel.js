@@ -1176,8 +1176,14 @@
         if (status === 'local_dev') {
           lines.push(t('upgrade.meta.localDevNote'));
         }
+        if (st.windows && status === 'staging' && st.progress?.phase) {
+          const {phase,percent,bytes}=st.progress;
+          const amount=Number.isFinite(percent) ? ' · '+percent+'%' :
+            Number.isFinite(bytes) && bytes>0 ? ' · '+(bytes/1048576).toFixed(1)+' MiB' : '';
+          lines.push(t('upgrade.stage.' + phase) + amount);
+        }
         if (switchFeedback) lines.push(switchFeedback);
-        if (status === 'error' && st.lastError) {
+        if ((status === 'error' || st.windows) && st.lastError) {
           lines.push(st.lastError);
         }
         hakimiUpgradeMeta.textContent = lines.join('\n');
@@ -1199,11 +1205,11 @@
       }
     }
 
-    const busy = isHakimiUpgradeSyncBusy || Boolean(st?.busy);
+    const busy = isHakimiUpgradeSyncBusy || Boolean(st?.busy || st?.coldInstalling);
     const unsupported = st?.supported === false;
     if (btnHakimiUpgradeInstall) {
       btnHakimiUpgradeInstall.hidden = !isReady;
-      btnHakimiUpgradeInstall.disabled = isHakimiUpgradeInstallBusy || !isReady;
+      btnHakimiUpgradeInstall.disabled = busy || isHakimiUpgradeInstallBusy || !isReady;
     }
     if (btnHakimiUpgradeSync) {
       btnHakimiUpgradeSync.disabled = busy || unsupported || isHakimiUpgradeInstallBusy;
@@ -1280,6 +1286,8 @@
         showHakimiUpgradeResult(false, res?.error || t('msg.unknownErr'));
       } else if (res.status === 'ready') {
         showHakimiUpgradeResult(true, t('upgrade.sync.readyNow'));
+      } else if (res.windows && res.status === 'local_dev') {
+        showHakimiUpgradeResult(true, t('upgrade.sync.localDev'));
       } else if (res.status === 'idle' || res.status === 'local_dev') {
         showHakimiUpgradeResult(true, t('upgrade.sync.upToDate'));
       } else if (res.status === 'error' && res.lastError) {

@@ -69,6 +69,7 @@ const PAYLOAD_FILES = [
   'windows-integrity.js',
   'windows-products.js',
   'windows-update.js',
+  'windows-plan.js',
   'hakimi-upgrade-helper.js',
   'hakimi-updater.js',
   'local-api.js',

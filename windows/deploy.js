@@ -115,10 +115,18 @@ function stage(root,source,toolRoot=path.resolve(__dirname,'..')) {
   const seal = sealTools(tools,process.execPath,revision,branch);
   // The running trusted packer treats downloaded modules as data. No program
   // from the staged version runs before the user confirms the switch.
-  const result = packHakimiAsar({
-    srcAsar:dest,destAsar:packed,skipConfig:true,preserveOfficialBootstrap:true,windowsProfile:true,
-    windowsToolSeal:seal,payloadDistDir:path.join(tools,'payload','dist'),
-  });
+  let result;
+  try {
+    result=packHakimiAsar({
+      srcAsar:dest,destAsar:packed,skipConfig:true,preserveOfficialBootstrap:true,windowsProfile:true,
+      windowsToolSeal:seal,payloadDistDir:path.join(tools,'payload','dist'),
+    });
+  } catch (error) {
+    if (!error.code && /anchor|failed inspectDiskModules|main entrypoint|injection|unexpected.*structure|missing.*(?:preload|utils)/i.test(error.message)) {
+      error.code='INCOMPATIBLE_ASAR';
+    }
+    throw error;
+  }
   if (computeAsarHeaderSha256(packed) !== result.sha256 || digest(original)!==before) throw Error('Archive verification failed');
   fs.renameSync(packed,dest);
   const hashes = {[exe]:digest(path.join(dir,exe)),[archive]:digest(dest)};
@@ -243,6 +251,14 @@ function mutate(root,stateFile,action,input,installing,old,options) {
   if (next.active) verify(root,next.active);
   if (action === 'activate' && next.active === old.active) return;
   state.commit(root,old,next,shortcut);
+  if (old.active!==next.active) {
+    // Invalidate a consumed stage even when rolling back to its former base.
+    const queued=path.join(root,'staged.json');
+    try {
+      const staged=readJson(queued);
+      if (staged.base===old.active && staged.id===next.active) fs.unlinkSync(queued);
+    } catch {}
+  }
   console.log(JSON.stringify(next));
   return next;
 }

@@ -1313,6 +1313,17 @@
 
   if (typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform)) {
     Object.assign(PANEL_I18N, {
+      'upgrade.stage.source_check': { 'zh-CN': "核对 Windows 分支和 CI 结果", 'zh-TW': "核對 Windows 分支與 CI 結果", en: "Checking Windows branch and CI results" },
+      'upgrade.stage.source_download': { 'zh-CN': "下载并核对哈基米文件", 'zh-TW': "下載並核對哈基米檔案", en: "Downloading and verifying Hakimi files" },
+      'upgrade.stage.manifest': { 'zh-CN': "检查官方清单", 'zh-TW': "檢查官方清單", en: "Checking the official manifest" },
+      'upgrade.stage.cache': { 'zh-CN': "验证本地底包", 'zh-TW': "驗證本機底包", en: "Verifying cached installer" },
+      'upgrade.stage.download': { 'zh-CN': "下载官方客户端", 'zh-TW': "下載官方用戶端", en: "Downloading the official client" },
+      'upgrade.stage.signature': { 'zh-CN': "校验摘要和数字签名", 'zh-TW': "驗證摘要與數位簽章", en: "Verifying digest and digital signature" },
+      'upgrade.stage.extract': { 'zh-CN': "解包官方客户端", 'zh-TW': "解壓縮官方用戶端", en: "Extracting the official client" },
+      'upgrade.stage.pack': { 'zh-CN': "在独立目录准备新版", 'zh-TW': "在獨立目錄準備新版", en: "Preparing a separate installation" },
+      'upgrade.stage.promote': { 'zh-CN': "保存已验证的缓存", 'zh-TW': "儲存已驗證的快取", en: "Saving the verified cache" },
+      'upgrade.stage.complete': { 'zh-CN': "新版已准备好", 'zh-TW': "新版已準備好", en: "Update prepared" },
+      'upgrade.sync.localDev': { 'zh-CN': "保留当前本地提交。需要替换时，请手动同步 Windows 分支。", 'zh-TW': "保留目前本機提交。如需取代，請手動同步 Windows 分支。", en: "Kept the local commit. Use Sync Windows branch to replace it." },
       'upgrade.previous.preflight': { 'zh-CN': "上次更新未通过安装校验。", 'zh-TW': "上次更新未通過安裝驗證。", en: "The previous update failed verification." },
       'upgrade.previous.handshake': { 'zh-CN': "上次更新未收到退出确认。", 'zh-TW': "上次更新未收到結束確認。", en: "No confirmation was received for the last update." },
       'upgrade.previous.exit_timeout': { 'zh-CN': "上次更新等待退出超时。", 'zh-TW': "上次更新等待結束逾時。", en: "The last update timed out waiting for the app to close." },

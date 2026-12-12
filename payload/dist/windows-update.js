@@ -6,6 +6,7 @@ const {spawn} = require('child_process');
 const read = records.readJson;
 const builder = require('./hakimi-builder');
 const feed = require('./windows-feed');
+const plan = require('./windows-plan');
 const {assertNotOfficialAntigravityApp} = require('./asar-engine');
 
 
@@ -17,7 +18,10 @@ function current() {
   const state = records.readState(root);
   const info = read(path.join(dir,'hakimi-build.json'));
   if (info.marker!==state.marker || state.active!==path.basename(dir) || info.id!==state.active) throw Error('当前版本不匹配');
-  return {dir,root,info};
+  const seal = require('./hakimi-win-tools.json');
+  if (seal.revision!==info.revision || seal.branch!==info.branch || !plan.versionPattern.test(info.version) ||
+      !plan.revisionPattern.test(info.revision)) throw Error('更新清单与运行版本不符');
+  return {dir,root,info,state};
 }
 function pending({root,info}) {
   try {
@@ -25,6 +29,8 @@ function pending({root,info}) {
     if (record.base!==info.id || record.id===info.id || !records.uuid.test(record.id)) return null;
     const target = read(path.join(root,record.id,'hakimi-build.json'));
     if (target.id!==record.id || target.marker!==info.marker || builder.compareSemver(target.version,info.version)<0) return null;
+    if (!plan.versionPattern.test(target.version) || plan.samePair(info,target) ||
+        (info.revision && (!plan.revisionPattern.test(target.revision) || target.branch!==info.branch))) return null;
     return target;
   } catch { return null; }
 }
@@ -80,62 +86,141 @@ function prepared(child,timeout=120000) {
     child.once('exit',fail);
   });
 }
-function create() {
-  let live = {}, installing = false;
+function readHistory(ctx) {
+  try {
+    const data=read(path.join(ctx.root,'hakimi-upgrade.json'));
+    if (data.marker!==records.marker || data.active!==ctx.info.id) return {};
+    const inc=data.incompatible;
+    return {
+      lastCheckedAt:Number.isFinite(Date.parse(data.lastCheckedAt)) ? new Date(data.lastCheckedAt).toISOString() : null,
+      incompatible:plan.versionPattern.test(inc?.antigravityVersion) && plan.revisionPattern.test(inc?.testedHakimiCommit)
+        ? plan.incompatibleRecord({version:inc.antigravityVersion,revision:inc.testedHakimiCommit}) : null,
+    };
+  } catch {return {};}
+}
+function writeHistory(ctx,live) {
+  if (records.readState(ctx.root).active!==ctx.info.id) return;
+  const dest=path.join(ctx.root,'hakimi-upgrade.json');
+  if (records.regular(dest) && read(dest).marker!==records.marker) throw Error('Unexpected update record');
+  records.atomic(dest,{marker:records.marker,active:ctx.info.id,lastCheckedAt:live.lastCheckedAt,incompatible:live.incompatible||null});
+}
+function cleanBase(ctx) {
+  try {
+    const dir=path.join(path.dirname(ctx.root),'HakimiDownloads');
+    const data=read(path.join(dir,'clean-base.json'));
+    if (data.kind!=='official-cache' || data.marker!==records.marker || !records.uuid.test(data.id) ||
+        !plan.versionPattern.test(data.version)) return null;
+    const file=path.join(dir,'base-'+data.id+'.exe');
+    return records.regular(file)?{version:data.version}:null;
+  } catch {return null;}
+}
+async function stageWorker(ctx,target,onProgress) {
+  const cached=cleanBase(ctx)?.version===target.version;
+  const local=!cached && !target.officialChanged &&
+    require('./windows-products').desktopVersions().officialVersion===target.version;
+  const args=plan.stageArgs(ctx.info,target,{cached,local});
+  const outcome=await new Promise((resolve,reject)=>{
+    const child=worker(ctx,'official.js',args,false);
+    let incompatible=false,phase='worker';
+    child.on('message',message=>{
+      const progress=plan.progress(message);
+      if (progress) {
+        phase=progress.phase;
+        onProgress(progress);
+      }
+      if (message?.type==='stage-error' && message.incompatible===true) incompatible=true;
+    });
+    child.once('error',reject);
+    child.once('close',code=>resolve({code,phase,incompatible}));
+  });
+  return {...outcome,staged:plan.samePair(pending(ctx),target)};
+}
+function create({getContext=current,latest=feed.latest,checkSource=builder.checkHakimiMainUpdate,stage=stageWorker}={}) {
+  let live={},installing=false,checking=null;
   function status() {
     try {
-      const ctx = current();
-      const {info} = ctx;
-      const next = pending(ctx);
-      const staged = next && {
+      const ctx=getContext();
+      const {info}=ctx;
+      const next=pending(ctx);
+      const staged=next && {
         targetAntigravityVersion:next.version,targetHakimiCommit:next.revision,
         targetHakimiCommitShort:next.revision?.slice(0,7),antigravityChanged:info.version!==next.version,
-        hakimiChanged:info.revision!==next.revision,builtAt:next.created,
+        hakimiChanged:info.revision!==next.revision,builtAt:next.created,usingCustomIcon:Boolean(ctx.state?.icon),
       };
-      const lastUpgradeResult = switchResult(ctx);
-      const phase = live.busy ? live.status : staged ? 'ready' : live.status || 'idle';
-      return {ok:true,supported:true,windows:true,...live,lastUpgradeResult,status:phase,ready:phase==='ready',coldInstalling:installing,
+      const lastUpgradeResult=switchResult(ctx);
+      const saved=readHistory(ctx);
+      const phase=live.busy ? live.status : staged ? 'ready' : live.status || (saved.incompatible?'incompatible':'idle');
+      return {ok:true,supported:true,windows:true,...saved,...live,lastUpgradeResult,status:phase,ready:phase==='ready',
+        coldInstalling:installing,cleanBaseCache:cleanBase(ctx),
         installed:{antigravityVersion:info.version,hakimiCommit:info.revision,hakimiCommitShort:info.revision?.slice(0,7)},staged};
     } catch(error) { return {ok:false,supported:false,status:'unsupported',error:error.message}; }
   }
-  async function check(notify) {
-    live = {busy:true,status:'checking'};
+  async function performCheck(notify,options) {
+    let ctx;
+    const errors=[];
+    live={busy:true,status:'checking',progress:null};
     notify();
     try {
-      const ctx = current();
-      const [official,hakimi] = await Promise.allSettled([
-        feed.latest(),builder.checkHakimiMainUpdate({githubOwner:'qiqi0606',githubBranch:'windows-parity',installedCommit:ctx.info.revision}),
+      ctx=getContext();
+      const previous=readHistory(ctx);
+      const [ag,hk]=await Promise.allSettled([
+        latest(),checkSource({githubOwner:'qiqi0606',githubRepo:'antigravity-hakimi',
+          githubBranch:ctx.info.branch,installedCommit:ctx.info.revision}),
       ]);
-      const errors = [];
-      if (hakimi.status==='fulfilled') live.latestHakimi = hakimi.value;
-      else errors.push('哈基米版本检查失败');
-      if (official.status==='fulfilled') {
-        const asset = official.value;
-        live.latestOfficial = {version:asset.version};
-        if (builder.compareSemver(asset.version,ctx.info.version)>0 && !pending(ctx)) {
-          live.status='staging';
-          notify();
-          const exit = await new Promise((resolve,reject) => {
-            const child = worker(ctx,'official.js',[],false);
-            child.once('error',reject);
-            child.once('close',resolve);
-          });
-          if (exit!==0 || !pending(ctx)) {
-            live.incompatible = {antigravityVersion:asset.version,failedStage:'Windows stage',error:'构建未完成，请检查签名、7-Zip、磁盘空间和版本兼容性'};
-          }
+      const official=ag.status==='fulfilled'?ag.value:null;
+      const hakimi=hk.status==='fulfilled'?hk.value:null;
+      if (!official) errors.push('官方版本检查失败');
+      else live.latestOfficial={version:official.version};
+      if (!hakimi) errors.push('哈基米版本检查失败');
+      else live.latestHakimi={status:hakimi.status,sha:hakimi.latestSha,short:hakimi.latestShort,
+        commitDate:hakimi.commitDate,aheadBy:hakimi.aheadBy??null,updateAvailable:hakimi.updateAvailable};
+      const desired=plan.planUpdates(ctx.info,official,hakimi,options,previous.incompatible);
+      live.incompatible=desired.skip||!official ? previous.incompatible||null : null;
+      let sourceUnavailable=false;
+      for (const target of desired.tasks) {
+        if (sourceUnavailable && target.sourceChanged) continue;
+        if (plan.samePair(pending(ctx),target)) break;
+        live.status='staging';
+        live.progress=null;
+        notify();
+        const result=await stage(ctx,target,progress=>{live.progress=progress;notify();});
+        if (result.staged && plan.samePair(pending(ctx),target)) {
+          if (result.code!==0) errors.push('已暂存，缓存保存或临时目录清理失败');
+          break;
         }
-      } else errors.push('官方版本检查失败');
-      if (live.latestHakimi?.updateAvailable && !pending(ctx)) errors.push('检测到 Windows 分支更新，请使用已通过 CI 的构建工具准备新版');
-      live.lastError = errors.join('。');
-      live.status = live.incompatible ? 'incompatible' : errors.length ? 'error' : 'idle';
-    } catch(error) { live.status='error'; live.lastError=error.message; }
-    finally { live.busy=false;live.lastCheckedAt=new Date().toISOString();notify(); }
+        if (result.incompatible) {
+          if (!live.incompatible || target.officialChanged) live.incompatible=plan.incompatibleRecord(target);
+        } else if (['source_check','source_download'].includes(result.phase)) {
+          sourceUnavailable=true;
+          errors.push('Windows 分支校验未完成，请核对网络、提交及 CI 状态');
+        } else {
+          errors.push('新版未能暂存，请检查官方来源、签名、7-Zip 和磁盘空间');
+        }
+      }
+      live.lastError=[...new Set(errors)].join('。');
+      live.status=live.incompatible?'incompatible':errors.length?'error':desired.localDev?'local_dev':'idle';
+    } catch {
+      live.status='error';
+      live.lastError='无法检查或准备 Windows 更新，请运行只读诊断';
+    } finally {
+      live.busy=false;
+      live.progress=null;
+      live.lastCheckedAt=new Date().toISOString();
+      if (ctx) {
+        try {writeHistory(ctx,live);}
+        catch {
+          live.lastError='更新检查记录未能保存';
+          live.status='error';
+        }
+      }
+      notify();
+    }
     return status();
   }
   async function install(notify) {
     if (installing || live.busy) return {ok:false,error:'正在更新'};
     try {
-      const ctx = current();
+      const ctx = getContext();
       const dest = pending(ctx);
       if (!dest) throw Error('暂无可用更新');
       installing=true;
@@ -158,6 +243,11 @@ function create() {
       return {ok:false,error:error.message};
     }
   }
+  function check(notify=()=>{},options={}) {
+    if (installing) return Promise.resolve(status());
+    if (!checking) checking=performCheck(notify,options).finally(()=>{checking=null;});
+    return checking;
+  }
   return {status,check,install};
 }
-module.exports = {create,pending,prepared,switchResult};
+module.exports = {create,pending,prepared,switchResult,stageWorker,readHistory};

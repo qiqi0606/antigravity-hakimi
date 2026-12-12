@@ -532,7 +532,7 @@ function createHakimiUpdater(defaultOptions = {}) {
     if (inFlightCheck) return inFlightCheck;
     const opts = getOpts(runOptions);
     if ((opts.platform || process.platform) === 'win32') {
-      inFlightCheck = windowsUpdater().check(() => notifyStatusChange(opts)).finally(() => { inFlightCheck = null; });
+      inFlightCheck = windowsUpdater().check(() => notifyStatusChange(opts),opts).finally(() => { inFlightCheck = null; });
       return inFlightCheck;
     }
 
@@ -1001,9 +1001,7 @@ function createHakimiUpdater(defaultOptions = {}) {
       });
     };
 
-    const quitAndInstall = async () => {
-      installStagedUpgrade();
-    };
+    const quitAndInstall = async () => installStagedUpgrade();
 
     const updateActions = {
       [MenuUpdateStep.CheckForUpdates]: () => checkForUpdates(true),
@@ -1045,6 +1043,11 @@ function createHakimiUpdater(defaultOptions = {}) {
         const snap = buildStatusSnapshot();
         if (snap.status === 'ready') {
           const res = installStagedUpgrade();
+          if (res && typeof res.then==='function') {
+            // Windows verifies the installation asynchronously before quitting.
+            void res.catch(()=>{});
+            return true;
+          }
           return Boolean(res && res.ok);
         }
         void checkAndStageUpgrade({ manual: false });

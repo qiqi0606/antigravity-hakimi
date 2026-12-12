@@ -150,6 +150,7 @@ async function prepareInstaller(options) {
 }
 if (require.main===module) {
   Promise.resolve().then(()=>acquire(parseOptions(process.argv.slice(2)))).catch(error=>{
+    if (process.connected) process.send({type:'stage-error',incompatible:error.code==='INCOMPATIBLE_ASAR'},()=>{});
     console.error(error.message);
     process.exitCode=1;
   });
