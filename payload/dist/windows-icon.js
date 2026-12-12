@@ -2,7 +2,7 @@
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const { assertNotOfficialAntigravityApp } = require('./asar-engine');
+const records = require('./windows-state');
 
 function toIco(png) {
   const header = Buffer.alloc(22);
@@ -20,11 +20,8 @@ function managed() {
   const root = path.join(process.env.LOCALAPPDATA,'HakimiDesktop');
   const file = path.join(root,'installation.json');
   const link = path.join(app.getPath('desktop'),'哈基米.lnk');
-  for (const p of [root,file,link]) {
-    assertNotOfficialAntigravityApp(p,'change icon');
-    if (fs.lstatSync(p).isSymbolicLink()) throw Error('不支持重定向的图标目标');
-  }
-  const state = JSON.parse(fs.readFileSync(file,'utf8'));
+  if (!records.regular(link)) throw Error('找不到受管快捷方式');
+  const state = records.readState(root);
   const shortcut = shell.readShortcutLink(link);
   if (state.marker !== 'hakimi-windows-x64-v1' || shortcut.description !== state.marker ||
       !/^[a-f0-9-]{36}$/.test(state.active) ||
@@ -36,8 +33,10 @@ function imageFor(state,root) {
   if (!state.icon) return null;
   if (!/^[a-f0-9]{64}\.ico$/.test(state.icon)) throw Error('无效的图标路径');
   const icon = path.join(root,state.icon);
-  if (fs.lstatSync(icon).isSymbolicLink()) throw Error('图标路径无效');
-  return require('electron').nativeImage.createFromPath(icon);
+  if (!records.regular(icon) || !validIcon(icon,state.icon)) throw Error('图标文件已更改');
+  const image = require('electron').nativeImage.createFromPath(icon);
+  if (image.isEmpty()) throw Error('无法读取图标');
+  return image;
 }
 async function status() {
   try {
@@ -72,30 +71,35 @@ function render({inputPath,rawIcon}) {
   const image = nativeImage.createFromBitmap(result,{width:256,height:256});
   return {image,preview:{ok:true,supported:true,fileName:path.basename(inputPath),w,h,mode:rawIcon?'raw':'masked',dataUrl:image.toDataURL()}};
 }
+function validIcon(file,name) {
+  const st = records.regular(file);
+  return st && st.size <= 4194304 && crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')+'.ico'===name;
+}
 async function apply(mode,payload) {
+  if (mode!=='custom' && mode!=='restore') throw Error('无效的图标操作');
   const {shell,app,BrowserWindow} = require('electron');
-  const {state,file,root,link,shortcut} = managed();
-  let icon = process.execPath;
-  let name = null;
-  if (mode === 'custom') {
-    const bytes = toIco(render(payload).image.toPNG());
-    name = crypto.createHash('sha256').update(bytes).digest('hex')+'.ico';
-    icon = path.join(root,name);
-    assertNotOfficialAntigravityApp(icon,'write icon');
-    if (!fs.existsSync(icon)) fs.writeFileSync(icon,bytes,{flag:'wx'});
-    if (fs.lstatSync(icon).isSymbolicLink() || !fs.readFileSync(icon).equals(bytes)) throw Error('图标校验失败');
-  }
-  const temp = file+'.'+crypto.randomUUID();
-  fs.writeFileSync(temp,JSON.stringify({...state,icon:name}),{flag:'wx'});
-  if (!shell.writeShortcutLink(link,'update',{icon,iconIndex:0})) throw Error('快捷方式更新失败');
-  try { fs.renameSync(temp,file); }
-  catch (error) {
-    shell.writeShortcutLink(link,'update',{icon:shortcut.icon || process.execPath,iconIndex:shortcut.iconIndex || 0});
-    throw error;
-  }
-  const image = await app.getFileIcon(process.execPath,{size:'large'});
+  const {root} = managed();
+  const image = mode==='custom' ? render(payload).image : await app.getFileIcon(process.execPath,{size:'large'});
+  records.withLock(root,()=>{
+    const {state,link} = managed();
+    function change(base,record) {
+      if (record.active!==state.active) throw Error('请先恢复未完成的安装');
+      const icon = record.icon ? path.join(base,record.icon) : process.execPath;
+      if (record.icon && !validIcon(icon,record.icon)) throw Error('图标校验失败');
+      if (!shell.writeShortcutLink(link,'update',{icon,iconIndex:0})) throw Error('快捷方式更新失败');
+    }
+    records.recover(root,change);
+    let name = null;
+    if (mode==='custom') {
+      const bytes = toIco(image.toPNG());
+      name = crypto.createHash('sha256').update(bytes).digest('hex')+'.ico';
+      const icon = path.join(root,name);
+      if (!records.regular(icon)) fs.writeFileSync(icon,bytes,{flag:'wx',flush:true});
+    }
+    records.commit(root,state,{...state,icon:name},change);
+  });
   for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) win.setIcon(name ? icon : image);
+    if (!win.isDestroyed()) win.setIcon(image);
   }
   return {ok:true,applied:true};
 }

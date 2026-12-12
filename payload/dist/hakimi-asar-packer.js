@@ -65,6 +65,7 @@ const PAYLOAD_FILES = [
   'windows-icon.js',
   'windows-feed.js',
   'windows-profile.js',
+  'windows-state.js',
   'windows-products.js',
   'windows-update.js',
   'hakimi-upgrade-helper.js',

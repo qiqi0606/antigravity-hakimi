@@ -4,19 +4,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { randomUUID, createHash } = require('node:crypto');
-const { assertNotOfficialAntigravityApp, builtinAsar, computeAsarHeaderSha256 } = require('../payload/dist/asar-engine');
+const state = require('../payload/dist/windows-state');
+const {marker,guard,atomic,readJson} = state;
+const { builtinAsar, computeAsarHeaderSha256 } = require('../payload/dist/asar-engine');
 const { packHakimiAsar } = require('../scripts/pack-hakimi-asar');
 const exe = 'Antigravity.exe';
 const archive = path.join('resources','app.asar');
-const marker = 'hakimi-windows-x64-v1';
-function guard(file) {
-  assertNotOfficialAntigravityApp(file, 'manage Windows installation');
-  for (let p = path.resolve(file); ; p = path.dirname(p)) {
-    const st = fs.lstatSync(p,{throwIfNoEntry:false});
-    if (st?.isSymbolicLink()) throw Error('Linked installation path rejected');
-    if (p === path.dirname(p)) break;
-  }
-}
 function separate(a,b) {
   for (const [x,y] of [[a,b],[b,a]]) {
     const rel = path.relative(x,y);
@@ -53,15 +46,8 @@ function checkVendor(binary) {
     if (header.readUInt32LE(0)!==0x4550 || header.readUInt16LE(4)!==0x8664) throw Error('Expected x64 executable');
   } finally { fs.closeSync(fd); }
 }
-function readJson(file) { return JSON.parse(fs.readFileSync(file,'utf8')); }
-function atomic(file, data) {
-  guard(file);
-  const temp = file + '.' + randomUUID();
-  fs.writeFileSync(temp,JSON.stringify(data,null,2),{flag:'wx'});
-  fs.renameSync(temp,file);
-}
 function versionPath(root,id) {
-  if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)) throw Error('Invalid version ID');
+  if (typeof id!=='string' || !state.uuid.test(id)) throw Error('Invalid version ID');
   const dir = path.join(root,id);
   guard(dir);
   return dir;
@@ -181,18 +167,19 @@ function stage(root,source) {
 }
 module.exports = { main,treeDigest,removeBuild,checkSignature,guard,separate,versionPath,verify,digest,stage };
 
-function shortcut(root, state) {
-  const target = state.active ? path.join(versionPath(root,state.active),exe) : '';
+function shortcut(root, record) {
+  const target = record.active ? path.join(versionPath(root,record.active),exe) : '';
   const profile = path.join(process.env.LOCALAPPDATA,'HakimiProfile');
   guard(profile);
-  const icon = state.icon ? path.join(root,state.icon) : target;
-  if (state.icon && !/^[a-f0-9]{64}\.ico$/.test(state.icon)) throw Error('Invalid icon');
+  if (record.icon && !/^[a-f0-9]{64}\.ico$/.test(record.icon)) throw Error('Invalid icon');
+  const icon = record.icon ? path.join(root,record.icon) : target;
+  if (target && record.icon && (!state.regular(icon) || digest(icon)+'.ico'!==record.icon)) throw Error('Icon changed');
   powershell(fs.readFileSync(path.join(__dirname,'desktop.ps1'),'utf8'),{
     HK_ROOT:root, HK_OWNER:marker, HK_TARGET:target, HK_PROFILE:profile,
     HK_MODE:target ? 'install' : 'remove', HK_ICON:icon,
   });
 }
-function main(action,input) {
+function main(action,input,options={}) {
   if (process.platform !== 'win32' || process.arch !== 'x64') throw Error('Windows x64 required');
   const root = path.join(process.env.LOCALAPPDATA,'HakimiDesktop');
   guard(root);
@@ -207,12 +194,40 @@ function main(action,input) {
   if (!fs.existsSync(root) && installing) {
     if (!input || !path.isAbsolute(input)) throw Error('Absolute source directory required');
     separate(fs.realpathSync(input),root);
-    fs.mkdirSync(root);
-    atomic(stateFile,{marker,active:null,previous:null});
+    const initial = root+'-'+randomUUID();
+    guard(initial);
+    fs.mkdirSync(initial);
+    const record = path.join(initial,'installation.json');
+    try {
+      atomic(record,{marker,active:null,previous:null});
+      fs.renameSync(initial,root);
+    } finally {
+      if (fs.existsSync(initial)) {
+        guard(initial);
+        if (state.regular(record)) fs.unlinkSync(record);
+        fs.rmdirSync(initial);
+      }
+    }
   }
-  guard(stateFile);
-  const old = readJson(stateFile);
-  if (old.marker !== marker) throw Error('Unmanaged directory');
+  return state.withLock(root,()=>{
+    const recovered = state.recover(root,(base,record) => {
+      if (record.active) verify(base,record.active);
+      shortcut(base,record);
+    });
+    if (action==='recover') {
+      console.log(JSON.stringify({recovered}));
+      return {recovered};
+    }
+    const old = state.readState(root);
+    if (Object.hasOwn(options,'expectedActive') && old.active!==options.expectedActive) throw Error('Active version changed');
+    if (options.expectedStage) {
+      const staged = readJson(path.join(root,'staged.json'));
+      if (staged.base!==old.active || staged.id!==options.expectedStage) throw Error('Staged version changed');
+    }
+    return mutate(root,stateFile,action,input,installing,old);
+  });
+}
+function mutate(root,stateFile,action,input,installing,old) {
   const next = {...old};
   if (installing) {
     const info = stage(root,input);
@@ -220,7 +235,7 @@ function main(action,input) {
     console.log(JSON.stringify(summary));
     if (action === 'stage') {
       atomic(path.join(root,'staged.json'),{id:info.id,base:old.active});
-      return;
+      return summary;
     }
     next.active = info.id;
     next.previous = old.active;
@@ -251,15 +266,14 @@ function main(action,input) {
     if (!old.active) throw Error('No active installation');
     next.previous = old.active;
     next.active = null;
-  } else throw Error('Expected install, stage, activate, rollback, doctor, icon, remove-version or uninstall');
+  } else throw Error('Expected install, stage, activate, rollback, doctor, recover, icon, remove-version or uninstall');
   if (next.active) verify(root,next.active);
   if (action === 'activate' && next.active === old.active) return;
-  shortcut(root,next);
-  try { atomic(stateFile,next); }
-  catch (error) { shortcut(root,old); throw error; }
+  state.commit(root,old,next,shortcut);
   console.log(JSON.stringify(next));
+  return next;
 }
 if (require.main === module) {
-  try { main(...process.argv.slice(2)); }
+  try { main(process.argv[2],process.argv[3]); }
   catch (error) { console.error(error.message); process.exitCode=1; }
 }

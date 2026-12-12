@@ -9,6 +9,7 @@ const {builtinAsar,computeAsarHeaderSha256} = require('../payload/dist/asar-engi
 const {inspectDiskModules,checkAppVersionSync} = require('../payload/dist/modules-config');
 const {companions,desktopVersions} = require('../payload/dist/windows-products');
 const {TAGS} = require('../payload/dist/modular-installer');
+const records = require('../payload/dist/windows-state');
 const {guard,verify,versionPath,separate,checkSignature,digest} = require('./deploy');
 
 function processCount(appPath) {
@@ -34,8 +35,8 @@ function runWindowsDoctor(options={}) {
     const record = path.join(root,'installation.json');
     guard(record);
     if (fs.existsSync(record)) {
-      state = JSON.parse(fs.readFileSync(record,'utf8'));
-      if (state.marker!=='hakimi-windows-x64-v1') throw Error('unmanaged');
+      state = records.readState(root);
+      if (records.regular(records.journalFile(root))) add('pending_recovery','FAIL','切换中断','请在应用正常退出后运行 node windows/deploy.js recover');
     }
     if (requested) {
       target = versionPath(root,path.basename(requested));
