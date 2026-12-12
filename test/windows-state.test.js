@@ -288,3 +288,30 @@ test('Windows confirmed switch with leftover activation journal still verifies t
   assert.deepEqual(state.readState(root),moved);
   assert.equal(fs.existsSync(state.journalFile(root)),false);
 });
+
+test('Activation waits for shortcut readback and retains recovery evidence if the restored link also differs',t=>{
+  const {root,before,after}=setup(t);
+  const {commitShortcut}=require('../windows/deploy');
+  const writes=[];
+  let actual=before.active,failRestore=false;
+  const apply=(_,record,mode)=>{
+    if (mode==='preflight') return;
+    if (mode===true) {
+      assert.deepEqual(state.readState(root),before);
+      if (actual!==record.active) throw Error('shortcut readback mismatch');
+      return;
+    }
+    writes.push(record.active);
+    actual=record.active===after.active || failRestore ? 'different' : record.active;
+  };
+  const attempt=()=>commitShortcut(root,before,after,null,{apply,check(){}});
+  assert.throws(attempt,/readback mismatch/);
+  assert.deepEqual(writes,[after.active,before.active]);
+  assert.deepEqual(state.readState(root),before);
+  assert.equal(actual,before.active);
+  assert.equal(fs.existsSync(state.journalFile(root)),false);
+  failRestore=true;
+  assert.throws(attempt,/readback mismatch/);
+  assert.deepEqual(state.readState(root),before);
+  assert.deepEqual(state.readJson(state.journalFile(root)).before,before);
+});

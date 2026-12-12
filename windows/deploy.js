@@ -190,6 +190,13 @@ function shortcut(root, record,verifyOnly=false) {
     HK_DESKTOP:desktop, HK_MODE:verifyOnly==='preflight' ? 'preflight' : verifyOnly ? 'verify' : target ? 'install' : 'remove', HK_ICON:icon,
   });
 }
+// Save/Replace returning successfully does not establish the final shell link
+// destination. Read it back through a new Shell instance before committing
+// state, including when restoring an interrupted activation.
+function writeShortcut(root,record,apply=shortcut) {
+  apply(root,record);
+  apply(root,record,true);
+}
 function commitShortcut(root,before,after,expectedIdentity,{apply=shortcut,check=verifyForActivation}={}) {
   // A collision must not create an activation journal or own the foreign link.
   apply(root,before,'preflight');
@@ -201,7 +208,7 @@ function commitShortcut(root,before,after,expectedIdentity,{apply=shortcut,check
       if (record.active) check(base,record.active);
       try { apply(base,record,true); return; } catch {}
     }
-    apply(base,record);
+    writeShortcut(base,record,apply);
   });
 }
 // Explicit recovery under the writer lock. Never infer a successful launch
@@ -240,7 +247,7 @@ function recoverSwitch(root,{observe=require('./observe').observe,apply=shortcut
       const unchanged=()=>isDeepStrictEqual(readJson(pending),journal) &&
         isDeepStrictEqual(state.readSwitch(root),row) && isDeepStrictEqual(state.readState(root),current);
       if (!unchanged()) throw Error('Switch state changed');
-      apply(root,previous);
+      writeShortcut(root,previous,apply);
       if (!unchanged()) throw Error('Switch state changed');
       atomic(path.join(root,'installation.json'),previous);
       fs.unlinkSync(pending);
@@ -254,7 +261,7 @@ function recoverSwitch(root,{observe=require('./observe').observe,apply=shortcut
   } else if (journal) {
     state.recover(root,(base,record)=>{
       if (record.active) check(base,record.active,record.active===row.from ? row.originIdentity || undefined : undefined);
-      apply(base,record);
+      writeShortcut(base,record,apply);
     });
   }
   fs.unlinkSync(state.switchFile(root));
@@ -308,7 +315,7 @@ function main(action,input,options={}) {
     }
     const recovered = state.recover(root,(base,record) => {
       if (record.active) verifyForActivation(base,record.active);
-      shortcut(base,record);
+      writeShortcut(base,record);
     });
     if (action==='isolate-stage') {
       const result=publication.isolate(root,input);

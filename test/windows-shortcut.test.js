@@ -55,6 +55,21 @@ test('Windows shortcut refuses unrelated desktop entries and cleans its own fail
       shortcut(root,first);
       managed=true;
       shortcut(root,first,true);
+      // Simulate a successful write which leaves the wrong managed target.
+      // Activation has to read the final .lnk, not infer success from Save().
+      atomic(path.join(root,'installation.json'),first);
+      let candidateRead=false;
+      assert.throws(()=>commitShortcut(root,first,second,null,{
+        check(){},
+        apply:(dir,record,mode)=>{
+          if (record.active===second.active && mode===true) candidateRead=true;
+          shortcut(dir,record.active===second.active && !mode ? first : record,mode);
+        }
+      }));
+      assert.equal(candidateRead,true);
+      assert.deepEqual(readState(root),first);
+      assert.equal(regular(journalFile(root)),undefined);
+      shortcut(root,first,true);
       const original=digest(link);
       const script=fs.readFileSync(path.resolve(__dirname,'../windows/desktop.ps1'),'utf8');
       const locked=powershell([
