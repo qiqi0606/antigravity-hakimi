@@ -246,6 +246,7 @@ test('Windows discovery excludes other pages, incomplete SSH sessions, ambiguous
   const other=createView(21003);
   assert.ok(guard.bind(other.win,other.wc,adapter));
   assert.equal(guard.localSource(adapter),null);
+  assert.equal(source.valid(),false);
   other.win.emit('closed');
   assert.equal(guard.localSource(adapter).origin,first.site);
   first.wc.emit('did-start-navigation',{isMainFrame:true,isSameDocument:false});

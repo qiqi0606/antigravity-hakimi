@@ -149,7 +149,10 @@ function localSource(adapter,owner) {
   const selected=owner ? candidates.find(item=>item.win===owner) : candidates[0];
   if (!selected) return null;
   const {win,wc,row}=selected;
-  return {origin:row.site,valid:()=>bindings.get(wc)===row && current(win,wc,adapter)};
+  // Re-evaluate uniqueness as well as the chosen document when a request
+  // returns. Another live local server may have registered in the meantime.
+  return {origin:row.site,valid:()=>bindings.get(wc)===row &&
+    localSource(adapter,win)?.origin===row.site};
 }
 
 // Pin asynchronous work to the exact document, even for same-origin reloads.
