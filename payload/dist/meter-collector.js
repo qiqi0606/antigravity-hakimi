@@ -1323,12 +1323,12 @@ function mergeRemoteStoreIntoHistoryPayload(basePayload, store, localBase) {
   const monthPrefix = todayKey.slice(0, 7);
   const yearPrefix = todayKey.slice(0, 4);
   const resolvedAgDir = localBase?.agDir;
-  const localInstallId = resolvedAgDir ? readLocalInstallationId(resolvedAgDir) : null;
+  const localInstallationIds = readLocalInstallationIds(resolvedAgDir);
   const ledgerCalls = Array.isArray(localBase?.ledgerCalls)
     ? localBase.ledgerCalls
     : Object.values(loadPricingLedger(localBase?.overrideAgDir ? resolvedAgDir : undefined).calls || {});
   const remoteAgg = aggregateRemoteTokenUsage(store, {
-    localInstallationId: localInstallId,
+    localInstallationIds,
     todayKey,
     ledgerCalls,
   });
@@ -1538,11 +1538,29 @@ function readLocalInstallationId(agDir) {
   }
 }
 
+function readLocalInstallationIds(agDir) {
+  if (!agDir) return [];
+  const ids = [readLocalInstallationId(agDir)];
+  const roots = process.platform === 'win32' && require('./windows-profile').historySources();
+  if (roots && !path.relative(roots.agDir, agDir)) {
+    // A shared HOME may expose the original desktop installation via SSH.
+    // Read only its small, local marker, never a linked file or a caller-selected path.
+    try {
+      const file = path.join(roots.agDesktopDir, 'installation_id');
+      const stat = require('./windows-local').inspectLocal(file);
+      if (stat?.isFile() && stat.nlink === 1 && stat.size <= 4096) {
+        ids.push(fs.readFileSync(file, 'utf8').trim());
+      }
+    } catch { /* Optional read-only source. */ }
+  }
+  return ids.filter(Boolean);
+}
+
 function aggregateRemoteTokenUsage(store, options = {}) {
   const rawHosts = store?.hosts && typeof store.hosts === 'object' ? Object.values(store.hosts) : [];
-  const localInstallId = typeof options.localInstallationId === 'string' && options.localInstallationId.trim()
-    ? options.localInstallationId.trim()
-    : null;
+  const localIds = new Set([options.localInstallationId,
+    ...(Array.isArray(options.localInstallationIds) ? options.localInstallationIds : [])]
+    .filter(id => typeof id === 'string' && id.trim()).map(id => id.trim()));
   const todayKey = typeof options.todayKey === 'string' ? options.todayKey : formatLocalDateKey(new Date());
   const ledgerCalls = Array.isArray(options.ledgerCalls) ? options.ledgerCalls : [];
 
@@ -1555,7 +1573,7 @@ function aggregateRemoteTokenUsage(store, options = {}) {
   for (const h of rawHosts) {
     if (!h || typeof h !== 'object' || !h.hostId) continue;
     const inst = typeof h.installationId === 'string' && h.installationId.trim() ? h.installationId.trim() : null;
-    if (inst && localInstallId && inst === localInstallId) {
+    if (inst && localIds.has(inst)) {
       skippedSelfHostIds.add(String(h.hostId));
       continue;
     }
@@ -2408,11 +2426,11 @@ async function collectTokenHistoryAsync(options = {}) {
   const now = new Date();
   const todayKey = formatLocalDateKey(now);
   const localEarliestDate = earliestDate || todayKey;
-  const localInstallId = readLocalInstallationId(agDir);
+  const localInstallationIds = readLocalInstallationIds(agDir);
   const remoteStore = loadRemoteTokenUsageStore(options.agDir ? agDir : undefined);
   const preLedgerCalls = Object.values(loadPricingLedger(options.agDir ? agDir : undefined).calls || {});
   const remoteAgg = aggregateRemoteTokenUsage(remoteStore, {
-    localInstallationId: localInstallId,
+    localInstallationIds,
     todayKey,
     ledgerCalls: preLedgerCalls,
   });

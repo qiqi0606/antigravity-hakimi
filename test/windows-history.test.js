@@ -166,3 +166,53 @@ test('Windows unknown historical ownership is excluded from even the initial sin
   calls.push({...historical,callId:'matched',accountEmail:email});
   assert.equal(summarize().inputTokens,7200);
 });
+
+test('Windows excludes both local installation IDs from synced and live SSH totals, including cache refresh',
+  {skip:process.platform!=='win32'},async t=>{
+    const root=fs.mkdtempSync(path.join(os.tmpdir(),'共享 统计 '));
+    const saved=process.env.AG_DIR;
+    t.after(()=>{
+      if (saved===undefined) delete process.env.AG_DIR; else process.env.AG_DIR=saved;
+      fs.rmSync(root,{recursive:true,force:true});
+    });
+    initialize({setPath(){},setAppLogsPath(){},setAppUserModelId(){}},{LOCALAPPDATA:root,USERPROFILE:root});
+    const {agDir,agDesktopDir}=historySources();
+    process.env.AG_DIR=agDir;
+    fs.mkdirSync(agDesktopDir,{recursive:true});
+    const marker=path.join(agDesktopDir,'installation_id');
+    fs.writeFileSync(path.join(agDir,'installation_id'),'managed\n');
+    fs.writeFileSync(marker,' original \n');
+    const now=Date.now();
+    const day=collector.formatLocalDateKey(new Date(now));
+    function sync(id,n) {
+      const result=collector.upsertRemoteHostTokenUsage({
+        hostId:'ssh-'+id,installationId:id,syncedAt:new Date(now-5000).toISOString(),
+        desktop:{conversationsCount:1,transcriptsCount:1,dailyMap:{
+          [day]:{total:n,input:n,output:0,cache:0,steps:1}
+        }},cli:{conversationsCount:0,transcriptsCount:0,dailyMap:{}}
+      });
+      assert.equal(result.ok,true);
+    }
+    sync('managed',500);
+    sync('original',300);
+    sync('remote',10);
+    collector.recordModelCalls(['managed','original','remote'].map(id=>({
+      callId:'live-'+id,remoteHostId:'ssh-'+id,cascadeId:'session-'+id,source:'ssh',
+      status:'final',inputTokens:3,outputTokens:2,cacheReadTokens:0,timestamp:now
+    })),{agDir});
+    function check(report,total) {
+      assert.deepEqual(report.sources.ssh.hosts.map(h=>h.hostId),['ssh-remote']);
+      assert.equal(report.dailyMapBySource.ssh[day].total,total);
+      assert.equal(report.summary.grandTotalTokens,total);
+    }
+    const scan=()=>collector.collectTokenHistoryAsync({force:true,userStatus:null});
+    check(await scan(),15);
+    sync('remote',22);
+    check(collector.collectTokenHistory(),27);
+    check(await scan(),27);
+    assert.equal(fs.readFileSync(marker,'utf8'),' original \n');
+    fs.linkSync(marker,path.join(root,'second-marker'));
+    const linked=await scan();
+    assert.ok(linked.sources.ssh.hosts.some(h=>h.hostId==='ssh-original'));
+    assert.equal(linked.sources.ssh.hosts.some(h=>h.hostId==='ssh-managed'),false);
+  });
