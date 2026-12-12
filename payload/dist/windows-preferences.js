@@ -106,8 +106,9 @@ function callInput(batch, remote) {
   return batch.map(raw => {
     if (!record(raw) || !validWindowsReceiptId(raw.callId) ||
         !['final','streaming'].includes(raw.status)) throw Error('无效调用记录');
-    const call = strings(raw,['callId','cascadeId','model','modelKey','modelExactId','modelLabel',
+    const call = strings(raw,['callId','cascadeId','model','modelKey','modelExactId','modelLabel','modelSourceId','modelAliasId',
       'effort','status','date','created_at','origin']);
+    if (raw.modelIdFromLabel === true && !call.modelSourceId && !call.modelAliasId) call.modelIdFromLabel = true;
     call.source = remote ? 'ssh' : 'desktop';
     for (const key of ['inputTokens','cacheTokens','cacheReadTokens','outputTokens','thinkingTokens',
       'responseTokens','totalTokens','timestamp','ttftSec','streamingSec','durationSec','tps']) {

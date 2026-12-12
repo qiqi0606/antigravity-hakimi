@@ -1080,6 +1080,23 @@
     return result;
   }
 
+  // Windows compares records from separate profile roots. A canonical model
+  // alias can change when the catalog arrives, but the original ID cannot.
+  function windowsModelFields(row) {
+    const cm = row?.chatModel || row || {};
+    const first = (...items) => items.find(x => typeof x === 'string' && x.trim())?.trim() || '';
+    const label = first(cm.modelDisplayName,cm.label,row?.modelLabel);
+    const raw = first(cm.modelId,row?.modelId,cm.modelRaw,cm.chatStartMetadata?.model);
+    const alias = first(cm.modelOrAlias?.model,row?.modelOrAlias?.model);
+    const fallback = first(cm.responseModel,cm.model,row?.model);
+    const id = raw || (!alias && fallback && fallback !== label && !/\s/.test(fallback) ? fallback : '');
+    return {
+      ...(id ? {modelSourceId:id} : {}),
+      ...(alias ? {modelAliasId:alias} : {}),
+      ...(!id && !alias && (label || fallback) ? {modelIdFromLabel:true} : {})
+    };
+  }
+
   function validWindowsReceiptId(id) {
     return typeof id === 'string' && id.length <= 1024 && !!id.trim() &&
       !Object.hasOwn(Object.prototype, id) && !/transcript\.jsonl#/i.test(id) &&
@@ -1171,6 +1188,7 @@
       model,
       modelKey,
       modelExactId: modelExactId || undefined,
+      ...(options.windowsModelIdentity ? windowsModelFields(row) : {}),
       modelLabel: modelLabelRaw || undefined,
       effort: productMeta.effort || undefined,
       inputTokens: input,
@@ -1691,6 +1709,7 @@
     MAX_SPEED_SAMPLES_PER_MODEL,
     resolveEffectivePlanStatus,
     parseUserPlanStatus,
+    windowsModelFields,
     validWindowsReceiptId,
     parseGeneratorCall,
     extractModelString,

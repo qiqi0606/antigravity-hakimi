@@ -25,21 +25,28 @@ function copyMeasurement(target, source) {
 function transcriptModel(event) {
   const cm = event.chatModel || {};
   const field = (...args) => args.find(value => typeof value === 'string' && value.trim())?.trim() || '';
-  const exact = field(cm.modelId,cm.modelOrAlias?.model,event.modelId);
+  const fields = require('./meter-core').windowsModelFields(event);
+  const exact = field(fields.modelSourceId,fields.modelAliasId);
   const model = field(cm.modelDisplayName,event.modelLabel,cm.model,cm.responseModel,event.model,exact);
   const effort = field(cm.effort,cm.thinkingEffort,cm.reasoningEffort,event.effort,event.thinkingEffort,event.reasoningEffort);
   const info = require('./meter-core').groupModelProduct({modelId:exact || model,label:model,effort});
   return {
     model,
-    metadata:{...(info.effort ? {effort:info.effort} : {}),...(exact ? {modelExactId:exact} : {})},
+    metadata:{...fields,...(info.effort ? {effort:info.effort} : {}),...(exact ? {modelExactId:exact} : {})},
     signature:[info.productKey,info.effort || effort.toLowerCase(),exact.toLowerCase()]
   };
 }
 function compatibleModels(a,b) {
   const {groupModelProduct,normalizeModelId} = require('./meter-core');
   const value = x => String(x || '').trim().toLowerCase();
-  const exactA = value(a.modelExactId), exactB = value(b.modelExactId);
-  if (exactA && exactB && exactA !== exactB) return false;
+  const rawA = value(a.modelSourceId), rawB = value(b.modelSourceId);
+  if (rawA && rawB && rawA !== rawB) return false;
+  const exact = row => row.modelIdFromLabel && !row.modelSourceId && !row.modelAliasId
+    ? '' : value(row.modelExactId);
+  const exactA = exact(a), exactB = exact(b);
+  const ids = (item,raw,canonical) => [raw,canonical,value(item.modelAliasId)].filter(Boolean);
+  const idsA = ids(a,rawA,exactA), idsB = ids(b,rawB,exactB);
+  if (idsA.length && idsB.length && !idsA.some(id => idsB.includes(id))) return false;
   const product = entry => groupModelProduct({
     modelId:entry.modelExactId || entry.modelKey || entry.model,
     label:entry.modelLabel || entry.model,
@@ -47,7 +54,7 @@ function compatibleModels(a,b) {
   });
   const left = product(a), right = product(b);
   if (left.effort && right.effort && left.effort !== right.effort) return false;
-  if (exactA && exactB) return true;
+  if (idsA.length && idsB.length) return true;
   const modelA = value(a.model || a.modelLabel || a.modelKey || exactA);
   const modelB = value(b.model || b.modelLabel || b.modelKey || exactB);
   if (!modelA || !modelB) return false;
@@ -73,7 +80,13 @@ function mergeSharedReceipt(local, remote) {
   // The exact response ID and shared installation anchor the server timestamp.
   // Never copy the host identity to the local transcript.
   const combined = {...local, accountEmail:remote.accountEmail};
-  for (const key of ['modelExactId','modelLabel','effort','durationSec','streamingSec','ttftSec','tps','origin']) {
+  if (remote.modelSourceId || remote.modelAliasId || (!local.modelSourceId && !local.modelAliasId)) {
+    for (const id of ['modelSourceId','modelAliasId','modelExactId']) {
+      if (remote[id]) combined[id] = remote[id];
+    }
+    if (combined.modelSourceId || combined.modelAliasId) delete combined.modelIdFromLabel;
+  }
+  for (const key of ['modelLabel','effort','durationSec','streamingSec','ttftSec','tps','origin']) {
     if (remote[key] != null) combined[key] = remote[key];
   }
   copyMeasurement(combined, compare(remote,local)>0 ? remote : local);
@@ -112,7 +125,18 @@ function uniqueRemoteCalls(calls, hosts) {
     const previous = result[position];
     const winner = compare(call,previous)>0 ? call : previous;
     const earlier = time(call)>0 && (!time(previous) || time(call)<time(previous)) ? call : previous;
-    result[position] = {...winner,created_at:earlier.created_at,timestamp:earlier.timestamp,date:earlier.date};
+    const merged = {...winner,created_at:earlier.created_at,timestamp:earlier.timestamp,date:earlier.date};
+    // A more complete usage sample can carry a less precise model. Retain
+    // the explicit ID so a third alias cannot bridge two different models.
+    const counterpart = winner === call ? previous : call;
+    if (!winner.modelSourceId && counterpart.modelSourceId) {
+      for (const id of ['modelSourceId','modelAliasId','modelExactId']) {
+        if (counterpart[id]) merged[id] = counterpart[id];
+      }
+      delete merged.modelIdFromLabel;
+    }
+    if (!merged.effort && counterpart.effort) merged.effort = counterpart.effort;
+    result[position] = merged;
   }
   return result;
 }

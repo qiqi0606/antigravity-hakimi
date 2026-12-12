@@ -666,3 +666,45 @@ test('Windows live SSH aliases count a receipt once before and after syncing and
     put('unidentified');
     await check(41,3);
   });
+
+test('Windows matches raw, catalog and label-only receipts across one shared installation without joining distinct IDs',()=>{
+  const core=require('../payload/dist/meter-core');
+  const usage=require('../payload/dist/windows-usage');
+  const {callInput}=require('../payload/dist/windows-preferences');
+  const modelId='gemini-4-neon-high', label='Gemini 4 Neon (High)';
+  const catalog=[{modelId,label,modelOrAlias:{model:'MODEL_NEON_HIGH'}}];
+  const row=fields=>({created_at:'2026-12-01T11:00:00Z',chatModel:{
+    modelDisplayName:label,finishReason:'STOP',usage:{inputTokens:8,outputTokens:4,responseId:'response'},...fields
+  }});
+  const live=(host,fields,configs=[])=>{
+    const event=core.parseGeneratorCall(row(fields),'same','ssh',{cascadeModelConfigs:configs,windowsModelIdentity:true});
+    return {...callInput([event],true)[0],remoteHostId:host,accountEmail:'active@example.invalid'};
+  };
+  const scanned=usage.transcriptModel(row({modelId}));
+  const local={model:scanned.model,...scanned.metadata,source:'desktop',status:'final',callId:'response',
+    desktopTranscript:true,cascadeId:'same',inputTokens:9,outputTokens:4,created_at:'2026-12-01T10:59:58Z'};
+  const raw=live('one',{modelId});
+  const resolved=live('two',{modelId},catalog);
+  const fallback=live('three',{});
+  assert.equal(raw.modelExactId,modelId);
+  assert.equal(resolved.modelExactId,'model_neon_high');
+  assert.equal(resolved.modelSourceId,modelId);
+  assert.equal(fallback.modelIdFromLabel,true);
+  for (const sample of [raw,resolved,fallback,live('four',{modelId,modelOrAlias:catalog[0].modelOrAlias},catalog)]) {
+    const merged=usage.mergeSharedReceipt(local,sample);
+    assert.equal(merged.created_at,local.created_at);
+    assert.equal(merged.totalTokens,13);
+    assert.equal(merged.modelSourceId,modelId);
+  }
+  const hosts=['one','two','three','four'].map(hostId=>({hostId,installationId:'shared'}));
+  const other=live('four',{modelId:'gemini-4-neon-alt',modelOrAlias:catalog[0].modelOrAlias},catalog);
+  assert.equal(usage.mergeSharedReceipt(local,other),null);
+  assert.equal(usage.mergeSharedReceipt(local,live('two',{modelId,effort:'low'})),null);
+  for (const pair of [[raw,resolved],[resolved,raw]]) {
+    const result=usage.uniqueRemoteCalls([...pair,{...fallback,inputTokens:15},other],hosts);
+    assert.equal(result.length,2);
+    assert.equal(result[0].inputTokens,15);
+    assert.equal(result[0].modelSourceId,modelId);
+    assert.equal(result[1].modelSourceId,'gemini-4-neon-alt');
+  }
+});

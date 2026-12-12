@@ -2285,7 +2285,9 @@
       let timelessInitialFinalCount = 0;
       for (let i = 0; i < rows.length; i++) {
         const rawRow = rows[i];
-        const call = parseGeneratorCall ? parseGeneratorCall(rawRow, id, callSource, { cascadeModelConfigs: modelConfigsList }) : null;
+        const call = parseGeneratorCall ? parseGeneratorCall(rawRow, id, callSource, {
+          cascadeModelConfigs: modelConfigsList, windowsModelIdentity: windowsHistory
+        }) : null;
         if (call && call.callId) {
           const hasExplicitRowTs = Boolean(
             rawRow && (rawRow.created_at || rawRow.createdAt || rawRow.timestamp || rawRow.date)
