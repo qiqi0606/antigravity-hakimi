@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const runner = require('../payload/dist/meter-shell-runner');
-test('Windows shell selection and detached terminal preserve cwd and arguments', () => {
+test('Windows shell selection and detached terminal preserve cwd and arguments', async () => {
   const opts = {platform:'win32', env:{SystemRoot:'C:\\Windows'}, language:'ps1'};
   const command = "Write-Output '中文 & space'";
   const ps = runner.resolveLoginShell(opts);
@@ -10,16 +10,37 @@ test('Windows shell selection and detached terminal preserve cwd and arguments',
   assert.ok(ps.argsFor(command).at(-1).endsWith(command));
   assert.match(runner.resolveLoginShell({...opts, language:'bat'}).shell, /cmd\.exe$/i);
   const cwd = 'C:\\项目 空格';
+  const {EventEmitter}=require('node:events');
+  const {PassThrough}=require('node:stream');
   let request;
-  const result = runner.launchInExternalTerminal(command,cwd,{...opts,spawn(shell,args,options) {
-    request = {shell,args,options};
-    return {pid: 10};
-  }});
-  assert.equal(result.ok, true);
+  function spawn(shell,args,options) {
+    const child=Object.assign(new EventEmitter(),{stdout:new PassThrough(),stdin:new PassThrough(),pid:10});
+    child.stdin.once('data',chunk=>{
+      request={shell,args,options,payload:JSON.parse(chunk.toString('utf8'))};
+      child.stdout.write('start');
+      child.stdout.end('ed\r\n');
+      child.emit('close',0);
+    });
+    return child;
+  }
+  const result=await runner.launchInExternalTerminal(command,cwd,{...opts,spawn});
+  assert.equal(result.ok,true);
   assert.equal(request.options.cwd,cwd);
-  assert.equal(request.options.detached,true);
+  assert.equal(request.options.windowsHide,true);
   assert.equal(request.options.shell,false);
-  assert.ok(request.args.includes('-NoExit'));
+  assert.equal(request.payload.cwd,cwd);
+  assert.match(request.payload.args,/-NoExit/);
+  assert.ok(request.payload.args.includes(command));
+  assert.equal(request.args.some(a=>a.includes(command)),false);
+  assert.match(request.args.at(-1),/UseShellExecute=\$true/);
+  const failure=await runner.launchInExternalTerminal(command,cwd,{...opts,spawn(){
+    const proc=new EventEmitter();
+    proc.stdin=new PassThrough();
+    proc.stdout=new PassThrough();
+    process.nextTick(()=>proc.emit('error',Error('unavailable')));
+    return proc;
+  }});
+  assert.equal(failure.ok,false);
 });
 test('real Windows inline UTF-8 output', {skip:process.platform !== 'win32', timeout:20000}, async () => {
   let output = '';
@@ -165,4 +186,37 @@ test('window owner, active task limit and timeout status are isolated',async()=>
     assert.equal(events.filter(e=>e.stopped).length,7);
     assert.equal(events.at(-1).stopped,false);
   } finally {for(const child of children)child.emit('close',0);}
+});
+
+test('Windows argument boundaries retain quotes, whitespace and final separators',()=>{
+  const {quotedArg}=require('../payload/dist/windows-shell');
+  assert.equal(quotedArg(''), '""');
+  assert.equal(quotedArg('plain'), 'plain');
+  assert.equal(quotedArg('C:\\用户 空格\\'), '"C:\\用户 空格\\\\"');
+  assert.equal(quotedArg('x"y'), '"x\\"y"');
+  assert.equal(quotedArg('a\nb'), '"a\nb"');
+});
+test('hosted Windows terminal has a distinct console and keeps the project directory',
+  {skip:process.platform!=='win32' || process.env.GITHUB_ACTIONS!=='true' ||
+    process.env.GITHUB_REPOSITORY!=='qiqi0606/antigravity-hakimi' || process.env.HK_PUBLIC!=='true' ||
+    process.env.RUNNER_ENVIRONMENT!=='github-hosted',timeout:35000},async t=>{
+    const fs=require('node:fs'),path=require('node:path');
+    const cwd=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'独立终端 项目 & '));
+    const dest=path.join(cwd,'observed.txt');
+    t.after(()=>fs.rmSync(cwd,{recursive:true,force:true,maxRetries:3}));
+    const command=[
+      'try {',
+      '$terminal = ![Console]::IsInputRedirected -and ![Console]::IsOutputRedirected -and ![Console]::IsErrorRedirected',
+      '$project = (Get-Location).ProviderPath -eq $env:HK_EXPECTED_DIRECTORY',
+      '[IO.File]::WriteAllText($env:HK_TERMINAL_OBSERVATION, ([string]$terminal + "," + [string]$project), [Text.UTF8Encoding]::new($false))',
+      '} finally { exit 0 }'
+    ].join('\n');
+    const job=await runner.startCodeBlockRun({command,mode:'terminal',language:'powershell'},
+      {cwd,env:{...process.env,HK_EXPECTED_DIRECTORY:cwd,HK_TERMINAL_OBSERVATION:dest}});
+    assert.equal(job.ok,true);
+    assert.equal(job.mode,'terminal');
+    for (let i=0;i<120 && (!fs.existsSync(dest) || fs.statSync(dest).size===0);i++) {
+      await new Promise(resolve=>setTimeout(resolve,100));
+    }
+    assert.equal(fs.readFileSync(dest,'utf8'),'True,True');
 });

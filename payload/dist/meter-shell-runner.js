@@ -301,17 +301,7 @@ function launchInExternalTerminal(command, cwd, options = {}) {
     let plan;
     try {
       plan = require('./windows-shell').prepare(command,cwd,buildCleanChildEnv(options),{...options,external:true});
-      const child = (options.spawn || spawn)(plan.shell, plan.args, {
-        cwd, env: plan.env, detached: true, stdio: 'ignore', shell: false, windowsHide: false, ...plan.shellOptions,
-      });
-      child.once?.('error', plan.cleanup);
-      child.once?.('close', plan.cleanup);
-      child.unref?.();
-      if (!child.pid) {
-        plan.cleanup();
-        return { ok: false, error: '独立终端启动失败' };
-      }
-      return { ok: true, mode: 'terminal' };
+      return require('./windows-shell').launchInteractive(plan,cwd,options);
     } catch (err) {
       plan?.cleanup();
       return { ok: false, error: err.message };
@@ -401,16 +391,11 @@ function startCodeBlockRun(payload = {}, options = {}) {
   const restartCheck = requestedMode === 'auto' ? detectHostRestartCommand(command) : { needsExternalTerminal: false, reason: null };
   if (requestedMode === 'terminal' || restartCheck.needsExternalTerminal) {
     const ext = launchInExternalTerminal(command, cwd, options);
-    if (!ext.ok) return ext;
-    const runId = `term-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
-    return {
-      ok: true,
-      runId,
-      mode: 'terminal',
-      cwd,
-      cwdSource,
-      autoTerminalReason: restartCheck.reason,
-    };
+    const started = result => result.ok ? {
+      ok:true,runId:'term-'+Date.now()+'-'+crypto.randomBytes(4).toString('hex'),
+      mode:'terminal',cwd,cwdSource,autoTerminalReason:restartCheck.reason,
+    } : result;
+    return typeof ext?.then === 'function' ? ext.then(started) : started(ext);
   }
 
   const ownerKey = options.ownerKey || 'default';

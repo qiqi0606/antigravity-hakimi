@@ -81,6 +81,7 @@ function prepare(command,cwd,env,options={}) {
     const script=temporaryScript('cmd',Buffer.from(content),options.tmpDir);
     result.env={...env,HAKIMI_BATCH_FILE:script.file};
     result.args=['/d','/s',external?'/k':'/c','""%HAKIMI_BATCH_FILE%""'];
+    result.waitForExit=external;
     result.cleanup=script.cleanup;
     return result;
   }
@@ -98,12 +99,87 @@ function prepare(command,cwd,env,options={}) {
   if (kind==='powershell') {
     const script=temporaryScript('ps1',Buffer.from('\uFEFF'+spec.prologue+command),options.tmpDir);
     result.args=[...spec.flags,'-File',script.file];
+    result.waitForExit=external;
     result.cleanup=script.cleanup;
   } else {
     const script=temporaryScript('sh',Buffer.from(command+'\nexec '+kind+' -i\n'),options.tmpDir);
     result.args=['-l',script.file.replace(/\\/g,'/')];
+    result.waitForExit=external;
     result.cleanup=script.cleanup;
   }
   return result;
 }
-module.exports={select,prepare};
+
+// Serialize the argv vector only at the ShellExecute boundary. The helper
+// receives data on stdin and never evaluates a string assembled from it.
+function quotedArg(value) {
+  const arg=String(value);
+  if (arg && !/[\s"]/.test(arg)) return arg;
+  return '"'+arg.replace(/(\\*)"/g,(_,slashes)=>slashes+slashes+'\\"')
+    .replace(/\\+$/,slashes=>slashes+slashes)+'"';
+}
+const openConsole=[
+  "$ErrorActionPreference='Stop'",
+  '$text=[IO.StreamReader]::new([Console]::OpenStandardInput(),[Text.Encoding]::UTF8).ReadToEnd()',
+  '$req=ConvertFrom-Json -InputObject $text',
+  '$start=[Diagnostics.ProcessStartInfo]::new()',
+  '$start.UseShellExecute=$true',
+  '$start.FileName=$req.shell',
+  '$start.Arguments=$req.args',
+  '$start.WorkingDirectory=$req.cwd',
+  '$start.ErrorDialog=$false',
+  '$p=[Diagnostics.Process]::Start($start)',
+  "if (!$p -or $p.Id -lt 1) { throw 'Terminal unavailable' }",
+  "[Console]::Out.WriteLine('started')",
+  '[Console]::Out.Flush()',
+  'if ($req.wait) { $p.WaitForExit() }',
+  '$p.Dispose()'
+].join('; ');
+
+function launchInteractive(plan,cwd,options={}) {
+  const args=plan.shellOptions?.windowsVerbatimArguments ? plan.args.join(' ') : plan.args.map(quotedArg).join(' ');
+  const request=JSON.stringify({shell:plan.shell,args,cwd,wait:plan.waitForExit===true});
+  const helper=path.win32.join(plan.env.SystemRoot || 'C:\\Windows','System32/WindowsPowerShell/v1.0/powershell.exe');
+  const spawn=options.spawn || require('node:child_process').spawn;
+  return new Promise(resolve=>{
+    let child,timer,settled=false,started=false,output='';
+    const fail=()=>{
+      if (settled) return;
+      settled=true;
+      clearTimeout(timer);
+      resolve({ok:false,error:'独立终端启动失败，请检查解释器和项目目录'});
+    };
+    try {
+      // Only the bootstrap process is hidden. Windows gives the new terminal
+      // its own standard handles instead of inheriting Electron's NUL streams.
+      child=spawn(helper,['-NoLogo','-NoProfile','-NonInteractive','-Command',openConsole],{
+        cwd,env:plan.env,shell:false,windowsHide:true,stdio:['pipe','pipe','ignore']
+      });
+      child.once('error',()=>{plan.cleanup?.();fail();});
+      child.once('close',()=>{plan.cleanup?.();if (!started) fail();});
+      child.stdin.once('error',fail);
+      child.stdout.on('data',part=>{
+        if (settled) return;
+        output+=part.toString('ascii');
+        if (output.length>16) return fail();
+        if (!/^started\r?\n$/.test(output)) return;
+        settled=started=true;
+        clearTimeout(timer);
+        child.stdout.unref?.();
+        child.unref?.();
+        resolve({ok:true,mode:'terminal'});
+      });
+      child.stdout.once('error',fail);
+      timer=setTimeout(()=>{
+        child.stdout.unref?.();
+        child.unref?.();
+        fail();
+      },15000);
+      child.stdin.end(Buffer.from(request,'utf8'));
+    } catch {
+      plan.cleanup?.();
+      fail();
+    }
+  });
+}
+module.exports={select,prepare,quotedArg,launchInteractive};
