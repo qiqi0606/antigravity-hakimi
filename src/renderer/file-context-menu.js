@@ -47,7 +47,7 @@
 
   const FILE_EXPLICIT_LINK_SEL = '[data-uri^="file://"], a[href^="file://"], [data-file-path], [data-local-path]';
 
-  const FILE_ABS_PATH_RE = /^(?:file:\/\/|\/(?:Users|Applications|System|Library|Volumes|opt|var|etc|tmp|private|home|mnt|srv|usr)\/|~\/)/i;
+  const FILE_ABS_PATH_RE = /^(?:[a-z]:[\\/]|\\\\|file:\/\/|\/(?:Users|Applications|System|Library|Volumes|opt|var|etc|tmp|private|home|mnt|srv|usr)\/|~\/)/i;
   const FILE_KNOWN_BARE_EXT_RE = /^[\p{L}\p{M}\p{N}._-]+\.(?:js|mjs|cjs|ts|tsx|jsx|json|jsonc|md|mdx|sh|zsh|bash|py|go|rs|java|kt|swift|c|h|cc|cpp|hpp|css|scss|sass|less|html|htm|xml|svg|yml|yaml|toml|ini|conf|cfg|txt|sql|graphql|proto|plist|icns|png|jpg|jpeg|webp|gif|pdf|csv|tsv|lock|rb|php|lua|dart|gradle|cmake|dockerfile|gitignore|editorconfig)(?:(?::\d+(?::\d+)?(?:-\d+(?::\d+)?)?)|(?:#L?\d+(?:(?:C|:)\d+)?(?:-L?\d+(?:(?:C|:)\d+)?)?))?$/iu;
   const FILE_KNOWN_BARE_NAMES = new Set([
     'Makefile', 'Dockerfile', 'LICENSE', 'README', 'CHANGELOG', 'Gemfile', 'Podfile', 'Procfile', 'Brewfile'
@@ -171,10 +171,11 @@
       }
     }
 
+    if (/^\/?[a-z]:[\\/]|^\\\\/i.test(text)) text = text.replace(/^\/([a-z]:)/i, '$1').replace(/\\/g, '/');
     const clean = text.replace(/\/+$/, '') || text;
     const parts = clean.split('/').filter(Boolean);
     const displayName = parts.length ? parts[parts.length - 1] : clean;
-    const isRelative = !hadFile && !clean.startsWith('/') && !clean.startsWith('~/') && clean !== '~';
+    const isRelative = !hadFile && !/^[a-z]:\//i.test(clean) && !clean.startsWith('/') && !clean.startsWith('~/') && clean !== '~';
     return {
       rawUri: raw,
       cleanPath: text,
@@ -675,7 +676,7 @@
     const revealBtn = createMenuRow({
       action: 'reveal',
       icon: 'finder',
-      label: t('fileMenu.revealInFinder'),
+      label: /Win/i.test(navigator.platform) ? 'Explorer' : t('fileMenu.revealInFinder'),
       onClick: () => { void runFileMenuReveal(target); }
     });
     revealBtn.addEventListener?.('mouseenter', () => closeFileSubmenu());

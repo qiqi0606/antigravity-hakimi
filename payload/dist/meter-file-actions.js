@@ -363,7 +363,8 @@ function parseFileTarget(rawInput, options = {}) {
       }
     }
   } else {
-    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(candidate)) {
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(candidate) &&
+        !(platform === 'win32' && /^[a-z]:[\\/]/i.test(candidate))) {
       return { ok: false, reason: 'unsupported_protocol', localPath: '', line: null, column: null };
     }
     const hashIdx = candidate.indexOf('#');
@@ -388,6 +389,24 @@ function parseFileTarget(rawInput, options = {}) {
     return { ok: false, reason: 'invalid_input', localPath: '', line: null, column: null };
   }
 
+  // Never contact an arbitrary SMB host from a message preview. Allow only
+  // paths under a UNC workspace already selected by the user.
+  if (platform === 'win32') {
+    const input = candidate.replace(/\//g, '\\');
+    const root = path.win32.parse(cwd).root;
+    const network = input.startsWith('\\\\') || root.startsWith('\\\\');
+    if (network) {
+      const relative = path.win32.relative(cwd || '.', path.win32.resolve(cwd || '.', input));
+      if (!root.startsWith('\\\\') || /^\\\\[?.]\\/.test(input) ||
+          path.win32.isAbsolute(relative) || /^\.\.(?:\\|$)/.test(relative)) {
+        return { ok: false, reason: 'remote_file_host', localPath: '', line: null, column: null };
+      }
+    }
+    const bare = splitColonLineSuffix(input).pathText.replace(/^[a-z]:\\/i, '');
+    if (bare.includes(':') || /(?:^|\\)(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|\\|$)/i.test(bare)) {
+      return { ok: false, reason: 'invalid_input', localPath: '', line: null, column: null };
+    }
+  }
   const expandPath = (p) => {
     if (p === '~') return path.resolve(homeDir);
     if (p.startsWith('~/')) return path.resolve(path.join(homeDir, p.slice(2)));
@@ -567,6 +586,19 @@ function discoverOpenWithApps(options = {}) {
     }
   }
 
+  if (platform === 'win32') {
+    const exists = options.exists || fs.existsSync;
+    const env = options.env || process.env;
+    const roots = [env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Programs'), env.ProgramFiles].filter(Boolean);
+    for (const [id, label, bin] of [['vscode','VS Code','Microsoft VS Code/Code.exe'], ['cursor','Cursor','Cursor/Cursor.exe']]) {
+      for (const root of roots) {
+        const command = path.join(root, bin);
+        if (exists(command)) push(editors, { id, label, command, style: 'vscode', kind: 'editor', icon: id, supportsLineJump: true });
+      }
+    }
+    const command = path.join(env.SystemRoot || 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe');
+    if (exists(command)) push(terminals, { id: 'powershell', label: 'PowerShell', command, style: 'windows-terminal', kind: 'terminal', icon: 'terminal' });
+  }
   const systemItems = [
     {
       id: 'default',
@@ -654,8 +686,10 @@ function revealLocalFile(rawInput, options = {}) {
   }
 
   try {
-    const command = platform === 'darwin' ? '/usr/bin/open' : 'xdg-open';
-    const args = platform === 'darwin'
+    const command = platform === 'win32'
+      ? path.join(process.env.SystemRoot || 'C:\\Windows', 'explorer.exe')
+      : platform === 'darwin' ? '/usr/bin/open' : 'xdg-open';
+    const args = platform === 'win32' ? (revealFile ? ['/select,', openPath] : [openPath]) : platform === 'darwin'
       ? (revealFile ? ['-R', openPath] : [openPath])
       : [revealFile ? path.dirname(openPath) : openPath];
     const child = spawnImpl(command, args, {
@@ -743,6 +777,15 @@ function openFileWithApp(rawInput, appId, options = {}) {
   const spawnEnv = cleanGuiEnv(options.env || process.env);
 
   if (!id || id === 'default') {
+    if (platform === 'win32') {
+      if (!isDir && !/\.(?:txt|md|pdf|png|jpe?g|gif|webp|log|csv|json|mp[34]|wav)$/i.test(filePath)) {
+        return { ok: false, status: 'blocked_runnable', error: '请使用编辑器打开此文件类型', targetPath: filePath };
+      }
+      if (!options.electronShell?.openPath) return { ok: false, status: 'unsupported', error: '系统打开服务不可用' };
+      return options.electronShell.openPath(filePath).then(error => ({
+        ok: !error, status: error ? 'open_failed' : 'opened', error, targetPath: filePath, appId: 'default',
+      }));
+    }
     if (platform === 'darwin' && isBlockedDefaultOpenTarget(filePath, isDir)) {
       return {
         ok: false,
@@ -807,7 +850,10 @@ function openFileWithApp(rawInput, appId, options = {}) {
   let command = app.command;
   let args = [filePath];
 
-  if (app.style === 'vscode') {
+  if (app.style === 'windows-terminal') {
+    args = ['-NoLogo', '-NoProfile', '-NoExit', '-Command', 'Set-Location -LiteralPath $env:HAKIMI_LOCATION'];
+    spawnEnv.HAKIMI_LOCATION = targetDir;
+  } else if (app.style === 'vscode') {
     args = isDir
       ? [filePath]
       : (targetLine ? ['-g', `${filePath}:${targetLine}:${targetCol || 1}`] : [filePath]);
@@ -912,7 +958,7 @@ async function copyLocalFileToClipboard(rawInput, options = {}) {
     return { ok: false, status: 'not_found', reason: 'path_not_found', error: '文件或目录不存在', targetPath: inspected.targetPath };
   }
 
-  if (platform !== 'darwin') {
+  if (platform !== 'darwin' && platform !== 'win32') {
     return { ok: false, status: 'unsupported', reason: 'unsupported_platform', error: '当前平台不支持复制文件对象', targetPath: inspected.targetPath };
   }
 
@@ -922,7 +968,9 @@ async function copyLocalFileToClipboard(rawInput, options = {}) {
   };
   const res = await runProcessAsync(
     spawnImpl,
-    '/usr/bin/osascript',
+    platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe') : '/usr/bin/osascript',
+    platform === 'win32' ? ['-NoProfile', '-NonInteractive', '-STA', '-Command',
+      "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Windows.Forms; $files=New-Object System.Collections.Specialized.StringCollection; [void]$files.Add($env:HAKIMI_CLIPBOARD_PATH); [Windows.Forms.Clipboard]::SetFileDropList($files)"] :
     ['-e', 'set the clipboard to (POSIX file (system attribute "HAKIMI_CLIPBOARD_PATH"))'],
     { env },
     options.timeoutMs || 6000

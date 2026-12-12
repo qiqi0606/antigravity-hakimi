@@ -1928,7 +1928,7 @@ async function handleFileOpenWith(event, payload = {}, deps = {}) {
     const req = payload && typeof payload === 'object' ? payload : {};
     const rawInput = typeof req.uri === 'string' && req.uri.trim() ? req.uri.trim() : String(req.path || '').trim();
     const cwd = await resolveCwdForFileAction(req, deps, fileActions);
-    const res = fileActions.openFileWithApp(rawInput, req.appId, {
+    const res = await fileActions.openFileWithApp(rawInput, req.appId, {
       ...(deps.fileOptions || {}),
       homeDir: deps.homeDir || deps.fileOptions?.homeDir,
       cwd,
