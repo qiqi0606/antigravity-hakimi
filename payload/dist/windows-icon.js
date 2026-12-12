@@ -36,19 +36,47 @@ function iconBytes(image) {
     size,png:image.resize({width:size,height:size,quality:'best'}).toPNG(),
   })));
 }
-function managed() {
-  const {app,shell} = require('electron');
-  const root = path.join(process.env.LOCALAPPDATA,'HakimiDesktop');
-  const file = path.join(root,'installation.json');
-  const link = path.join(app.getPath('desktop'),'哈基米.lnk');
+function inspectShortcut({shell,link,root,state,exe,profile},allowed=[state.icon]) {
+  const same=(left,right)=>typeof left==='string' && path.isAbsolute(left) && !path.relative(left,right);
   if (!records.regular(link)) throw Error('找不到受管快捷方式');
-  const state = records.readState(root);
-  const shortcut = shell.readShortcutLink(link);
-  if (state.marker !== 'hakimi-windows-x64-v1' || shortcut.description !== state.marker ||
-      !/^[a-f0-9-]{36}$/.test(state.active) ||
-      path.relative(path.join(root,state.active,'Antigravity.exe'),process.execPath) ||
-      path.relative(shortcut.target,process.execPath)) throw Error('请在当前已安装版本中换图标');
-  return {root,file,link,state,shortcut};
+  if (state.marker!==records.marker || !records.uuid.test(state.active) ||
+      !same(exe,path.join(root,state.active,'Antigravity.exe'))) throw Error('请在当前已安装版本中换图标');
+  const item=shell.readShortcutLink(link);
+  if (item.description!==state.marker || !same(item.target,exe) || !same(item.cwd,path.dirname(exe)) ||
+      item.args!=='--user-data-dir="'+profile+'"' || (item.iconIndex ?? 0)!==0 ||
+      !allowed.some(name=>same(item.icon,name ? path.join(root,name) : exe))) {
+    throw Error('桌面快捷方式与当前安装不一致，请先检查安装状态');
+  }
+  return item;
+}
+function managed() {
+  const {app,shell}=require('electron');
+  const root=path.join(process.env.LOCALAPPDATA,'HakimiDesktop');
+  const profile=path.join(process.env.LOCALAPPDATA,'HakimiProfile');
+  records.guard(profile);
+  if (records.regular(records.journalFile(root))) throw Error('请先恢复未完成的安装');
+  const context={root,profile,link:path.join(app.getPath('desktop'),'哈基米.lnk'),shell,
+    state:records.readState(root),exe:process.execPath};
+  inspectShortcut(context);
+  return context;
+}
+// An icon-only transaction cannot repair a version switch. Leave pre-existing
+// activation journals to deployment recovery with its full build verification.
+function commitIcon(context,name) {
+  const {root,link,state,shell,exe}=context;
+  if (records.regular(records.journalFile(root))) throw Error('请先恢复未完成的安装');
+  inspectShortcut(context);
+  const after={...state,icon:name};
+  return records.commit(root,state,after,(base,record)=>{
+    if (record.active!==state.active) throw Error('请先恢复未完成的安装');
+    const icon=record.icon ? path.join(base,record.icon) : exe;
+    if (record.icon && !validIcon(icon,record.icon)) throw Error('图标校验失败');
+    const current=inspectShortcut(context,record===after ? [state.icon] : [state.icon,name]);
+    if (path.relative(current.icon,icon) && !shell.writeShortcutLink(link,'update',{icon,iconIndex:0})) {
+      throw Error('快捷方式更新失败');
+    }
+    inspectShortcut(context,[record.icon]);
+  });
 }
 function imageFor(state,root) {
   if (!state.icon) return null;
@@ -72,7 +100,7 @@ function validIcon(file,name) {
 }
 async function apply(mode,selection) {
   if (mode!=='custom' && mode!=='restore') throw Error('无效的图标操作');
-  const {shell,app,BrowserWindow} = require('electron');
+  const {app,BrowserWindow} = require('electron');
   const {root} = managed();
   // Use the exact pixels approved in this document, even if the source file changed.
   if (!selection?.current?.()) throw Error('图标选择已失效');
@@ -80,14 +108,7 @@ async function apply(mode,selection) {
   if (!image || image.isEmpty() || !selection.current()) throw Error('请重新预览图标');
   records.withLock(root,()=>{
     records.checkSwitch(root);
-    const {state,link} = managed();
-    function change(base,record) {
-      if (record.active!==state.active) throw Error('请先恢复未完成的安装');
-      const icon = record.icon ? path.join(base,record.icon) : process.execPath;
-      if (record.icon && !validIcon(icon,record.icon)) throw Error('图标校验失败');
-      if (!shell.writeShortcutLink(link,'update',{icon,iconIndex:0})) throw Error('快捷方式更新失败');
-    }
-    records.recover(root,change);
+    const context = managed();
     let name = null;
     if (mode==='custom') {
       const bytes = iconBytes(image);
@@ -95,7 +116,7 @@ async function apply(mode,selection) {
       const icon = path.join(root,name);
       if (!records.regular(icon)) fs.writeFileSync(icon,bytes,{flag:'wx',flush:true});
     }
-    records.commit(root,state,{...state,icon:name},change);
+    commitIcon(context,name);
   });
   const windows = new Set(BrowserWindow?.getAllWindows?.() || []);
   try { for (const win of require('./utils').getHubWindows()) windows.add(win); } catch {}
@@ -109,4 +130,4 @@ function restoreWindow(win) {
   const {root,state} = managed();
   if (state.icon) win.setIcon(imageFor(state,root));
 }
-module.exports = {toIco,encodeIco,iconBytes,frameSizes,render,apply,status,restoreWindow};
+module.exports = {inspectShortcut,commitIcon,toIco,encodeIco,iconBytes,frameSizes,render,apply,status,restoreWindow};

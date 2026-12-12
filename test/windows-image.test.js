@@ -112,3 +112,79 @@ test('Windows Imaging Component decodes a real two-pixel BMP and rejects corrupt
     await assert.rejects(pixels.decodeWic(Buffer.from([0,1,2])));
   });
 
+
+function iconTransaction(t) {
+  const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+  const records=require('../payload/dist/windows-state');
+  const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'图标 状态 '));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const link=path.join(root,'test.lnk');
+  fs.writeFileSync(link,'mock');
+  const profile=path.join(root,'专用 用户');
+  const state={marker:records.marker,active:crypto.randomUUID(),previous:null};
+  records.atomic(path.join(root,'installation.json'),state);
+  const exe=path.join(root,state.active,'Antigravity.exe');
+  const item={target:exe,cwd:path.dirname(exe),args:'--user-data-dir="'+profile+'"',
+    description:state.marker,icon:exe,iconIndex:0};
+  const writes=[];
+  const shell={readShortcutLink:()=>({...item}),writeShortcutLink:(file,op,values)=>{
+    assert.equal(file,link);
+    assert.equal(op,'update');
+    writes.push(values);
+    Object.assign(item,values);
+    return true;
+  }};
+  const bytes=Buffer.from('inert pixels');
+  const name=crypto.createHash('sha256').update(bytes).digest('hex')+'.ico';
+  const custom=path.join(root,name);
+  fs.writeFileSync(custom,bytes);
+  const context={root,link,state,exe,profile,shell};
+  const read=()=>records.readState(root);
+  const journal=records.journalFile(root);
+  const change=(file=name)=>records.withLock(root,()=>icon.commitIcon({...context,state:read()},file));
+  return {item,context,change,name,custom,writes,read,journal,fs};
+}
+test('icon writes confirm the full managed shortcut, preserve foreign links and leave activation recovery alone',t=>{
+  const tx=iconTransaction(t);
+  for (const [key,value] of Object.entries({description:'foreign',cwd:'',args:'',target:'',icon:'',iconIndex:3})) {
+    const old=tx.item[key];
+    tx.item[key]=value;
+    assert.throws(()=>tx.change(),/快捷方式/);
+    tx.item[key]=old;
+  }
+  assert.equal(tx.writes.length,0);
+  tx.fs.writeFileSync(tx.journal,'untouched');
+  assert.throws(()=>tx.change(),/恢复/);
+  assert.equal(tx.fs.readFileSync(tx.journal,'utf8'),'untouched');
+  assert.deepEqual(tx.read(),tx.context.state);
+  assert.equal(tx.writes.length,0);
+});
+test('icon commit and restore verify the observed icon even if the shell reported success',t=>{
+  const tx=iconTransaction(t);
+  const write=tx.context.shell.writeShortcutLink;
+  tx.context.shell.writeShortcutLink=()=>true;
+  assert.throws(()=>tx.change(),/快捷方式/);
+  assert.deepEqual(tx.read(),tx.context.state);
+  assert.equal(tx.fs.existsSync(tx.journal),false);
+  tx.context.shell.writeShortcutLink=write;
+  tx.change();
+  assert.equal(tx.read().icon,tx.name);
+  assert.equal(tx.item.icon,tx.custom);
+  tx.change(null);
+  assert.equal(tx.read().icon,null);
+  assert.equal(tx.item.icon,tx.context.exe);
+  assert.equal(tx.writes.length,2);
+});
+test('icon readback detects lost profile arguments and retains a journal if repair would change ownership',t=>{
+  const tx=iconTransaction(t);
+  const write=tx.context.shell.writeShortcutLink;
+  tx.context.shell.writeShortcutLink=(...args)=>{
+    write(...args);
+    tx.item.args='';
+    return true;
+  };
+  assert.throws(()=>tx.change(),/快捷方式/);
+  assert.equal(tx.writes.length,1);
+  assert.deepEqual(tx.read(),tx.context.state);
+  assert.equal(tx.fs.existsSync(tx.journal),true);
+});
