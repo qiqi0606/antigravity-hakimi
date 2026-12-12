@@ -123,7 +123,9 @@ namespace Hakimi.Setup {
             Button("Rollback").IsEnabled = ready && previous != "-" && previous != "?";
             Button("Remove").IsEnabled = ready && active != "-";
             Button("Doctor").IsEnabled = !busy && Bridge.ValidRuntime(runtime);
-            Button("Recover").IsEnabled = Button("Doctor").IsEnabled && (stamp == "-" || active != "-" || previous != "-");
+            // An interrupted first activation can have a journal with both
+            // version slots still empty. Recovery also handles an absent root.
+            Button("Recover").IsEnabled = Button("Doctor").IsEnabled;
             progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         }
         void Show(string text, bool warning) {

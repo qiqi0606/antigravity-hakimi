@@ -46,7 +46,14 @@ function backend(root) {
       return selection(record,read);
     },
     read,doctor:runWindowsDoctor,
-    main:(action,input,options)=>main(action,input,{...options,quiet:true}),
+    main:(action,input,options)=>{
+      if (action==='recover') {
+        state.guard(root);
+        if (!fs.existsSync(root)) return {recovered:false};
+        if (!profileIdle(root)) throw Error('请先正常退出当前客户端');
+      }
+      return main(action,input,{...options,quiet:true});
+    },
     acquire:options=>acquire({...options,quiet:true}),
     idle:()=>profileIdle(root),
     launch:(record,identity)=>launchVerified(root,record.active,identity,{expectedRecord:record}),

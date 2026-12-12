@@ -58,7 +58,7 @@ namespace Hakimi.Setup {
             record("autostart-default", autoOpen.IsChecked == true);
             await Execute("status");
             record("isolated-status", stamp != "-" && active == "-" && previous == "-" && !busy);
-            record("empty-controls", Button("Install").IsEnabled && Button("Doctor").IsEnabled &&
+            record("empty-controls", Button("Install").IsEnabled && Button("Doctor").IsEnabled && Button("Recover").IsEnabled &&
                 !Button("Launch").IsEnabled && !Button("Rollback").IsEnabled && !Button("Remove").IsEnabled);
             var generation = sequence;
             Button("Refresh").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
