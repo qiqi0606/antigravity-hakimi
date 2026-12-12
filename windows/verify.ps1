@@ -11,7 +11,7 @@ $summary = Join-Path $dir.FullName 'results.md'
     "Commit $env:GITHUB_SHA"
     "Image $env:ImageOS $env:ImageVersion on $([Environment]::OSVersion) $env:PROCESSOR_ARCHITECTURE"
     "Node $(node --version), PowerShell $($PSVersionTable.PSVersion)"
-    'Only synthetic and runner tests. No live Google account or official client.'
+    'Synthetic renderer and regression suites are separate from the signed desktop lifecycle attempt. No authenticated evidence.'
 ) | Set-Content -LiteralPath $summary
 $env:AG_METER_STATE_DIR = Join-Path $env:RUNNER_TEMP 'Hakimi 试验'
 $script:failed = $false

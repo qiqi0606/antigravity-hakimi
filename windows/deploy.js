@@ -160,7 +160,7 @@ function stage(root,source) {
   fs.mkdirSync(path.join(tools,'payload'));
   fs.mkdirSync(path.join(tools,'payload','dist'));
   copyTree(path.resolve(__dirname,'../payload/dist'),path.join(tools,'payload','dist'));
-  for (const file of ['windows/deploy.js','windows/official.js','windows/desktop.ps1','windows/switch.js','scripts/pack-hakimi-asar.js']) {
+  for (const file of ['windows/deploy.js','windows/official.js','windows/desktop.ps1','windows/switch.js','windows/doctor.js','scripts/doctor.js','scripts/pack-hakimi-asar.js']) {
     fs.copyFileSync(path.resolve(__dirname,'..',file),path.join(tools,file));
   }
   const stamp = path.join(__dirname,'commit.txt');
@@ -196,6 +196,12 @@ function main(action,input) {
   if (process.platform !== 'win32' || process.arch !== 'x64') throw Error('Windows x64 required');
   const root = path.join(process.env.LOCALAPPDATA,'HakimiDesktop');
   guard(root);
+  if (action === 'doctor') {
+    const report = require('./doctor').runWindowsDoctor();
+    console.log(JSON.stringify(report));
+    if (!report.ok) process.exitCode=1;
+    return report;
+  }
   const stateFile = path.join(root,'installation.json');
   const installing = ['stage','install'].includes(action);
   if (!fs.existsSync(root) && installing) {
@@ -210,7 +216,8 @@ function main(action,input) {
   const next = {...old};
   if (installing) {
     const info = stage(root,input);
-    console.log(JSON.stringify(info));
+    const {node, ...summary} = info;
+    console.log(JSON.stringify(summary));
     if (action === 'stage') {
       atomic(path.join(root,'staged.json'),{id:info.id,base:old.active});
       return;
@@ -221,9 +228,6 @@ function main(action,input) {
     next.active = action === 'rollback' ? old.previous : input;
     if (!next.active) throw Error('No selected version');
     next.previous = old.active;
-  } else if (action === 'doctor') {
-    console.log(JSON.stringify(verify(root,old.active)));
-    return;
   } else if (action === 'icon') {
     if (!old.active) throw Error('No active version');
     next.icon = null;

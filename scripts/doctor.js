@@ -390,7 +390,9 @@ if (require.main === module) {
       console.log('Usage: node scripts/doctor.js [--app <path>] [--from <path>] [--allow-missing] [--json]');
       process.exit(0);
     }
-    const report = runDoctor(opts);
+    const report = process.platform === 'win32'
+      ? require('../windows/doctor').runWindowsDoctor(opts)
+      : runDoctor(opts);
     if (opts.json) {
       console.log(JSON.stringify(report, null, 2));
     } else {
