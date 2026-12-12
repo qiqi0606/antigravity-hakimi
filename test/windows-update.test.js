@@ -178,3 +178,29 @@ test('Windows verification rejects a changed staged pointer even while the insta
     return build;
   }),/changed during/);
 });
+
+test('Windows stage inspection uses the physical ASAR and restores Electron mode on failure',async t=>{
+  const f=fixture(t);
+  const {stamp}=require('../payload/dist/windows-update');
+  const previous=process.noAsar;
+  const lstat=fs.lstatSync;
+  let physical=false;
+  try {
+    process.noAsar=false;
+    await f.make().check();
+    const {id}=state.readJson(path.join(f.root,'staged.json'));
+    fs.lstatSync=(file,options)=>{
+      if (file===path.join(f.root,id,'resources','app.asar')) {
+        physical=process.noAsar===true;
+        throw Error('simulated lock');
+      }
+      return lstat(file,options);
+    };
+    assert.throws(()=>stamp({root:f.root},{id}),/simulated lock/);
+    assert.equal(physical,true);
+    assert.equal(process.noAsar,false);
+  } finally {
+    fs.lstatSync=lstat;
+    process.noAsar=previous;
+  }
+});

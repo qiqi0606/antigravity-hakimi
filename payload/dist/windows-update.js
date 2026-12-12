@@ -8,7 +8,7 @@ const read = records.readJson;
 const builder = require('./hakimi-builder');
 const feed = require('./windows-feed');
 const plan = require('./windows-plan');
-const {assertNotOfficialAntigravityApp} = require('./asar-engine');
+const {assertNotOfficialAntigravityApp,withNoAsar} = require('./asar-engine');
 
 
 function current() {
@@ -157,17 +157,21 @@ function matchesTarget(dest,target) {
 // key files on every status read. The worker always verifies the full tree
 // again before allowing either display or an actual handoff.
 function stamp(ctx,dest) {
-  const dir=path.join(ctx.root,dest.id);
-  records.guard(dir);
-  const archive=path.join(dir,'resources','app.asar');
-  records.guard(path.dirname(archive));
-  return [dir,path.join(dir,'Antigravity.exe'),archive,path.join(dir,'hakimi-tools')].map((file,index)=>{
-    const s=fs.lstatSync(file,{bigint:true});
-    if (s.isSymbolicLink() || ((index===0 || index===3) ? !s.isDirectory() : !s.isFile() || s.nlink!==1n)) {
-      throw Error('Unexpected staged file');
-    }
-    return [s.ino,s.size,s.mtimeNs,s.ctimeNs].join('/');
-  }).join('|');
+  // Electron presents app.asar as a virtual directory unless this synchronous
+  // metadata read explicitly selects the physical archive.
+  return withNoAsar(()=>{
+    const dir=path.join(ctx.root,dest.id);
+    records.guard(dir);
+    const archive=path.join(dir,'resources','app.asar');
+    records.guard(path.dirname(archive));
+    return [dir,path.join(dir,'Antigravity.exe'),archive,path.join(dir,'hakimi-tools')].map((file,index)=>{
+      const s=fs.lstatSync(file,{bigint:true});
+      if (s.isSymbolicLink() || ((index===0 || index===3) ? !s.isDirectory() : !s.isFile() || s.nlink!==1n)) {
+        throw Error('Unexpected staged file');
+      }
+      return [s.ino,s.size,s.mtimeNs,s.ctimeNs].join('/');
+    }).join('|');
+  });
 }
 function create({getContext=current,latest=feed.latest,checkSource=builder.checkHakimiMainUpdate,stage=stageWorker,
                  verifyStage=verifyStageWorker,fingerprint=stamp}={}) {
