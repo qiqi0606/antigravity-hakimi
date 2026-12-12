@@ -6,14 +6,14 @@
 | AC-1 | 未通过 | feature_list.json 和 windows/PARITY.md 已索引 285 项，含逐条核对要点，默认值、交互与错误行为仍需实测。 |
 | AC-2 | 未运行 | 个人 fork 已核实，Windows GitHub CLI 未授权。没有 CI run、远端执行 SHA、退出码或产物。未在本地编译或测试。 |
 | AC-3 | 未运行 | Edge 回环页面为模拟宿主。lifecycle 计划观察托管机窗口响应、可用控件、偏好重启、同版本切换与卸载。真实登录、额度刷新、历史、SSH、跨版本升级、回滚及原安装共存未验证。 |
-| AC-4 | 阻塞 | gpt-6.3-astra ultra 独立评审无法读取工作区，见 REVIEW.md。自动审批拒绝了把未公开完整差异通过标准输入发送给外部模型的后备操作，没有发送。 |
+| AC-4 | 未通过 | 独立子代理完成 65c3116 和 a52a09b 两轮只读评审，见 [发现与修正记录](REVIEW.md)。新提交未复核。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
 
 远端工作流 .github/workflows/windows-parity.yml 在公开个人 fork 运行。windows/verify.ps1 保存 Windows 镜像、架构、提交、Node 与 PowerShell 版本、命令及退出码到 ci/results.md，逐套件保留 TAP 和模拟页面截图。零退出码不能替代依赖平台的用例审计，特别是原测试内直接 return 的情形。
 
 ## 当前证据
 上游 main 和个人 fork main 复查均为上述基线。没有发现远端 windows-parity 分支。Chrome 已登录个人账号，Windows CLI 授权检查三次退出码均为 1。独立审查器进程结束码 0 只表示生成了阻塞说明。没有测试通过的含义。
 当前计数为 260 项开发中、8 项待处理、17 项阻塞、0 项通过。源码入表只代表识别了可复用或修改的位置，套件命令未证明单项覆盖。
-新增更新检查同时读取官方 Windows 清单与个人分支提交。官方版本可尝试暂存和退出后切换，切换前增加助手摘要、目标摘要和签名检查，要求新进程在 45 秒内出现可响应窗口并稳定 5 秒。检查仅判断同路径窗口响应，不能证明主界面功能正确。哈基米分支更新和手动强制同步要求候选的公开 CI 成功、渲染层一致且 Git 对象完整，当前没有合格的 Windows 目标。版本清单和下载服务未实测。
+新增更新检查同时读取官方 Windows 清单与个人分支提交。官方版本可尝试暂存和退出后切换，切换前增加助手摘要、目标摘要和签名检查，要求新进程在 45 秒内出现可响应窗口并稳定 5 秒。检查仅判断同路径窗口响应，不能证明主界面功能正确。分支更新要求维护者从已成功的同一分支 push 任务核实 windows/verified-source.json。源提交和候选版本的每个允许文件均需匹配其 SHA-256，打包规则不得改变。清单未独立签名，当前没有合格的 Windows 目标。版本清单和下载服务未实测。
 
 ## 最近实现与待验证证据
 
@@ -30,6 +30,13 @@
 | 4ed58a0、847bdbd | windows-update、windows-source、windows-feed | 组合更新不兼容、手动强制同步、下载失败和确认后冷切 |
 | 41bf1b6 | windows-image、windows-deploy、icon-manager | WIC、ICNS 图层、多尺寸图标和托管快捷方式还原 |
 | 276dd0e | windows-meter | 合成数据的上下文、告警、八类错误、速度统计和热力图阈值 |
+| 86a1b73、65c3116、6d80a08 | windows-shell | 跨块 UTF-8、ANSI、长脚本、独立控制台启动与工作目录 |
+| c74c7e5、c3b2f4d | windows-files、file-context-menu | 已授权 UNC、编辑器跳行和终端启动失败 |
+| 10a0272、b700d11、c72192a、cd81818 | windows-integrity、windows-state、windows-switch、windows-asar、windows-deploy | 中断恢复、记录一致性和文件占用 |
+| 9e1b0d8、52f931a、9fd1fec、3a0c831 | windows-source、windows-update、hakimi-updater | 哈希、候选失效和原生 Windows 清单。合成压缩包仅覆盖状态机 |
+| 1a598ad、0afb407、3a8d8f9、84152cf | windows-preferences、windows-sender | 主视图授权、远端会话重连和过期账号拒绝 |
+| 5530d99、a2ce664 | windows-tabs、account-switcher | 标签替换、目录保护。没有可移植账号冷切换证据 |
+| c598366、ef5ca51、a52a09b | windows-evidence、windows-ci、windows/lifecycle.js | 核对命名用例、实际窗口挂载、额度偏好重启、独立资料目录 |
 
 以上入口均未在远端执行。不得把提交、候选入口或文本审查视为成功的测试结果。
 
