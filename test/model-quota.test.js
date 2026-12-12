@@ -1291,3 +1291,45 @@ test('Windows discards a stale cycle form, reset confirmation and delayed operat
     assert.deepEqual(activity,[['save',a],['reset',b],['calibrate',b]]);
   } finally {api.dispose();}
 });
+
+test('Windows retains historical totals without restoring an old account from language or source changes',async()=>{
+  for (const next of [{status:'identified',email:'second@example.invalid',tierName:'Next'},
+    {status:'unidentified',isArchiveFallback:true,tierName:'Offline'},null]) {
+    const {doc,api}=bootQuotaRendererFixture({platform:'Win32',
+      bootSettings:{uiPreferences:{quotaLocalShareEnabled:true}}});
+    try {
+      const top=id=>doc.getElementById('ag-context-meter').shadowRoot.getElementById(id);
+      const email='before@example.invalid';
+      const plan={email,status:'identified',tierName:'Before',promptCredits:{available:518,monthly:700},
+        flowCredits:{available:241,monthly:400}};
+      api.applyTokenHistoryPayload({summary:{grandTotalTokens:3000},
+        dailyMap:{'2026-11-24':{total:3000,input:2600,output:200,cache:200,steps:1}},
+        planStatus:plan,rawPlanStatus:{...plan,modelQuotaGroups:[{displayName:'Gemini Models',
+          buckets:[{window:'weekly',remainingFraction:.62}]}]},
+        cascadeModelConfigs:[{modelId:'a',maxTokens:30000,label:'Before'}],
+        quotaCycleSummary:{ready:true,supported:true,accountEmail:email,groups:[
+          {groupKey:'gemini-models',displayName:'Gemini Models',localPct:19,accountUsedPct:38}]}});
+      assert.equal(api.getQuotaCycleSnapshotForTest().visible,true);
+      assert.equal(api.getModelQuotaStateForTest().configsCount,1);
+      assert.match(top('p-det-credits').textContent,/518/);
+      assert.match(top('p-det-flow-credits').textContent,/241/);
+      assert.equal(top('p-det-account').textContent,email);
+      api.applyTokenHistoryPayload({planStatus:next});
+      for (const lang of ['en','zh-TW','zh-CN']) {
+        await api.setPanelLanguage(lang,{persist:false});
+        api.switchTokenSourceForTest('desktop');
+        api.switchTokenSourceForTest('all');
+        assert.equal(top('t-total-val').textContent,'3.0K');
+        assert.notEqual(top('p-det-account').textContent,email);
+        if (next?.email) assert.equal(top('p-det-account').textContent,next.email);
+        assert.equal(top('p-det-name').textContent,next?.tierName || '—');
+        assert.equal(top('p-det-credits').textContent,'—');
+        assert.equal(top('p-det-flow-credits').textContent,'—');
+        assert.equal(api.getModelQuotaStateForTest().groupsCount,0);
+        assert.equal(api.getModelQuotaStateForTest().configsCount,0);
+        assert.equal(api.getQuotaCycleSnapshotForTest().visible,false);
+        assert.equal(api.buildQuotaCycleReportForTest(),'');
+      }
+    } finally {api.dispose();}
+  }
+});

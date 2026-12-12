@@ -288,15 +288,16 @@
   function renderPlanDetail(ps) {
     if (!ps) return;
     const sumTxt = el('plan-summary-text');
+    const tier = ps.tierName || (windowsCycle ? '—' : 'Pro');
     if (sumTxt) {
       const modeTxt = ps.status === 'identified'
         ? t('plan.summary.identified')
         : t('plan.summary.unknown');
-      sumTxt.textContent = `${ps.tierName || 'Pro'} · ${modeTxt} · ${t('plan.summary.justNow')}`;
+      sumTxt.textContent = `${tier} · ${modeTxt} · ${t('plan.summary.justNow')}`;
     }
 
     const detName = el('p-det-name');
-    if (detName) detName.textContent = ps.tierName || 'Google AI Pro';
+    if (detName) detName.textContent = windowsCycle ? tier : (ps.tierName || 'Google AI Pro');
     const detAcc = el('p-det-account');
     if (detAcc) detAcc.textContent = ps.email || t('plan.account.unknown');
 
@@ -309,9 +310,13 @@
 
     const pPrompt = el('p-det-prompt-credits');
     const pFlow = el('p-det-flow-credits');
+    if (windowsCycle) {
+      if (pPrompt && !ps.promptCredits) (el('p-det-credits') || pPrompt).textContent = '—';
+      if (pFlow && !ps.flowCredits) pFlow.textContent = '—';
+    }
     if (pPrompt && ps.promptCredits) {
       const promptTxt = `Prompt Credits: ${t('plan.credits.avail', { avail: ps.promptCredits.available ?? '—', monthly: ps.promptCredits.monthly ?? '—' })}`;
-      pPrompt.textContent = promptTxt;
+      if (!windowsCycle || !el('p-det-credits')) pPrompt.textContent = promptTxt;
       const pLegacy = el('p-det-credits');
       if (pLegacy) pLegacy.textContent = promptTxt;
     }
@@ -1207,13 +1212,21 @@
     }
 
     const scopeChanged = !payload.loading && !opts.sourceOnly && updateWindowsHistoryScope(payload);
-    if (Array.isArray(payload.speedRecords)) {
+    if (windowsCycle && !opts.sourceOnly && !payload.loading &&
+        (scopeChanged || Object.hasOwn(payload,'planStatus') || Object.hasOwn(payload,'rawPlanStatus'))) {
+      // Partial status refreshes may omit all daily rows. Keep the historical
+      // counters, never the previous account's plan, credits or cycle controls.
+      const planStatus = payload.planStatus || payload.rawPlanStatus || {status:'unidentified'};
+      payload = {...payload,planStatus};
+      if (scopeChanged && !Array.isArray(payload.speedRecords)) payload.speedRecords = [];
+    }
+    if (!opts.sourceOnly && Array.isArray(payload.speedRecords)) {
       ANTIGRAVITY_TOKEN_DATA.speedRecords = payload.speedRecords;
       if (!el('panel')?.hidden && !isContextSettingsView && activeContextTab === 'speed') {
         renderSpeedComparisonTab();
       }
     }
-    if (Array.isArray(payload.cascadeModelConfigs) && payload.cascadeModelConfigs.length > 0) {
+    if (!opts.sourceOnly && Array.isArray(payload.cascadeModelConfigs) && payload.cascadeModelConfigs.length > 0) {
       const hasExisting = Array.isArray(state.cascadeModelConfigs) && state.cascadeModelConfigs.length > 0;
       const incomingHasCaps = payload.cascadeModelConfigs.some(c => Number.isFinite(c?.maxTokens) && c.maxTokens > 0);
       const existingHasCaps = hasExisting && state.cascadeModelConfigs.some(c => Number.isFinite(c?.maxTokens) && c.maxTokens > 0);
@@ -1228,7 +1241,7 @@
         state.modelQuotaConfigs = payload.cascadeModelConfigs;
         quotaUpdated = true;
       }
-      if (Array.isArray(payload.rawPlanStatus?.modelQuotaGroups)) {
+      if (Array.isArray(payload.rawPlanStatus?.modelQuotaGroups) && !(windowsCycle && payload.planStatus?.isArchiveFallback)) {
         state.modelQuotaGroups = payload.rawPlanStatus.modelQuotaGroups;
         quotaUpdated = true;
       }
@@ -1252,7 +1265,17 @@
     const incomingTotal = Number(payload.summary?.grandTotalTokens) || incomingKeys.reduce((acc, k) => acc + (Number(payload.dailyMap[k]?.total) || 0), 0);
     const hasIncomingPayloadContent = incomingKeys.length > 0 || incomingTotal > 0;
     if (hasExistingData && !hasIncomingPayloadContent && !payload.isAccountSwitched && !payload.forceReset) {
-      return false;
+      if (!windowsCycle || opts.sourceOnly || payload.loading ||
+          (!payload.planStatus && payload.quotaCycleSummary === undefined)) return false;
+      const retained = {...(ANTIGRAVITY_TOKEN_DATA.rawPayload || ANTIGRAVITY_TOKEN_DATA)};
+      delete retained.rawPayload;
+      for (const name of ['planStatus','rawPlanStatus','customPlanSettings','cascadeModelConfigs',
+          'modelCapabilitiesById','remoteTokenSync','speedRecords']) {
+        if (Object.hasOwn(payload,name)) retained[name] = payload[name];
+        else if (scopeChanged) delete retained[name];
+      }
+      retained.quotaCycleSummary = ANTIGRAVITY_TOKEN_DATA.quotaCycleSummary;
+      payload = retained;
     }
 
     const effectiveRawPayload = payload !== ANTIGRAVITY_TOKEN_DATA
@@ -2388,6 +2411,9 @@
       if (windowsHost !== (state.windowsHost ?? null)) {
         resetWindowsCycleBinding();
         state.windowsPlanEmail = undefined;
+        ANTIGRAVITY_TOKEN_DATA.planStatus = {status:'unidentified'};
+        ANTIGRAVITY_TOKEN_DATA.rawPlanStatus = null;
+        renderPlanDetail(ANTIGRAVITY_TOKEN_DATA.planStatus);
         state.windowsHistoryEpoch = (state.windowsHistoryEpoch || 0) + 1;
         state.modelQuotaGroups = [];
         state.modelQuotaConfigs = [];
