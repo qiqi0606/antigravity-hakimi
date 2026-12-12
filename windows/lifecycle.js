@@ -26,7 +26,7 @@ function preferenceWritten(expected) {
     return JSON.parse(fs.readFileSync(file,'utf8')).uiPreferences?.quotaDisplayMode===expected;
   } catch { return false; }
 }
-const report={authenticated:false,source:'official-download',crossVersion:false,officialInstalledCoexistence:false,steps:[],windows:[]};
+const report={authenticated:false,source:'official-download',crossVersion:false,officialInstalledCoexistence:false,steps:[],windows:[],deployment:{actions:[]}};
 const logFile=path.resolve('artifacts/verify/ci/lifecycle.json');
 function save() { fs.writeFileSync(logFile,JSON.stringify(report,null,2)); }
 function step(name) {
@@ -74,6 +74,7 @@ async function launch(id,mode) {
       await new Promise(resolve=>setTimeout(resolve,1500));
     }
     sample.interaction=probe(proc.pid,mode);
+    sample.missingControls=['meter','tokens','quota'].filter(id=>sample.interaction[id]!==true);
     save();
     assert.equal(proc.exitCode,null);
     for (const dir of [profile,path.join(profile,'meter'),path.join(profile,'antigravity-data')]) {
@@ -102,11 +103,12 @@ async function launch(id,mode) {
   }
   return sample.interaction;
 }
-function activate(action,expected,input) {
+function activate(action,expected,input,target) {
   main(action,input);
   const state=readState(root);
   assert.equal(state.active,expected);
   shortcut(root,state,true);
+  report.deployment.actions.push({action,target,verified:true});
   step('Verified shortcut and installation state after '+action);
 }
 async function run() {
@@ -125,7 +127,7 @@ async function run() {
   assert.equal(cached.asset.version,clean.version);
   const original=digest(cached.file);
   step('Verified staged source and matching cache');
-  activate('activate',first,first);
+  activate('activate',first,first,'initial');
   const doctor=main('doctor');
   report.doctor={ok:doctor.ok,checks:doctor.checks.map(({id,level})=>({id,level}))};
   save();
@@ -165,15 +167,20 @@ async function run() {
   const next=staged.id;
   assert.notEqual(next,first);
   assert.equal(staged.sourceSha256,clean.sourceSha256);
-  activate('activate',next,next);
-  activate('rollback',first);
-  activate('uninstall',null);
+  assert.equal(staged.version,clean.version);
+  report.deployment.sameVersionCache=true;
+  activate('activate',next,next,'cached');
+  activate('rollback',first,undefined,'initial');
+  activate('uninstall',null,undefined,'none');
   assert.equal(digest(cached.file),original);
   assert.equal(digest(path.join(root,first,'resources','app.asar')),clean.hashes[path.join('resources','app.asar')]);
+  report.deployment.cacheAndOriginalIntact=true;
   main('remove-version',next);
   main('remove-version',first);
   for (const id of [next,first]) assert.ok(!fs.existsSync(versionPath(root,id)));
-  if (!report.windowFailure) assert.ok(fs.existsSync(profile));
+  report.deployment.managedVersionsRemoved=true;
+  report.deployment.profileRetained=fs.existsSync(profile);
+  if (!report.windowFailure) assert.ok(report.deployment.profileRetained);
   step('Both managed versions removed. Isolated profile and verified source preserved.');
   report.defaultDataUntouched=report.defaultDataUntouched && defaultDataAbsent();
   report.deploymentComplete=!report.windowFailure && doctor.ok;

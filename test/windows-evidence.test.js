@@ -24,11 +24,9 @@ test('layout and host evidence remain distinct and never imply feature parity',(
 
 test('window response alone cannot qualify a Windows source update',()=>{
   const {desktopGate}=require('../windows/evidence');
-  const observed={spawned:true,responding:true,cleanClose:true,closeExitCode:0,
-    isolatedDirectories:true,noProfileOverrides:true,preferenceWritten:true,interaction:{available:true}};
-  const live={meter:true,tokens:true,quota:true,defaultUsed:true,panel:true,preferenceSurvivesRestart:true};
-  const complete={deploymentComplete:true,profileInitiallyAbsent:true,defaultDataUntouched:true,
-    interactions:live,windows:[observed,observed]};
+  const complete=require('./helpers/windows-observations').desktopFixture();
+  const [observed,restored]=complete.windows;
+  const live=complete.interactions;
   assert.equal(desktopGate(complete).observed,true);
   for (const key of Object.keys(live)) {
     const result=desktopGate({...complete,interactions:{...live,[key]:false}});
@@ -38,9 +36,25 @@ test('window response alone cannot qualify a Windows source update',()=>{
   for (const broken of [null,{}, {...complete,windows:[]},{...complete,windows:[observed]},
     {...complete,deploymentComplete:false},{...complete,windows:[observed,{...observed,interaction:{available:false}}]},
     {...complete,profileInitiallyAbsent:false},{...complete,defaultDataUntouched:false},
-    {...complete,windows:[observed,{...observed,preferenceWritten:false}]},
-    {...complete,windows:[{...observed,noProfileOverrides:false},observed]}]) {
+    {...complete,windows:[observed,{...restored,preferenceWritten:false}]},
+    {...complete,windows:[{...observed,noProfileOverrides:false},restored]},
+    {...complete,windows:[observed,observed]},
+    {...complete,windows:[restored,observed]},
+    {...complete,windows:[observed,{...restored,interaction:{available:true}}]},
+    {...complete,doctor:{ok:true,checks:[]}},
+    {...complete,windowFailure:'timeout'},
+    {...complete,deployment:{...complete.deployment,actions:complete.deployment.actions.slice(1)}},
+    {...complete,deployment:{...complete.deployment,profileRetained:false}}]) {
     assert.equal(desktopGate(broken).observed,false);
+  }
+  for (const [index,keys] of [[0,['meter','tokens','quota','defaultUsed','toggled','panel','closePanel','remainingSelected']],
+    [1,['meter','tokens','quota','remainingSelected','defaultUsed','restored']]]) {
+    for (const key of keys) {
+      const altered=structuredClone(complete);
+      const row=altered.windows[index].interaction;
+      row[key]=!row[key];
+      assert.equal(desktopGate(altered).observed,false,index+' '+key);
+    }
   }
   assert.equal(Object.hasOwn(complete,'authenticated'),false);
 });

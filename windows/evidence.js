@@ -45,15 +45,36 @@ function desktopEnvironment(env) {
 // renderer in the installed client. Only the known controls are observed.
 function desktopGate(report) {
   const windows=report?.windows;
-  const controls=['meter','tokens','quota','defaultUsed','panel','preferenceSurvivesRestart'];
-  const missing=controls.filter(name=>report?.interactions?.[name]!==true);
+  const first=windows?.[0]?.interaction || {},second=windows?.[1]?.interaction || {};
+  const both=name=>first[name]===true && second[name]===true;
+  const controls={
+    meter:both('meter'),tokens:both('tokens'),quota:both('quota'),
+    defaultUsed:first.defaultUsed===true && first.remainingSelected===false,
+    panel:first.panel===true && first.closePanel===true,
+    preferenceSurvivesRestart:first.toggled===true && second.remainingSelected===true &&
+      second.defaultUsed===false && second.restored===true,
+  };
+  const missing=Object.keys(controls).filter(name=>!controls[name] || report?.interactions?.[name]!==true);
   const pair=Array.isArray(windows) && windows.length===2 &&
-    windows.every(item=>item.spawned===true && item.responding===true && item.cleanClose===true &&
+    windows.every((item,index)=>item?.mode===(index?'restore':'exercise') &&
+      item.spawned===true && item.responding===true && item.cleanClose===true &&
       item.closeExitCode===0 && item.isolatedDirectories===true && item.noProfileOverrides===true &&
       item.preferenceWritten===true && item.interaction?.available===true);
   if (report?.profileInitiallyAbsent!==true || report?.defaultDataUntouched!==true) missing.push('profileIsolation');
   if (!pair) missing.push('twoObservableWindows');
-  if (report?.deploymentComplete!==true) missing.push('deployment');
+  const checks=report?.doctor?.checks;
+  const installed=['tree','header','version','vendor_signature','worker','tools','meter','language',
+    'markdown','updater','tabs','power','startup'];
+  if (report?.doctor?.ok!==true || !Array.isArray(checks) || checks.some(c=>!['OK','WARN'].includes(c?.level)) ||
+      !installed.every(id=>checks.some(c=>c.id===id && c.level==='OK'))) missing.push('diagnostics');
+  const deploy=report?.deployment;
+  const actions=[['activate','initial'],['activate','cached'],['rollback','initial'],['uninstall','none']];
+  if (report?.deploymentComplete!==true || report.failure || report.windowFailure ||
+      !Array.isArray(deploy?.actions) || deploy.actions.length!==actions.length ||
+      !actions.every(([action,target],i)=>deploy.actions[i]?.action===action &&
+        deploy.actions[i].target===target && deploy.actions[i].verified===true) ||
+      !['sameVersionCache','cacheAndOriginalIntact','managedVersionsRemoved','profileRetained']
+        .every(k=>deploy[k]===true)) missing.push('deployment');
   return {observed:missing.length===0,missing};
 }
 module.exports={tapCases,caseCoverage,featureEvidence,desktopGate,desktopEnvironment};

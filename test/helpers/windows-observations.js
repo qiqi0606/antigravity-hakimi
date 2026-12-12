@@ -1,0 +1,24 @@
+'use strict';
+// Synthetic records for negative evidence validation only. They never enter
+// lifecycle.json, an upload step or the actual Windows qualification process.
+function desktopFixture() {
+  const sample=mode=>({
+    mode,spawned:true,responding:true,cleanClose:true,closeExitCode:0,
+    isolatedDirectories:true,noProfileOverrides:true,preferenceWritten:true,
+    interaction:{available:true,meter:true,tokens:true,quota:true,defaultUsed:mode==='exercise',
+      remainingSelected:mode==='restore',panel:mode==='exercise',closePanel:mode==='exercise',
+      toggled:mode==='exercise',restored:mode==='restore'},
+  });
+  const checks=['tree','header','version','vendor_signature','worker','tools','meter','language',
+    'markdown','updater','tabs','power','startup'].map(id=>({id,level:'OK'}));
+  const actions=[['activate','initial'],['activate','cached'],['rollback','initial'],['uninstall','none']]
+    .map(([action,target])=>({action,target,verified:true}));
+  return {
+    deploymentComplete:true,lifecycleComplete:true,profileInitiallyAbsent:true,defaultDataUntouched:true,
+    doctor:{ok:true,checks},
+    deployment:{actions,sameVersionCache:true,cacheAndOriginalIntact:true,managedVersionsRemoved:true,profileRetained:true},
+    interactions:{meter:true,tokens:true,quota:true,defaultUsed:true,panel:true,preferenceSurvivesRestart:true},
+    windows:[sample('exercise'),sample('restore')],
+  };
+}
+module.exports={desktopFixture};

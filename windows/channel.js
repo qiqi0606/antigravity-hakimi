@@ -12,7 +12,7 @@ function buildRecord(base,report,env) {
   if (env.GITHUB_REPOSITORY!==repo || env.HK_PUBLIC!=='true' || env.RUNNER_ENVIRONMENT!=='github-hosted' ||
       env.GITHUB_EVENT_NAME!=='push' || !Number.isSafeInteger(run) || run<1 || !Number.isSafeInteger(attempt) ||
       attempt<1 || report?.ok!==true || report.commit!==revision || report.ref!==branch ||
-      report.rendererCurrent!==true || !desktopGate(report.desktop).observed ||
+      report.rendererCurrent!==true || report.desktop?.lifecycleComplete!==true || !desktopGate(report.desktop).observed ||
       report.desktop.revision!==revision || !Array.isArray(report.commands) || !report.commands.length ||
       report.commands.some(c=>c.status!=='ok' || c.exit!==0)) throw Error('Missing Windows verification evidence');
   const tools=verifyManifest(base);
