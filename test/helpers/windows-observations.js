@@ -43,4 +43,10 @@ function layoutFixture() {
     screenshot:{width:1440,height:960,bytes:1024,sha256:String(index+1).repeat(64)},
   }));
 }
-module.exports={desktopFixture,layoutFixture,profileFixture};
+function nativeFixture(commit) {
+  const {observations,deliverables}=require('../../windows/native-evidence');
+  return {commit,compilerExit:0,windowExit:0,target:'net48-x64',authenticode:false,checks:[...observations],
+    manifest:'4'.repeat(64),files:Object.fromEntries(deliverables.map((name,i)=>[name,String(i+1).repeat(64)])),
+    screenshot:{width:624,height:592,bytes:75312,sha256:'3'.repeat(64)}};
+}
+module.exports={desktopFixture,layoutFixture,profileFixture,nativeFixture};

@@ -39,6 +39,7 @@ function snapshot() {
     '# Windows CI evidence',report.run,'','Commit '+report.commit+' on '+report.ref,
     report.image+' / '+report.platform+' / Node '+report.node+' / pwsh '+report.powerShell,
     '', 'This records command outcomes only. No Google sign-in or authenticated parity verdict.',
+    'Installer window and exact package digests · '+(report.nativeSetup?.windowExit===0 ? 'recorded' : 'unconfirmed'),
     'Renderer in branch equals CI output · '+(report.rendererCurrent===true ? 'yes' : 'unconfirmed'),
     '', '| Attempt | Exit | Applicable TAP passes | Skips and TODOs | Result |','|---|---|---|---|---|',
   ];
@@ -170,6 +171,15 @@ for (const task of plan.commands) {
     continue;
   }
   const ok=run(task.id,task.args,task);
+  if (task.kind==='native-setup') {
+    const {readNative,nativeGate}=require('./native-evidence');
+    report.nativeSetup=readNative(output);
+    if (ok && !nativeGate(report.nativeSetup,report.commit)) {
+      report.commands.at(-1).status='failed';
+      report.commands.at(-1).reason='incomplete_installer_observations';
+    }
+    snapshot();
+  }
   if (task.kind==='synthetic-layout') {
     report.layout=readLayout(output);
     if (ok && !layoutGate(report.layout)) {

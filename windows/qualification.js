@@ -100,6 +100,7 @@ function verificationPlan(base) {
       add(id,['--test',file],{kind:'regression',reason:error.message});
     }
   }
+  add('native-setup',['windows/build-setup.js'],{timeout:165000,kind:'native-setup',requiresBuild:true});
   add('layout',['windows/render-smoke.js'],{timeout:340000,kind:'synthetic-layout',requiresBuild:true});
   add('lifecycle',['windows/lifecycle.js'],{timeout:720000,kind:'signed-source-window-attempt',requiresBuild:true});
   return {commands,missing,features,excluded,powershell};
@@ -127,6 +128,9 @@ function commandGate(plan,report) {
     if (expected.kind==='signed-source-window-attempt') {
       const {observedAt,runnerChecks}=require('./profile-observation');
       if (!observedAt(report.runnerDefaults,runnerChecks)) issues.push('runnerProfile');
+    }
+    if (expected.kind==='native-setup' && !require('./native-evidence').nativeGate(report.nativeSetup,report.commit)) {
+      issues.push('nativeInstaller');
     }
     if (expected.kind==='synthetic-layout' && !require('./layout-evidence').layoutGate(report.layout)) {
       issues.push('syntheticScreenshots');
@@ -157,6 +161,11 @@ function rawEvidence(plan,report,folder) {
     const row=report.commands[index];
     if (task.kind==='signed-source-window-attempt') check('runner-profile.json',()=>
       isDeepStrictEqual(json('runner-profile.json'),report.runnerDefaults));
+    if (task.kind==='native-setup') check('setup-window',()=>{
+      const {readNative,nativeGate}=require('./native-evidence');
+      const observed=readNative(folder);
+      return nativeGate(observed,report.commit) && isDeepStrictEqual(observed,report.nativeSetup);
+    });
     if (task.kind==='synthetic-layout') check('screenshots',()=>{
       const {readLayout,layoutGate}=require('./layout-evidence');
       const observed=readLayout(folder);

@@ -40,6 +40,7 @@ function fixture(t) {
   });
   const report={ok:true,commit:source,ref:branch,rendererCurrent:true,
     rendererSha256:tools.sha256['payload/dist/meter-renderer.js'],rendererBuilt:true,commands,
+    nativeSetup:require('./helpers/windows-observations').nativeFixture(source),
     layout:require('./helpers/windows-observations').layoutFixture(),
     runnerDefaults:require('./helpers/windows-observations').profileFixture(['before','after']),
     excluded:plan.excluded,missingSuites:[],powershellSyntax:plan.powershell.map(script=>({script,ok:true,errors:[]})),
@@ -141,4 +142,54 @@ test('Windows downloadable bundle matches the installed manifest and excludes st
   assert.ok(!packaged.some(name=>/unlock|\.exe$|\.asar$|fixture\.js$/.test(name)));
   assert.equal(JSON.parse(fs.readFileSync(path.join(target,'package.json'),'utf8')).license,'MIT');
   assert.throws(()=>assemble(profile,target,source,branch));
+});
+
+test('native installer gate requires compiler, staged UI, checked files and a matching snapshot',()=>{
+  const {nativeGate}=require('../windows/native-evidence');
+  const {nativeFixture}=require('./helpers/windows-observations');
+  const {recordList,compileArgs}=require('../windows/build-setup');
+  assert.equal(nativeGate(nativeFixture(source),source),true);
+  for (const change of [
+    x=>{x.compilerExit=null;},x=>{x.windowExit=1;},x=>{x.checks.pop();},x=>{x.commit=revision;},
+    x=>{x.files={};},x=>{x.screenshot.width=20;},x=>{x.manifest='';},x=>{x.authenticode=true;},
+  ]) {
+    const row=nativeFixture(source);
+    change(row);
+    assert.equal(nativeGate(row,source),false);
+  }
+  const hash='d'.repeat(64);
+  assert.equal(recordList({revision:source,sha256:{'windows/setup.js':hash}},hash),
+    source+'\n'+hash+' windows/setup.js\n'+hash+' windows/toolset.json\n');
+  assert.throws(()=>recordList({revision:source,sha256:{'windows/setup.js':hash,'../x':hash}},hash));
+  const args=compileArgs('src','refs','out','digests');
+  assert.ok(args.includes('/platform:x64') && args.includes('/target:winexe'));
+  assert.ok(args.some(arg=>arg.endsWith('Window.xaml,Hakimi.Window.xaml')));
+});
+test('native package copies only the two tested files and rejects any subsequent changes',t=>{
+  const {packageInstaller,assemble}=require('../windows/package-tools');
+  const {digest}=require('../payload/dist/windows-integrity');
+  const {deliverables}=require('../windows/native-evidence');
+  const {nativeFixture}=require('./helpers/windows-observations');
+  const {profile}=fixture(t);
+  const dir=path.join(profile,'artifacts/native-setup');
+  const target=path.join(profile,'download');
+  fs.mkdirSync(dir,{recursive:true});
+  const row=nativeFixture(source);
+  const {docs}=require('../windows/package-tools');
+  for (const file of docs) fs.copyFileSync(path.join(base,file),path.join(profile,file));
+  assemble(profile,target,source,branch);
+  row.manifest=digest(path.join(target,'windows/toolset.json'));
+  for (const name of deliverables) {
+    fs.writeFileSync(path.join(dir,name),'inert '+name);
+    row.files[name]=digest(path.join(dir,name));
+  }
+  fs.writeFileSync(path.join(dir,'extra.exe'),'inert');
+  const config=path.join(dir,deliverables[1]);
+  fs.appendFileSync(config,'changed');
+  assert.throws(()=>packageInstaller(profile,target,row,source),/changed/);
+  assert.equal(fs.existsSync(path.join(target,deliverables[0])),false);
+  fs.writeFileSync(config,'inert '+deliverables[1]);
+  packageInstaller(profile,target,row,source);
+  assert.equal(fs.existsSync(path.join(target,'extra.exe')),false);
+  for (const name of deliverables) assert.equal(digest(path.join(target,name)),row.files[name]);
 });
