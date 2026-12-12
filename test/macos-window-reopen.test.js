@@ -9,8 +9,15 @@ const vm = require('node:vm');
 const filename = path.join(__dirname, '../payload/dist/meter-main.js');
 const source = fs.readFileSync(filename, 'utf8');
 
-function setup(platform = 'darwin') {
+function setup(platform = 'darwin', { peer = false, managed = true, background = true } = {}) {
   const app = new EventEmitter();
+  const profile = path.join('test-home', '本机 配置');
+  if (platform === 'win32' && managed) {
+    app.getPath = key => {
+      assert.equal(key, 'userData');
+      return profile;
+    };
+  }
   const hubWindows = [];
   const getHubWindows = () => hubWindows.filter(win => !win.isDestroyed());
   const utils = {
@@ -24,7 +31,13 @@ function setup(platform = 'darwin') {
   const timers = new Map();
   const modules = {
     electron: { app },
-    fs: { existsSync: () => true, readFileSync: () => '{"runInBackground":true}' },
+    fs: {
+      existsSync: file => platform !== 'win32' || file === path.join(profile, 'app_storage.json'),
+      readFileSync: () => JSON.stringify({ runInBackground: background }),
+    },
+    './windows-tabs': { hasPeer: () => peer },
+    './windows-icon': { restoreWindow() {} },
+    './hakimi-window-tabs': { bindWindowsMainView() {} },
     os: { homedir: () => '/unused' },
     path,
     './meter-collector': { flushPricingLedger() {} },
@@ -271,3 +284,14 @@ for (const platform of ['win32', 'linux']) {
     assert.equal(win.focusCalls, 0);
   });
 }
+
+test('Windows closes the actual tab when a peer is hidden or the managed background preference is unavailable', () => {
+  for (const options of [{ peer: true }, { managed: false }, { background: false }]) {
+    const ctx = setup('win32', options);
+    const win = ctx.window();
+    assert.equal(win.close(), false);
+    assert.equal(win.hideCalls, 0);
+    assert.equal(win.isDestroyed(), true);
+    assert.equal(win.focusCalls, 0);
+  }
+});
