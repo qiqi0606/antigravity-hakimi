@@ -6,12 +6,12 @@
 | AC-1 | 未通过 | feature_list.json 和 windows/PARITY.md 已索引 292 项，含逐条核对要点，默认值、交互与错误行为仍需实测。 |
 | AC-2 | 未运行 | 个人 fork 已核实，Windows GitHub CLI 未授权。没有 CI run、远端执行 SHA、退出码或产物。未在本地编译或测试。 |
 | AC-3 | 未运行 | Edge 回环页面为模拟宿主。lifecycle 计划观察托管机窗口响应、可用控件、偏好重启、同版本切换与卸载。真实登录、额度刷新、历史、SSH、跨版本升级、回滚及原安装共存未验证。 |
-| AC-4 | 未通过 | 独立子代理完成 65c3116、a52a09b、b36af8f、7e7bace 四轮只读评审，见 [发现与修正记录](REVIEW.md)。新提交未复核。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
+| AC-4 | 未通过 | 独立子代理完成 65c3116、a52a09b、b36af8f、7e7bace、bcb27af 五轮只读评审，见 [发现与修正记录](REVIEW.md)。新提交未复核。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
 
 远端工作流 .github/workflows/windows-parity.yml 在公开个人 fork 运行。windows/verify.ps1 保存 Windows 镜像、架构、提交、Node 与 PowerShell 版本、命令及退出码到 ci/results.md，逐套件保留 TAP 和模拟页面截图。零退出码不能替代依赖平台的用例审计，特别是原测试内直接 return 的情形。
 
 ## 当前证据
-最近一次成功读取时，上游与个人 fork 的 main 均为上述基线，未发现远端 windows-parity 分支。后续复查上游不变，个人 fork 两次连接重置，公开接口限流，本轮无法再次确认个人分支。Chrome 已登录个人账号，Windows CLI 授权检查三次退出码均为 1。独立审查器进程结束码 0 只表示生成了阻塞说明。没有测试通过的含义。
+最近一次成功读取时，上游与个人 fork 的 main 均为上述基线，未发现远端 windows-parity 分支。后续复查上游不变，个人 fork 两次连接重置，公开接口限流，最新一轮两条 Git 公开引用均超时，公开接口返回 HTTP 403，未据此更新基线或推断分支仍为空。Chrome 已登录个人账号，Windows CLI 授权检查三次退出码均为 1。独立审查器进程结束码 0 只表示生成了阻塞说明。没有测试通过的含义。
 当前计数为 274 项开发中、0 项待处理、18 项阻塞、0 项通过。源码入表只代表识别了可复用或修改的位置，套件命令未证明单项覆盖。
 新增更新检查同时读取官方 Windows 清单与个人分支提交。官方版本可尝试暂存和退出后切换，切换前增加助手摘要、目标摘要和签名检查，要求新进程在 45 秒内出现可响应窗口并稳定 5 秒。检查仅判断同路径窗口响应，不能证明主界面功能正确。分支更新要求维护者从已成功的同一分支 push 任务核实 windows/verified-source.json。源提交和候选版本的每个允许文件均需匹配其 SHA-256，打包规则不得改变。清单未独立签名，当前没有合格的 Windows 目标。版本清单和下载服务未实测。
 
@@ -53,6 +53,12 @@
 | 5f70c90、4822281 | windows-evidence、windows-ci、windows-source | 两次启动与原始动作、完整套件、逐个用例 |
 | 5aefc5f、5ff5365 | windows-deploy、windows-publication | 后台进程、占用保护、部分删除与未知内容保留 |
 | 1a6b736、d9ce411 | windows-fork、windows-evidence、windows-source、render-smoke | 三个缩放下六张模拟图和控件命中，另需真实会话分支证据 |
+| 678d5e9、014c86a、da27ed4 | windows-state、windows-publication | 双日志与损坏目标、可逆移除互斥、回收写入失败 |
+| 123b0b1 | windows-sender、windows-tabs | 取消导航后隐藏标签恢复、旧任务失效与主框架变化 |
+| 1efd0b4 | windows-history、quota-cycle | 镜像记录去重，只读桌面来源、历史账号归属与周期汇总 |
+| 86aca4f | windows-deploy、asar-and-pruning、codesign | 仅 macOS 用例不计，临时目录联接与非 macOS 进程断言 |
+| f1fc39c | windows-ci、windows-evidence | 原始 TAP、桌面及 PowerShell 与报告相符，跨倍率 PNG 不复用 |
+| d18d5e0 | windows-evidence、render-smoke、lifecycle | 模拟各档布局，真实两次打开 Token 面板、确认可见热力图分页并关闭 |
 
 以上入口均未在远端执行。不得把提交、候选入口或文本审查视为成功的测试结果。
 
