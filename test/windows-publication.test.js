@@ -313,6 +313,7 @@ test('Windows recovers a partially removed build only from an unchanged subset o
   const record=removal.record(root,id);
   const row=readJson(record);
   assert.equal(row.phase,'detached');
+  assert.equal(state.withLock(root,()=>true),true);
   const extra=path.join(isolated,'新建 文件.txt');
   const remaining=path.join(isolated,'Antigravity.exe');
   fs.writeFileSync(extra,'preserve');
@@ -381,4 +382,47 @@ test('Windows cleans only the matching automatic retirement ticket after interru
   assert.equal(removal.resume(root,id,{observe:idle}),'removed');
   assert.deepEqual(pub.retirements(root),[]);
   assert.deepEqual(readState(root),old);
+});
+
+test('Windows common lock protects an interrupted move even after both original references were cleared',t=>{
+  const {root,old,id}=fixture(t);
+  const removal=require('../windows/removal');
+  const previous=old.previous;
+  const copy=build(root,previous,null,false);
+  const staged={id:previous,base:old.active};
+  atomic(path.join(root,'staged.json'),staged);
+  const file=path.join(root,'installation.json');
+  const pending=removal.record(root,previous);
+  const detached={...old,previous:null};
+  let extra;
+  assert.throws(()=>require('../windows/deploy').removeBuild(root,previous,old,{observe:idle,rename:(from,to)=>{
+    fs.renameSync(from,to);
+    fs.unlinkSync(path.join(root,'staged.json'));
+    atomic(file,detached);
+    extra=path.join(to,'keep.txt');
+    fs.writeFileSync(extra,'unrecognized');
+    throw Error('interrupted after reference removal');
+  }}),/interrupted/);
+  assert.equal(readJson(pending).phase,'moving');
+  assert.deepEqual(readState(root),detached);
+  assert.equal(pub.readStage(root),null);
+  assert.equal(fs.existsSync(copy.dir),false);
+  const restoreRemoval=(base,key)=>removal.resume(base,key,{observe:idle});
+  const icon={...detached,icon:'1'.repeat(64)+'.ico'};
+  const forbidden=()=>assert.fail('another writer ran before recovery');
+  assert.throws(()=>state.withLock(root,forbidden),/recover/);
+  assert.throws(()=>state.reserveSwitch(root,old.active,id),/recover/);
+  assert.throws(()=>state.commit(root,detached,icon,forbidden),/recover/);
+  assert.throws(()=>state.withLock(root,forbidden,{restoreRemoval}),/changed/);
+  assert.equal(fs.readFileSync(extra,'utf8'),'unrecognized');
+  atomic(pending,{...readJson(pending),phase:'restoring'});
+  assert.throws(()=>state.withLock(root,forbidden),/recover/);
+  fs.unlinkSync(extra);
+  state.withLock(root,()=>{
+    assert.deepEqual(readState(root),old);
+    assert.deepEqual(pub.readStage(root),staged);
+    assert.deepEqual(verify(root,previous),copy.info);
+    assert.equal(fs.existsSync(pending),false);
+  },{restoreRemoval});
+  assert.equal(state.withLock(root,()=>true),true);
 });

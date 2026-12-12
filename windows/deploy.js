@@ -290,6 +290,12 @@ function main(action,input,options={}) {
       }
     }
   }
+  let restored=0;
+  const restoreRemoval=action==='recover' ? (base,id)=>{
+    const result=removal.resume(base,id);
+    if (result==='restored') restored++;
+    return result;
+  } : undefined;
   return state.withLock(root,()=>{
     const resumed=action==='recover' && recoverSwitch(root);
     const operation=state.checkSwitch(root,options.switchId);
@@ -312,6 +318,7 @@ function main(action,input,options={}) {
     const pending=state.regular(publication.file(root));
     if (operation && pending) throw Error('Unfinished publication, run recover first');
     const removals=action==='recover' ? removal.recoverAll(root) : null;
+    if (removals) removals.restored+=restored;
     if (action!=='recover' || pending) removal.checkReferences(root);
     const staged=pending ? finishPublication(root) : null;
     if (action==='recover') {
@@ -331,7 +338,7 @@ function main(action,input,options={}) {
     if (!operation && old.active && ['install','activate','rollback','uninstall'].includes(action) &&
         require('./observe').observe(versionPath(root,old.active)).count!==0) throw Error('请先正常退出当前客户端');
     return mutate(root,action,input,installing,old,options,operation);
-  });
+  },{restoreRemoval});
 }
 function mutate(root,action,input,installing,old,options,operation) {
   let next = {...old};

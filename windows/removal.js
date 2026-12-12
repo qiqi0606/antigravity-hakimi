@@ -25,11 +25,7 @@ function paths(root,row) {
   guard(isolated);
   return {original,isolated};
 }
-function entries(root) {
-  guard(root);
-  return fs.readdirSync(root).filter(name=>name.startsWith('.removal-') && name.endsWith('.json'))
-    .map(name=>name.slice('.removal-'.length,-5)).filter(valid);
-}
+const entries=state.removalEntries;
 function directory(dir) {
   guard(dir);
   const stat=fs.lstatSync(dir,{throwIfNoEntry:false});
@@ -160,6 +156,7 @@ function resume(root,id,{observe=require('./observe').observe}={}) {
   return 'restored';
 }
 function begin(root,info,before,{observe,remove,rename=fs.renameSync}) {
+  state.checkRemovals(root);
   const {id}=info;
   const file=record(root,id);
   if (regular(file)) throw Error('Unfinished removal, run recover first');

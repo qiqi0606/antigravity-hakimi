@@ -73,7 +73,35 @@ function discardStale(dir) {
   // If another writer won the race its ticket prevents rmdir.
   fs.rmdirSync(dir);
 }
-function withLock(root,work) {
+function removalEntries(root) {
+  guard(root);
+  return fs.readdirSync(root).filter(name=>name.startsWith('.removal-') && name.endsWith('.json'))
+    .map(name=>name.slice('.removal-'.length,-5)).filter(id=>uuid.test(id));
+}
+// A move remains reversible until the detached record is durable. Its
+// references may already have been cleared. Guard every writer, including
+// the in-app icon action and the cold switch reservation, under one lock.
+function checkRemovals(root,restoreRemoval) {
+  for (const id of removalEntries(root)) {
+    const file=path.join(root,'.removal-'+id+'.json');
+    let row;
+    try {
+      const stat=regular(file);
+      if (!stat || stat.size>32*1024*1024) continue;
+      row=JSON.parse(fs.readFileSync(file,'utf8'));
+    } catch (error) {
+      // Do not claim unrelated malformed files. I/O errors on a potentially
+      // valid record must be resolved before moving any more versions.
+      if (error instanceof SyntaxError) continue;
+      throw error;
+    }
+    if (row?.marker!==marker || row.id!==id || !['moving','restoring'].includes(row.phase)) continue;
+    if (!restoreRemoval || restoreRemoval(root,id)!=='restored' || regular(file)) {
+      throw Error('Unfinished version move, run recover first');
+    }
+  }
+}
+function withLock(root,work,{restoreRemoval}={}) {
   const lock = path.join(root,'.writer');
   const candidate = path.join(root,'.writer-'+randomUUID());
   const ticket = process.pid+'.'+randomUUID();
@@ -91,6 +119,7 @@ function withLock(root,work) {
       fs.renameSync(candidate,lock);
     }
     acquired = true;
+    checkRemovals(root,restoreRemoval);
     const value = work();
     if (value && typeof value.then==='function') throw Error('Installation mutation must be synchronous');
     return value;
@@ -182,6 +211,7 @@ function recover(root,apply) {
   return true;
 }
 function commit(root,before,after,apply,cleanup=fs.unlinkSync) {
+  checkRemovals(root);
   const file = journalFile(root);
   if (regular(file)) throw Error('需要先恢复上次安装');
   if (!isDeepStrictEqual(readState(root),stateRecord(before))) throw Error('Active version changed');
@@ -204,5 +234,5 @@ function commit(root,before,after,apply,cleanup=fs.unlinkSync) {
   }
   return {cleanupPending:false};
 }
-module.exports = {marker,uuid,guard,regular,atomic,readJson,stateRecord,readState,alive,withLock,recover,commit,journalFile,
+module.exports = {marker,uuid,guard,regular,atomic,readJson,stateRecord,readState,alive,removalEntries,checkRemovals,withLock,recover,commit,journalFile,
   checkSwitch,reserveSwitch,releaseSwitch,readSwitch,switchedState,switchTarget};
