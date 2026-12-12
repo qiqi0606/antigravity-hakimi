@@ -2521,14 +2521,19 @@ async function collectTokenHistoryAsync(options = {}) {
     } catch {}
   }
 
+  const previousV1 = legacyV1Archive.dailyMap || {};
+  const windowsArchive = windowsUsage && windowsUsage.desktopArchive(archiveV2, previousV1);
   if (windowsEvents) {
-    for (const {rec,source,isFreshlyParsed} of windowsEvents.values()) accumulate(rec,source,isFreshlyParsed);
+    for (const {rec,source,isFreshlyParsed} of windowsEvents.values()) {
+      const selected = source === 'desktop' ? windowsArchive.select(rec) : rec;
+      accumulate(selected,source,selected === rec && isFreshlyParsed);
+    }
   }
 
   // 6. 与旧归档做差异合并，防止简单相加或 Math.max 抹杀 CLI 增量
   // 规则：若 (desktop + cli) < legacyV1，则把差额保留为 legacyUnallocated；否则认为已被新日志完全覆盖
-  const legacyDaily = legacyV1Archive.dailyMap || {};
-  const mergedDesktop = { ...(archiveV2.dailyMapBySource?.desktop || {}), ...scannedBySource.desktop };
+  const legacyDaily = windowsArchive?.legacy || previousV1;
+  const mergedDesktop = { ...(windowsArchive?.desktop || archiveV2.dailyMapBySource?.desktop || {}), ...scannedBySource.desktop };
   const mergedCli = { ...(archiveV2.dailyMapBySource?.cli || {}), ...scannedBySource.cli };
   const mergedLegacyUnallocated = {};
 
@@ -2792,9 +2797,8 @@ async function collectTokenHistoryAsync(options = {}) {
       localSteps += v.steps || 0;
     }
     const archiveSig = `${agDir}|${localEarliestDate}|${localTotalConversations}|${localGrandTotal}|${localSteps}|${effectivePlanStatus?.tierKey || ''}|${effectivePlanStatus?.tierName || ''}|${effectivePlanStatus?.email || ''}`;
-    const shouldWriteArchive = options.agDir || archiveSig !== collectTokenHistoryAsync._lastArchiveSig || !storageFileExists(archivePathV2) || !storageFileExists(archivePathV1);
+    const shouldWriteArchive = options.agDir || windowsArchive?.changed || archiveSig !== collectTokenHistoryAsync._lastArchiveSig || !storageFileExists(archivePathV2) || !storageFileExists(archivePathV1);
     if (shouldWriteArchive) {
-      collectTokenHistoryAsync._lastArchiveSig = archiveSig;
       const persistedPlanStatus = effectivePlanStatus && effectivePlanStatus.isArchiveFallback
         ? { ...effectivePlanStatus }
         : effectivePlanStatus;
@@ -2807,6 +2811,7 @@ async function collectTokenHistoryAsync(options = {}) {
         updatedAt: out.updatedAt,
         maxConversations: localTotalConversations,
         planStatus: persistedPlanStatus,
+        ...(windowsArchive ? {windowsDesktopUsage:windowsArchive.index} : {}),
         dailyMapBySource: {
           all: localDailyMapAll,
           desktop: mergedDesktop,
@@ -2814,7 +2819,7 @@ async function collectTokenHistoryAsync(options = {}) {
           legacyUnallocated: mergedLegacyUnallocated
         }
       };
-      safeWriteJsonSync(archivePathV2, v2Payload);
+      const v2Write = safeWriteJsonSync(archivePathV2, v2Payload);
 
       // 同时写回 v1 格式以保持向下完全兼容（仅包含本机用量）
       const v1Payload = {
@@ -2823,7 +2828,10 @@ async function collectTokenHistoryAsync(options = {}) {
         updatedAt: out.updatedAt,
         dailyMap: localDailyMapAll
       };
-      safeWriteJsonSync(archivePathV1, v1Payload);
+      if (!windowsArchive || v2Write.ok) {
+        const v1Write = safeWriteJsonSync(archivePathV1, v1Payload);
+        if (!windowsArchive || v1Write.ok) collectTokenHistoryAsync._lastArchiveSig = archiveSig;
+      }
     }
   } catch {}
 

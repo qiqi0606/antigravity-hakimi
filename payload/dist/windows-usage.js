@@ -66,4 +66,63 @@ function mergeSharedReceipt(local, remote) {
   copyMeasurement(combined, compare(remote,local)>0 ? remote : local);
   return combined;
 }
-module.exports = {total,compare,copyMeasurement,compatibleModels,keyPrefix,remoteKey,mergeSharedReceipt};
+function digest(value) {
+  return require('node:crypto').createHash('sha256').update(value).digest('hex');
+}
+function hasContribution(day, row) {
+  return !!day && day.total >= row.tot && day.input >= row.inp &&
+    day.output >= row.outp && day.cache >= row.cap && day.steps >= 1;
+}
+function deduct(map, row) {
+  const day = map[row.dateKey];
+  if (!hasContribution(day,row)) return;
+  if (day.total === row.tot && day.steps === 1) delete map[row.dateKey];
+  else map[row.dateKey] = {
+    ...day,total:day.total-row.tot,input:day.input-row.inp,
+    output:day.output-row.outp,cache:day.cache-row.cap,steps:day.steps-1
+  };
+}
+
+// Only explicit response IDs can prove that a correction moved between days.
+// The V2 index contains no messages, paths, account names or raw identifiers.
+function desktopArchive(v2, legacyDaily) {
+  const stored = v2.windowsDesktopUsage?.version === 1 ? v2.windowsDesktopUsage : null;
+  const beforeV1 = digest(JSON.stringify(legacyDaily));
+  const desktop = {...v2.dailyMapBySource?.desktop};
+  const all = v2.dailyMapBySource?.all;
+  // If the process stopped after the atomic V2 write, use its committed local
+  // totals only when the older V1 still matches the exact pre-write image.
+  const interrupted = all && stored?.beforeV1 === beforeV1 && digest(JSON.stringify(all)) !== beforeV1;
+  const legacy = {...(interrupted ? all : legacyDaily)};
+  const receipts = Object.create(null);
+  const index = {version:1,beforeV1,receipts};
+  let changed = !stored || !!interrupted;
+  for (const [key,values] of Object.entries(stored?.receipts || {})) {
+    if (!/^[a-f0-9]{64}$/.test(key) || !Array.isArray(values) || values.length !== 4) continue;
+    const [dateKey,inp,outp,cap] = values;
+    if (!/^\d{4}-\d\d-\d\d$/.test(dateKey) ||
+        ![inp,outp,cap].every(n => Number.isSafeInteger(n) && n >= 0)) continue;
+    const tot = inp+outp+cap;
+    if (tot && hasContribution(desktop[dateKey],{inp,outp,cap,tot})) receipts[key] = values;
+  }
+  function select(rec) {
+    if (/transcript\.jsonl#/i.test(rec.eventId)) return rec;
+    const key = digest(rec.eventId);
+    const old = receipts[key];
+    if (old) {
+      const [dateKey,inp,outp,cap] = old;
+      const prior = {dateKey,inp,outp,cap,tot:inp+outp+cap};
+      if (prior.outp > rec.outp || (prior.outp === rec.outp && prior.tot > rec.tot)) return prior;
+      if (dateKey !== rec.dateKey) {
+        // Leave all CLI, anonymous and unassigned legacy contributions alone.
+        deduct(desktop,prior);
+        deduct(legacy,prior);
+      } else if (inp === rec.inp && outp === rec.outp && cap === rec.cap) return rec;
+    }
+    receipts[key] = [rec.dateKey,rec.inp,rec.outp,rec.cap];
+    changed = true;
+    return rec;
+  }
+  return {desktop,legacy,index,select,get changed() {return changed;}};
+}
+module.exports = {total,compare,copyMeasurement,compatibleModels,keyPrefix,remoteKey,mergeSharedReceipt,desktopArchive};

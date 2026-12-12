@@ -454,3 +454,58 @@ test('Windows records exact SSH response IDs separately unless the installation 
     assert.equal(merged.inputTokens,20);
     assert.equal(fs.readFileSync(file,'utf8').includes(late),false);
   });
+
+test('Windows corrects a response across days once and recovers a stale V1 file without consuming unrelated history',
+  {skip:process.platform!=='win32'},async t=>{
+    const root=fs.mkdtempSync(path.join(os.tmpdir(),'跨日 归档 '));
+    t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+    initialize({setPath(){},setAppLogsPath(){},setAppUserModelId(){}},{LOCALAPPDATA:root,USERPROFILE:root});
+    const {agDir,agDesktopDir,agCliDir}=historySources();
+    const v1=path.join(agDir,'token_usage_archive_v1.json');
+    const v2=path.join(agDir,'token_usage_archive_v2.json');
+    const first=new Date(2026,10,30,12),second=new Date(2026,11,1,12);
+    const a=collector.formatLocalDateKey(first),b=collector.formatLocalDateKey(second);
+    const put=(base,date,input_tokens,responseId)=>{
+      const folder=path.join(base,'brain','one');
+      fs.mkdirSync(folder,{recursive:true});
+      const file=path.join(folder,'transcript.jsonl');
+      fs.writeFileSync(file,JSON.stringify({created_at:date.toISOString(),input_tokens,responseId,
+        model:'Gemini 4 Neon (High)',text:'never-archive-this'})+'\n');
+      return file;
+    };
+    // V1 contains a desktop 12, CLI 6 and an old unallocated 5.
+    fs.writeFileSync(v1,JSON.stringify({dailyMap:{[a]:{total:23,input:23,output:0,cache:0,steps:3}}}));
+    put(agDir,first,12,'identified-correction');
+    put(agCliDir,first,6,'cli-receipt');
+    const scan=instance=>instance.collectTokenHistoryAsync({agDir,force:true,userStatus:null});
+    assert.equal((await scan(collector)).summary.grandTotalTokens,23);
+    const priorV1=fs.readFileSync(v1);
+    const newer=put(agDesktopDir,second,20,'identified-correction');
+    const check=async instance=>{
+      const report=await scan(instance);
+      assert.equal(report.summary.grandTotalTokens,31);
+      assert.equal(report.dailyMap[a].total,11);
+      assert.equal(report.dailyMap[b].total,20);
+      assert.equal(report.dailyMapBySource.cli[a].total,6);
+      assert.equal(report.dailyMapBySource.legacyUnallocated[a].total,5);
+      assert.equal(report.dailyMapBySource.desktop[a],undefined);
+      assert.equal(report.dailyMapBySource.desktop[b].total,20);
+      assert.equal(JSON.parse(fs.readFileSync(v1,'utf8')).dailyMap[a].total,11);
+      const index=JSON.parse(fs.readFileSync(v2,'utf8')).windowsDesktopUsage;
+      assert.equal(Object.keys(index.receipts).length,1);
+      assert.ok(!JSON.stringify(index).includes('identified-correction'));
+      assert.ok(!JSON.stringify(index).includes('never-archive-this'));
+    };
+    await check(collector);
+    // Restore exactly the old V1 image to represent interruption between writes.
+    fs.writeFileSync(v1,priorV1);
+    const file=require.resolve('../payload/dist/meter-collector');
+    const original=require.cache[file];
+    t.after(()=>{require.cache[file]=original;});
+    delete require.cache[file];
+    const cold=require(file);
+    await check(cold);
+    await check(cold);
+    fs.renameSync(newer,newer+'.archived');
+    await check(cold);
+  });
