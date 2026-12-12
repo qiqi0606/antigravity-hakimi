@@ -25,3 +25,31 @@ test('ICO directory points to the single 256px PNG frame', () => {
   assert.equal(ico.readUInt32LE(14),png.length);
   assert.deepEqual(ico.subarray(ico.readUInt32LE(18)),png);
 });
+test('managed copy retains the vendor filename, rejects changed trees and preserves unknown files', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const {digest,verify,treeDigest,removeBuild} = require('../windows/deploy');
+  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'中文 安装 '));
+  const id = require('node:crypto').randomUUID();
+  const dir = versionPath(root,id);
+  try {
+    fs.mkdirSync(path.join(dir,'resources'),{recursive:true});
+    const hashes = {};
+    for (const name of ['Antigravity.exe',path.join('resources','app.asar')]) {
+      const file = path.join(dir,name);
+      fs.writeFileSync(file,'fixture');
+      hashes[name] = digest(file);
+    }
+    const data = {marker:'hakimi-windows-x64-v1',id,hashes,tree:treeDigest(dir)};
+    fs.writeFileSync(path.join(dir,'hakimi-build.json'), JSON.stringify(data));
+    assert.equal(verify(root,id).id,id);
+    assert.throws(()=>removeBuild(root,id,{active:id}));
+    const extra = path.join(dir,'personal.txt');
+    fs.writeFileSync(extra,'keep me');
+    assert.throws(()=>removeBuild(root,id,{active:null}));
+    assert.equal(fs.readFileSync(extra,'utf8'),'keep me');
+    fs.unlinkSync(extra);
+    removeBuild(root,id,{active:null});
+    assert.equal(fs.existsSync(dir),false);
+  } finally { fs.rmSync(root,{recursive:true,force:true}); }
+});

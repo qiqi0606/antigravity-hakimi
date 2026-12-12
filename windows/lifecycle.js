@@ -71,6 +71,10 @@ async function run() {
   main('uninstall');
   assert.equal(state().active,null);
   assert.equal(digest(path.join(root,first,'resources','app.asar')),clean.hashes['resources\\app.asar']);
-  console.log('Shortcut removed. Version folders retained.');
+  main('remove-version',second);
+  main('remove-version',first);
+  assert.ok(!fs.existsSync(duplicate));
+  assert.ok(!fs.existsSync(versionPath(root,first)));
+  console.log('Shortcut and managed version directories removed.');
 }
 run().catch(error => {console.error(error.message);process.exitCode=1;});

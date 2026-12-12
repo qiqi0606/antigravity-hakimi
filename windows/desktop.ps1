@@ -24,7 +24,9 @@ $shortcut.Arguments = '--user-data-dir="' + $env:HK_PROFILE + '"'
 $shortcut.IconLocation = $env:HK_ICON + ',0'
 $shortcut.Save()
 if (Test-Path -LiteralPath $link) {
-    [IO.File]::Replace($temp,$link,$null)
+    $backup = Join-Path $desktop ([guid]::NewGuid().ToString() + '.bak')
+    [IO.File]::Replace($temp,$link,$backup)
+    Remove-Item -LiteralPath $backup -ErrorAction SilentlyContinue
 } else {
     [IO.File]::Move($temp,$link)
 }

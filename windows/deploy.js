@@ -66,15 +66,56 @@ function versionPath(root,id) {
   guard(dir);
   return dir;
 }
+function treeDigest(dir) {
+  const hash = createHash('sha256');
+  function visit(base, rel) {
+    for (const name of fs.readdirSync(base).sort()) {
+      if (!rel && name === 'hakimi-build.json') continue;
+      const file = path.join(base,name);
+      const entry = path.join(rel,name);
+      const stat = fs.lstatSync(file);
+      if (stat.isSymbolicLink()) throw Error('Unexpected link in installation');
+      if (stat.isDirectory()) {
+        hash.update(JSON.stringify(['directory',entry]));
+        visit(file,entry);
+      } else if (stat.isFile() && stat.nlink===1) {
+        hash.update(JSON.stringify(['file',entry,digest(file)]));
+      } else throw Error('Unexpected installation entry');
+    }
+  }
+  visit(dir,'');
+  return hash.digest('hex');
+}
+function removeBuild(root,id,state) {
+  if (state.active===id) throw Error('Deactivate the running version first');
+  const dir = versionPath(root,id);
+  if (path.dirname(dir)!==root) throw Error('Unexpected installation path');
+  const info = verify(root,id);
+  if (!info.tree) throw Error('Unrecognized installation');
+  const bin = path.join(dir,exe);
+  const parked = path.join(dir,'.pending-remove-'+randomUUID());
+  // Check for a locked executable before deleting any files.
+  fs.renameSync(bin,parked);
+  fs.renameSync(parked,bin);
+  guard(dir);
+  fs.rmSync(dir,{recursive:true,force:false,maxRetries:3});
+}
 function verify(root,id) {
   const dir = versionPath(root,id);
-  const info = readJson(path.join(dir,'hakimi-build.json'));
+  const meta = path.join(dir,'hakimi-build.json');
+  guard(meta);
+  const info = readJson(meta);
   if (info.id !== id || info.marker !== marker) throw Error('Foreign installation');
   for (const file of [exe,archive]) {
     const target = path.join(dir,file);
-    guard(target);
+    // The copied executable retains its official filename. Validate its managed
+    // parent and reject links before read-only hashing.
+    guard(path.dirname(target));
+    const stat = fs.lstatSync(target);
+    if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink!==1) throw Error('Invalid managed file');
     if (digest(target) !== info.hashes[file]) throw Error('File changed: ' + file);
   }
+  if (info.tree !== treeDigest(dir)) throw Error('Modified installation files');
   return info;
 }
 function stage(root,source) {
@@ -82,11 +123,14 @@ function stage(root,source) {
   const src = fs.realpathSync(source);
   separate(src,root);
   const id = randomUUID();
-  const dir = versionPath(root,id);
+  const destDir = versionPath(root,id);
+  const dir = path.join(root,'.stage-'+id);
+  guard(dir);
   const original = path.join(src,archive);
   checkVendor(path.join(src,exe));
   const before = digest(original);
   fs.mkdirSync(dir);
+  try {
   // Copy ordinary files only, never follow junctions from the source tree.
   function copyTree(from,to) {
     for (const item of fs.readdirSync(from,{withFileTypes:true})) {
@@ -124,10 +168,18 @@ function stage(root,source) {
   if (/^[a-f0-9]{40}$/.test(revision)) fs.writeFileSync(path.join(tools,'windows','commit.txt'),revision);
   const info = { marker,id,version:pkg.version,sourceSha256:before,header:result.sha256,hashes,
     revision, node:process.execPath,nodeHash:digest(process.execPath),created:new Date().toISOString() };
+  info.tree = treeDigest(dir);
   atomic(path.join(dir,'hakimi-build.json'),info);
+  fs.renameSync(dir,destDir);
   return verify(root,id);
+  } finally {
+    if (fs.existsSync(dir) && path.dirname(dir)===root && path.basename(dir)==='.stage-'+id) {
+      guard(dir);
+      fs.rmSync(dir,{recursive:true,force:true,maxRetries:2});
+    }
+  }
 }
-module.exports = { main,checkSignature,guard,separate,versionPath,verify,digest,stage };
+module.exports = { main,treeDigest,removeBuild,checkSignature,guard,separate,versionPath,verify,digest,stage };
 
 function shortcut(root, state) {
   const target = state.active ? path.join(versionPath(root,state.active),exe) : '';
@@ -184,11 +236,18 @@ function main(action,input) {
       if (!fs.existsSync(dest)) fs.writeFileSync(dest,bytes,{flag:'wx'});
       if (digest(dest) + '.ico' !== next.icon) throw Error('Icon changed');
     }
+  } else if (action === 'remove-version') {
+    removeBuild(root,input,old);
+    if (next.previous===input) {
+      next.previous=null;
+      atomic(stateFile,next);
+    }
+    return;
   } else if (action === 'uninstall') {
     if (!old.active) throw Error('No active installation');
     next.previous = old.active;
     next.active = null;
-  } else throw Error('Expected install, stage, activate, rollback, doctor, icon or uninstall');
+  } else throw Error('Expected install, stage, activate, rollback, doctor, icon, remove-version or uninstall');
   if (next.active) verify(root,next.active);
   if (action === 'activate' && next.active === old.active) return;
   shortcut(root,next);
