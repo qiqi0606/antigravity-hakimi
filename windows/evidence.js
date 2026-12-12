@@ -19,6 +19,16 @@ function featureEvidence(features,commands) {
       verified:false,needs:['source-and-behavior-comparison','live-window','independent-review']};
   });
 }
+function desktopEnvironment(env) {
+  const result={};
+  for (const [key,value] of Object.entries(env)) {
+    if (!/^(?:AG_DIR|AG_CLI_DIR|AG_METER_STATE_DIR|ELECTRON_RUN_AS_NODE|NODE_OPTIONS|NODE_PATH)$/i.test(key)) {
+      result[key]=value;
+    }
+  }
+  return result;
+}
+
 // A responsive process or a synthetic Edge page alone cannot qualify the
 // renderer in the installed client. Only the known controls are observed.
 function desktopGate(report) {
@@ -27,9 +37,11 @@ function desktopGate(report) {
   const missing=controls.filter(name=>report?.interactions?.[name]!==true);
   const pair=Array.isArray(windows) && windows.length===2 &&
     windows.every(item=>item.spawned===true && item.responding===true && item.cleanClose===true &&
-      item.closeExitCode===0 && item.isolatedDirectories===true && item.interaction?.available===true);
+      item.closeExitCode===0 && item.isolatedDirectories===true && item.noProfileOverrides===true &&
+      item.preferenceWritten===true && item.interaction?.available===true);
+  if (report?.profileInitiallyAbsent!==true || report?.defaultDataUntouched!==true) missing.push('profileIsolation');
   if (!pair) missing.push('twoObservableWindows');
   if (report?.deploymentComplete!==true) missing.push('deployment');
   return {observed:missing.length===0,missing};
 }
-module.exports={tapCases,featureEvidence,desktopGate};
+module.exports={tapCases,featureEvidence,desktopGate,desktopEnvironment};

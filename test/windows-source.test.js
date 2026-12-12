@@ -17,10 +17,10 @@ function fixture(t) {
     fs.copyFileSync(path.join(base,name),path.join(profile,name));
   }
   const tools=writeManifest(profile,source,branch);
-  const win={spawned:true,responding:true,cleanClose:true,closeExitCode:0,isolatedDirectories:true,interaction:{available:true}};
+  const win={spawned:true,responding:true,cleanClose:true,closeExitCode:0,isolatedDirectories:true,noProfileOverrides:true,preferenceWritten:true,interaction:{available:true}};
   const report={ok:true,commit:source,ref:branch,rendererCurrent:true,
     rendererSha256:tools.sha256['payload/dist/meter-renderer.js'],commands:[{status:'ok',exit:0}],
-    desktop:{revision:source,deploymentComplete:true,windows:[win,win],interactions:{
+    desktop:{revision:source,deploymentComplete:true,profileInitiallyAbsent:true,defaultDataUntouched:true,windows:[win,win],interactions:{
       meter:true,tokens:true,quota:true,defaultUsed:true,panel:true,preferenceSurvivesRestart:true}}};
   const env={GITHUB_SHA:source,GITHUB_REF_NAME:branch,GITHUB_REPOSITORY:repo,HK_PUBLIC:'true',
     GITHUB_RUN_ID:'42',GITHUB_RUN_ATTEMPT:'1',GITHUB_EVENT_NAME:'push',RUNNER_ENVIRONMENT:'github-hosted'};

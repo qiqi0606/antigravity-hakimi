@@ -25,9 +25,10 @@ test('layout and host evidence remain distinct and never imply feature parity',(
 test('window response alone cannot qualify a Windows source update',()=>{
   const {desktopGate}=require('../windows/evidence');
   const observed={spawned:true,responding:true,cleanClose:true,closeExitCode:0,
-    isolatedDirectories:true,interaction:{available:true}};
+    isolatedDirectories:true,noProfileOverrides:true,preferenceWritten:true,interaction:{available:true}};
   const live={meter:true,tokens:true,quota:true,defaultUsed:true,panel:true,preferenceSurvivesRestart:true};
-  const complete={deploymentComplete:true,interactions:live,windows:[observed,observed]};
+  const complete={deploymentComplete:true,profileInitiallyAbsent:true,defaultDataUntouched:true,
+    interactions:live,windows:[observed,observed]};
   assert.equal(desktopGate(complete).observed,true);
   for (const key of Object.keys(live)) {
     const result=desktopGate({...complete,interactions:{...live,[key]:false}});
@@ -35,8 +36,19 @@ test('window response alone cannot qualify a Windows source update',()=>{
     assert.deepEqual(result.missing,[key]);
   }
   for (const broken of [null,{}, {...complete,windows:[]},{...complete,windows:[observed]},
-    {...complete,deploymentComplete:false},{...complete,windows:[observed,{...observed,interaction:{available:false}}]}]) {
+    {...complete,deploymentComplete:false},{...complete,windows:[observed,{...observed,interaction:{available:false}}]},
+    {...complete,profileInitiallyAbsent:false},{...complete,defaultDataUntouched:false},
+    {...complete,windows:[observed,{...observed,preferenceWritten:false}]},
+    {...complete,windows:[{...observed,noProfileOverrides:false},observed]}]) {
     assert.equal(desktopGate(broken).observed,false);
   }
   assert.equal(Object.hasOwn(complete,'authenticated'),false);
+});
+
+test('real desktop launch removes case-insensitive profile overrides from the CI environment',()=>{
+  const env={USERPROFILE:'isolated',LOCALAPPDATA:'local',AG_DIR:'fake',ag_meter_state_dir:'fake2',
+    Ag_Cli_Dir:'fake3',Node_Options:'debug',Electron_Run_As_Node:'1'};
+  const clean=require('../windows/evidence').desktopEnvironment(env);
+  assert.deepEqual(clean,{USERPROFILE:'isolated',LOCALAPPDATA:'local'});
+  assert.equal(env.AG_DIR,'fake');
 });

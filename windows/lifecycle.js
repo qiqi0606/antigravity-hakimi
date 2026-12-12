@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const {main,shortcut,verify,versionPath,guard,digest} = require('./deploy');
 const {readCache} = require('./cache');
 const {observe} = require('./observe');
-const {desktopGate} = require('./evidence');
+const {desktopGate,desktopEnvironment} = require('./evidence');
 const {waitForWindow,waitForExit} = require('./switch');
 const {readState} = require('../payload/dist/windows-state');
 const env = process.env;
@@ -16,6 +16,16 @@ if (process.platform !== 'win32' || env.GITHUB_ACTIONS !== 'true' || env.RUNNER_
 const root = path.join(env.LOCALAPPDATA,'HakimiDesktop');
 const cache = path.join(env.LOCALAPPDATA,'HakimiDownloads');
 const profile=path.join(env.LOCALAPPDATA,'HakimiProfile');
+const defaults=['antigravity','antigravity-cli'].map(name=>path.join(env.USERPROFILE,'.gemini',name));
+function defaultDataAbsent() { return defaults.every(p=>!fs.existsSync(p)); }
+function preferenceWritten(expected) {
+  try {
+    const file=path.join(profile,'antigravity-data','custom_plan_v1.json');
+    const stat=fs.lstatSync(file);
+    if (!stat.isFile() || stat.isSymbolicLink() || stat.size>1024*1024) return false;
+    return JSON.parse(fs.readFileSync(file,'utf8')).uiPreferences?.quotaDisplayMode===expected;
+  } catch { return false; }
+}
 const report={authenticated:false,source:'official-download',crossVersion:false,officialInstalledCoexistence:false,steps:[],windows:[]};
 const logFile=path.resolve('artifacts/verify/ci/lifecycle.json');
 function save() { fs.writeFileSync(logFile,JSON.stringify(report,null,2)); }
@@ -43,8 +53,12 @@ async function launch(id,mode) {
   const sample={mode,spawned:false,responding:false,cleanClose:false,interaction:null};
   report.windows.push(sample);
   save();
-  const proc = spawn(app,['--user-data-dir='+profile,'--force-renderer-accessibility'],{cwd:dir,stdio:'ignore',
-    env:{...env,AG_DIR:path.join(profile,'antigravity-data'),AG_METER_STATE_DIR:path.join(profile,'meter')}});
+  const childEnv=desktopEnvironment(env);
+  sample.noProfileOverrides=!Object.keys(childEnv).some(k=>/^AG_(?:DIR|CLI_DIR|METER_STATE_DIR)$/i.test(k));
+  assert.ok(sample.noProfileOverrides);
+  const proc = spawn(app,['--user-data-dir='+profile,'--force-renderer-accessibility'],{
+    cwd:dir,stdio:'ignore',env:childEnv,
+  });
   const closed = new Promise(resolve=>proc.once('close',resolve));
   await new Promise((resolve,reject)=>{proc.once('spawn',resolve);proc.once('error',reject);});
   sample.spawned=true;
@@ -62,8 +76,11 @@ async function launch(id,mode) {
     sample.interaction=probe(proc.pid,mode);
     save();
     assert.equal(proc.exitCode,null);
-    assert.ok(fs.existsSync(path.join(profile,'meter')) && fs.existsSync(path.join(profile,'antigravity-data')),
-      'Managed profile initialization not observed');
+    for (const dir of [profile,path.join(profile,'meter'),path.join(profile,'antigravity-data')]) {
+      guard(dir);
+      assert.ok(fs.lstatSync(dir).isDirectory() && !path.relative(dir,fs.realpathSync(dir)),
+        'Managed profile initialization not observed');
+    }
     sample.isolatedDirectories=true;
     step('Responsive window and managed directories observed. UI evidence is recorded separately.');
   } finally {
@@ -78,6 +95,9 @@ async function launch(id,mode) {
       if (code!==0) throw Error('No clean close');
       await waitForExit(()=>observe(dir).count===0,{timeout:20000});
       sample.cleanClose=true;
+      sample.preferenceWritten=(mode==='exercise' && sample.interaction?.toggled && preferenceWritten('remaining')) ||
+        (mode==='restore' && sample.interaction?.restored && preferenceWritten('used')) || false;
+      report.defaultDataUntouched=report.defaultDataUntouched && defaultDataAbsent();
     } finally {proc.unref();save();}
   }
   return sample.interaction;
@@ -108,6 +128,10 @@ async function run() {
   activate('activate',first,first);
   const doctor=main('doctor');
   report.doctor={ok:doctor.ok,checks:doctor.checks.map(({id,level})=>({id,level}))};
+  save();
+  report.profileInitiallyAbsent=!fs.existsSync(profile);
+  report.defaultDataUntouched=defaultDataAbsent();
+  assert.ok(report.profileInitiallyAbsent && report.defaultDataUntouched,'Unexpected existing application data');
   save();
   let one={},two={};
   for (let index=0;index<2;index++) {
@@ -151,6 +175,7 @@ async function run() {
   for (const id of [next,first]) assert.ok(!fs.existsSync(versionPath(root,id)));
   if (!report.windowFailure) assert.ok(fs.existsSync(profile));
   step('Both managed versions removed. Isolated profile and verified source preserved.');
+  report.defaultDataUntouched=report.defaultDataUntouched && defaultDataAbsent();
   report.deploymentComplete=!report.windowFailure && doctor.ok;
   report.rendererGate=desktopGate(report);
   report.lifecycleComplete=report.rendererGate.observed;
