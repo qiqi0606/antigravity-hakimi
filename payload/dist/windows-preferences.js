@@ -1,0 +1,101 @@
+'use strict';
+
+// Only project the fields owned by the UI. Never forward the original IPC
+// object to a collector. Its non-UI callers also accept paths and accounts.
+const record = value => value && typeof value === 'object' && !Array.isArray(value);
+const text = value => typeof value === 'string' && value.length <= 1024;
+const scalar = value => typeof value === 'number' && Number.isFinite(value);
+function strings(source, names) {
+  const result = {};
+  for (const field of names) if (text(source?.[field])) result[field] = source[field];
+  return result;
+}
+
+function uiProjection(raw, remote = false) {
+  const ui = {};
+  if (!record(raw)) return ui;
+  const bools = ['quotaShow5h','quotaMinimized','showArchiveButton','showPinButton'];
+  if (!remote) bools.push('quotaLocalShareEnabled','officialOnlyUpgradeNotice');
+  for (const key of bools) if (typeof raw[key] === 'boolean') ui[key] = raw[key];
+  for (const [key, values] of Object.entries({
+    panelLanguage:['zh-CN','zh-TW','en'],
+    savedHeatView:['daily','weekly','monthly','yearly','cum'],
+    quotaDisplayMode:['used','remaining']
+  })) if (values.includes(raw[key])) ui[key] = raw[key];
+  if (Array.isArray(raw.hiddenModels) && raw.hiddenModels.every(text)) {
+    ui.hiddenModels = [...new Set(raw.hiddenModels)];
+  }
+  const shortcuts = raw.modelShortcuts;
+  if (record(shortcuts) && record(shortcuts.actions) && Array.isArray(shortcuts.presets)) {
+    ui.modelShortcuts = {
+      actions:strings(shortcuts.actions,['effortUp','effortDown','effortCycle','modelNext','modelPrev']),
+      presets:shortcuts.presets.filter(record).slice(0,20).map(p =>
+        strings(p,['id','modelKey','modelLabel','effortKey','effortLabel','shortcut']))
+    };
+  }
+  return ui;
+}
+
+function settingsSnapshot(read, remote) {
+  const result = read();
+  if (!result?.ok) return {ok:false,error:'无法读取界面设置'};
+  const uiPreferences = uiProjection(result.uiPreferences,remote);
+  return {
+    ok:true, uiPreferences,
+    savedHeatView:uiPreferences.savedHeatView,
+    panelLanguage:uiPreferences.panelLanguage || 'zh-CN',
+    updatedAt:typeof result.updatedAt === 'string' ? result.updatedAt : '',
+    recoveredFromCorruption:Boolean(result.recoveredFromCorruption)
+  };
+}
+
+function saveSettings(write, input, remote) {
+  const uiPreferences = uiProjection(input?.uiPreferences,remote);
+  const top = uiProjection(strings(input,['panelLanguage','savedHeatView']),remote);
+  Object.assign(uiPreferences,top);
+  if (!Object.keys(uiPreferences).length) return {ok:false,error:'无有效界面设置'};
+  const result = write({uiPreferences},{uiOnly:true});
+  if (!result?.ok) return {ok:false,error:'界面设置保存失败'};
+  return {ok:true,uiPreferences:uiProjection(result.uiPreferences || uiPreferences,remote)};
+}
+
+function groupName(key) {
+  if (!text(key) || !key.trim() || Object.hasOwn(Object.prototype,key.trim().toLowerCase()) ||
+      ['constructor','prototype','__proto__'].includes(key.trim().toLowerCase())) {
+    throw Error('无效配额池标识');
+  }
+  return key.trim();
+}
+
+function quotaInput(raw) {
+  const out = {};
+  if (!record(raw)) throw Error('无效周期配置');
+  if (raw.groupKey != null) out.groupKey = groupName(raw.groupKey);
+  if (raw.clearReference === true) out.clearReference = true;
+  if (raw.actualPct != null) {
+    if (!scalar(raw.actualPct)) throw Error('无效校准百分比');
+    out.actualPct = raw.actualPct;
+  }
+  if (raw.weights != null) {
+    if (!record(raw.weights)) throw Error('无效权重');
+    out.weights = {};
+    for (const key of ['input','output','cacheRead']) {
+      if (!Object.hasOwn(raw.weights,key)) continue;
+      if (!scalar(raw.weights[key])) throw Error('无效权重');
+      out.weights[key] = raw.weights[key];
+    }
+  }
+  if (raw.groups != null) {
+    if (!record(raw.groups)) throw Error('无效配额池');
+    out.groups = {};
+    for (const [key,config] of Object.entries(raw.groups)) {
+      const name = groupName(key);
+      const value = config?.warnThresholdPct;
+      if (value !== null && !scalar(value)) throw Error('无效预警百分比');
+      out.groups[name] = {warnThresholdPct:value};
+    }
+  }
+  return out;
+}
+
+module.exports = {uiProjection,settingsSnapshot,saveSettings,quotaInput};

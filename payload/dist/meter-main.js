@@ -93,7 +93,9 @@ function getMeterSource(options = {}) {
     const bundle = getCachedMeterBundle();
     let bootstrap = '';
     try {
-      const settingsSnap = getPluginSettings();
+      const settingsSnap = process.platform === 'win32'
+        ? require('./windows-preferences').settingsSnapshot(getPluginSettings, Boolean(options?.remote))
+        : getPluginSettings();
       if (settingsSnap && settingsSnap.ok) {
         bootstrap += `window.__AGContextMeterSettings = ${JSON.stringify(settingsSnap)};\n`;
       }
@@ -347,14 +349,22 @@ function registerIpcOnce() {
   ipcMain.handle('context-meter:get-settings', async (event, options) => {
     const url = isLocalMainFrameSender(event);
     if (!url) throw new Error('仅允许本机主聊天窗口');
-    try { return getPluginSettings(options || {}); }
+    try {
+      if (process.platform === 'win32') return require('./windows-preferences')
+        .settingsSnapshot(getPluginSettings, Boolean(getRemoteBackendForSender(event.sender)));
+      return getPluginSettings(options || {});
+    }
     catch (e) { return { ok: false, error: e.message }; }
   });
 
   ipcMain.handle('context-meter:save-settings', async (event, payload) => {
     const url = isLocalMainFrameSender(event);
     if (!url) throw new Error('仅允许本机主聊天窗口');
-    try { return savePluginSettings(payload || {}); }
+    try {
+      if (process.platform === 'win32') return require('./windows-preferences')
+        .saveSettings(savePluginSettings, payload, Boolean(getRemoteBackendForSender(event.sender)));
+      return savePluginSettings(payload || {});
+    }
     catch (e) { return { ok: false, error: e.message }; }
   });
 
@@ -1590,7 +1600,7 @@ async function resolveRemoteStatusForHost(event, remote, url, deps = {}, options
     ? deps.getCachedRemoteHostUserStatus
     : getCachedRemoteHostUserStatus;
   const cached = getCachedStatus(hostId);
-  if (cached && typeof cached.email === 'string' && cached.email.trim()) {
+  if (!options.requireLive && cached && typeof cached.email === 'string' && cached.email.trim()) {
     return cached;
   }
   const now = typeof deps.now === 'function' ? deps.now() : Date.now();
@@ -1619,6 +1629,7 @@ async function resolveRemoteStatusForHost(event, remote, url, deps = {}, options
       remoteHostId: hostId,
       remoteLabel: remote.label || sessionInfo.label || hostId,
       requestFn: requester.call,
+      ...(options.requireLive ? { force:true, requireLive:true } : {}),
     });
     if (fetched && typeof fetched.email === 'string' && fetched.email.trim()) {
       remoteEmailLookupFailedAt.delete(hostId);
@@ -1758,14 +1769,17 @@ async function invokeScopedQuotaCycleMutation(event, payload, deps, defaultFn) {
   try {
     const remote = getRemote(event?.sender);
     if (remote) {
-      const remoteStatus = await resolveRemoteStatusForHost(event, remote, url, deps);
+      const remoteStatus = await resolveRemoteStatusForHost(event, remote, url, deps,
+        { requireLive: (deps.platform || process.platform) === 'win32' });
       if (!remoteStatus || typeof remoteStatus.email !== 'string' || !remoteStatus.email.trim()) {
         return { ok: false, error: '当前 SSH 远端未识别到已登录账号' };
       }
       const remoteEmail = remoteStatus.email.trim().toLowerCase();
       const remoteTier = remoteStatus.tierName || null;
       const remoteGroups = Array.isArray(remoteStatus.modelQuotaGroups) ? remoteStatus.modelQuotaGroups : [];
-      const safePayload = payload && typeof payload === 'object' ? { ...payload } : {};
+      const safePayload = (deps.platform || process.platform) === 'win32'
+        ? require('./windows-preferences').quotaInput(payload)
+        : (payload && typeof payload === 'object' ? { ...payload } : {});
       delete safePayload.agDir;
       safePayload.accountEmail = remoteEmail;
       safePayload.tierName = remoteTier;
@@ -1779,6 +1793,20 @@ async function invokeScopedQuotaCycleMutation(event, payload, deps, defaultFn) {
         quotaGroups: remoteGroups,
       };
       return defaultFn(safePayload, remoteOpts);
+    }
+    if ((deps.platform || process.platform) === 'win32') {
+      const filtered = require('./windows-preferences').quotaInput(payload);
+      const status = await (deps.fetchUserStatusFromHost || fetchUserStatusFromHost)({ force:true, requireLive:true });
+      const email = typeof status?.email === 'string' ? status.email.trim().toLowerCase() : '';
+      if (!email) return {ok:false,error:'当前未识别到已登录账号'};
+      if (payload?.accountEmail && String(payload.accountEmail).trim().toLowerCase() !== email) {
+        return {ok:false,error:'账号已变更，请先刷新额度'};
+      }
+      const scope = {
+        isRemoteScope:false, accountEmail:email, tierName:status.tierName || null,
+        quotaGroups:Array.isArray(status.modelQuotaGroups) ? status.modelQuotaGroups : []
+      };
+      return defaultFn({...filtered,...scope},{...(deps.collectorOptions || {}),...scope});
     }
     const safeLocal = payload && typeof payload === 'object' ? payload : {};
     return deps.collectorOptions ? defaultFn(safeLocal, deps.collectorOptions) : defaultFn(safeLocal);

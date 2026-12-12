@@ -625,6 +625,9 @@ test('meter-main IPC handlers enforce local main frame and scope Remote SSH send
     isLocalMainFrameSender: allowLocal,
     getRemoteBackendForSender: isSsh,
     getCachedRemoteHostUserStatus: () => remoteStatus,
+    getRemoteSession: () => ({csrfToken:'fixture'}),
+    createRemoteSessionRequester: () => ({call:async () => ({})}),
+    fetchUserStatusFromHost: async () => remoteStatus,
     saveQuotaCycleConfig: (p, opts) => { sshCapturedPayload = p; sshCapturedOpts = opts; return { ok: true }; },
     resetQuotaCycleManual: (p, opts) => { sshCapturedPayload = p; sshCapturedOpts = opts; return { ok: true }; },
     calibrateQuotaCycleGroup: (p, opts) => { sshCapturedPayload = p; sshCapturedOpts = opts; return { ok: true }; },
@@ -658,6 +661,7 @@ test('meter-main IPC handlers enforce local main frame and scope Remote SSH send
     {
       isLocalMainFrameSender: allowLocal,
       getRemoteBackendForSender: notSsh,
+      fetchUserStatusFromHost: async () => ({email:'agent@example.invalid'}),
       saveQuotaCycleConfig: (p) => { calledWith = p; return { ok: true }; },
     }
   );

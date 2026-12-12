@@ -932,6 +932,11 @@ function savePluginSettings(payload = {}, options = {}) {
     return { ok: false, error: writeRes.error || '配置落盘失败' };
   }
 
+  if (options?.uiOnly === true) {
+    if (!targetDir && cachedTokenHistory) cachedTokenHistory.uiPreferences = settings.uiPreferences;
+    return { ok:true, uiPreferences:settings.uiPreferences };
+  }
+
   const activeCustom = resolveAccountCustomPlan(settings, key === 'default' ? null : key);
   const baseLive = cachedTokenHistory?.rawPlanStatus || cachedTokenHistory?.planStatus || null;
   const effectivePlanStatus = resolveEffectivePlanStatus(baseLive, activeCustom, {
@@ -1148,7 +1153,7 @@ async function fetchUserStatusFromHost(options = {}) {
     const cacheKey = normalizeQuotaHostKey(options.remoteHostId || 'ssh');
     const cached = remoteHostUserStatusCache.get(cacheKey);
     const shouldForceQuota = consumePendingQuotaForceRefresh(cacheKey, now);
-    if (!options.force && !shouldForceQuota && cached && now - cached.at < 60000) {
+    if (!options.requireLive && !options.force && !shouldForceQuota && cached && now - cached.at < 60000) {
       return cached.data;
     }
     try {
@@ -1163,11 +1168,11 @@ async function fetchUserStatusFromHost(options = {}) {
       }
       return parsed;
     } catch {
-      return cached?.data || null;
+      return options.requireLive ? null : (cached?.data || null);
     }
   }
   const shouldForceQuota = !options.agDir && consumePendingQuotaForceRefresh('local', now);
-  if (!options.agDir && !options.force && !shouldForceQuota && cachedHostUserStatus && now - cachedHostUserStatusAt < 60000) {
+  if (!options.agDir && !options.requireLive && !options.force && !shouldForceQuota && cachedHostUserStatus && now - cachedHostUserStatusAt < 60000) {
     return cachedHostUserStatus;
   }
   try {
@@ -1188,7 +1193,7 @@ async function fetchUserStatusFromHost(options = {}) {
     }
     return parsed;
   } catch {
-    return cachedHostUserStatus || null;
+    return options.requireLive ? null : (cachedHostUserStatus || null);
   }
 }
 
