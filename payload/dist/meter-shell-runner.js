@@ -252,23 +252,7 @@ function resolveLoginShell(options = {}) {
   const env = options.env || process.env;
   const fsImpl = options.fs || fs;
   const platform = options.platform || process.platform;
-  if (platform === 'win32') {
-    const system = path.win32.join(env.SystemRoot || 'C:\\Windows', 'System32');
-    const lang = String(options.language || '').toLowerCase();
-    if (['cmd','bat','dos'].includes(lang)) {
-      return { shell: path.win32.join(system, 'cmd.exe'), argsFor: cmd =>
-        ['/d', options.external ? '/k' : '/c', 'chcp 65001 >nul & ' + cmd] };
-    }
-    if (['sh','bash','zsh'].includes(lang)) {
-      const roots = [env.ProgramFiles, env.LOCALAPPDATA && path.win32.join(env.LOCALAPPDATA, 'Programs')].filter(Boolean);
-      const shell = roots.map(root => path.win32.join(root, 'Git', 'bin', 'bash.exe')).find(p => fsImpl.existsSync(p));
-      if (!shell || lang === 'zsh') throw new Error('该代码块需要匹配的 Shell。仅支持已安装的 Git Bash 或 PowerShell');
-      return { shell, argsFor: cmd => ['-lc', options.external ? cmd + '\nexec bash -i' : cmd] };
-    }
-    const shell = path.win32.join(system, 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-    return { shell, argsFor: cmd => ['-NoLogo', '-NoProfile', ...(options.external ? ['-NoExit'] : []),
-      '-Command', '[Console]::OutputEncoding = $OutputEncoding = [Text.UTF8Encoding]::new($false);\n' + cmd] };
-  }
+  if (platform === 'win32') return require('./windows-shell').select(options);
   const preferred = [env.SHELL, '/bin/zsh', '/bin/bash', '/bin/sh'].filter(Boolean);
   for (const cand of preferred) {
     const base = path.basename(cand);
@@ -285,8 +269,9 @@ function resolveLoginShell(options = {}) {
 
 function buildCleanChildEnv(options = {}) {
   const baseEnv = { ...(options.env || process.env) };
-  for (const k of STRIPPED_ELECTRON_ENV_KEYS) {
-    delete baseEnv[k];
+  for (const k of Object.keys(baseEnv)) {
+    const name = (options.platform || process.platform) === 'win32' ? k.toUpperCase() : k;
+    if (STRIPPED_ELECTRON_ENV_KEYS.includes(name)) delete baseEnv[k];
   }
   if (!baseEnv.LANG) baseEnv.LANG = 'en_US.UTF-8';
   baseEnv.TERM = 'xterm-256color';
@@ -310,16 +295,24 @@ function buildCleanChildEnv(options = {}) {
 function launchInExternalTerminal(command, cwd, options = {}) {
   const platform = options.platform || process.platform;
   if (platform === 'win32') {
+    let plan;
     try {
-      const { shell, argsFor } = resolveLoginShell({ ...options, external: true });
-      const child = (options.spawn || spawn)(shell, argsFor(command), {
-        cwd, env: buildCleanChildEnv(options), detached: true, stdio: 'ignore', shell: false, windowsHide: false,
+      plan = require('./windows-shell').prepare(command,cwd,buildCleanChildEnv(options),{...options,external:true});
+      const child = (options.spawn || spawn)(plan.shell, plan.args, {
+        cwd, env: plan.env, detached: true, stdio: 'ignore', shell: false, windowsHide: false, ...plan.shellOptions,
       });
-      child.once?.('error', () => {});
+      child.once?.('error', plan.cleanup);
+      child.once?.('close', plan.cleanup);
       child.unref?.();
-      if (!child.pid) return { ok: false, error: '独立终端启动失败' };
+      if (!child.pid) {
+        plan.cleanup();
+        return { ok: false, error: '独立终端启动失败' };
+      }
       return { ok: true, mode: 'terminal' };
-    } catch (err) { return { ok: false, error: err.message }; }
+    } catch (err) {
+      plan?.cleanup();
+      return { ok: false, error: err.message };
+    }
   }
   if (platform !== 'darwin') {
     return { ok: false, error: '当前平台暂不支持独立终端启动，请使用内嵌运行模式' };
@@ -428,17 +421,26 @@ function startCodeBlockRun(payload = {}, options = {}) {
   const spawnImpl = options.spawn || spawn;
   const maxOutputBytes = Number(options.maxOutputBytes) > 0 ? Number(options.maxOutputBytes) : MAX_OUTPUT_BYTES;
   const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : DEFAULT_TIMEOUT_MS;
-  let child;
+  let child, plan;
+  const windows = (options.platform || process.platform) === 'win32';
   try {
-    const { shell, argsFor } = resolveLoginShell(options);
-    child = spawnImpl(shell, argsFor(command), {
+    const env = buildCleanChildEnv(options);
+    if (windows) plan = require('./windows-shell').prepare(command,cwd,env,options);
+    else {
+      const {shell,argsFor} = resolveLoginShell(options);
+      plan = {shell,args:argsFor(command),env};
+    }
+    child = spawnImpl(plan.shell, plan.args, {
       cwd,
-      env: buildCleanChildEnv(options),
-      detached: (options.platform || process.platform) !== 'win32',
+      env: plan.env,
+      detached: !windows,
       windowsHide: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      shell: false,
+      stdio: [plan.input ? 'pipe' : 'ignore', 'pipe', 'pipe'],
+      ...plan.shellOptions,
     });
   } catch (err) {
+    plan?.cleanup?.();
     return { ok: false, error: err?.message || String(err) };
   }
 
@@ -522,6 +524,7 @@ function startCodeBlockRun(payload = {}, options = {}) {
     }
     flushPending();
     activeRuns.delete(runId);
+    plan.cleanup?.();
     try {
       emit({
         runId,
@@ -549,8 +552,17 @@ function startCodeBlockRun(payload = {}, options = {}) {
     finalize({ exitCode: null, signal: null, error: err?.message || String(err) });
   });
   child.on('close', (code, signal) => {
-    finalize({ exitCode: code, signal });
+    finalize({ exitCode: code, signal, error: entry.inputError });
   });
+  if (plan.input) {
+    const input = plan.input;
+    delete plan.input;
+    const failed = () => { entry.inputError = '无法将完整命令传入终端'; };
+    if (child.stdin) {
+      child.stdin.once('error', failed);
+      child.stdin.end(input);
+    } else failed();
+  }
 
   entry.timeoutTimer = setTimeout(() => {
     if (entry.finished) return;

@@ -34,3 +34,9 @@ CI 工具根目录包含 windows/toolset.json，记录提交、分支和所需�
 | zerofancy/antigravity-hakimi | 7bb12b2088ed603f65d21023d8cf7e8569660cc8 | x64 Windows 清单与两阶段解包 |
 | zhangga/antigravity-hakimi | ac5bf607055f794212216f04578073101da7142a | Windows 文件占用限制 |
 | LittleQxy/antigravity-hakimi-windows | f7d00850c0e8a30ac9f098b931ddcebb459cb512 | 未核实可用许可，未引入代码 |
+
+## 本机代码块
+
+Windows PowerShell 用于 PowerShell 与通用终端代码块。标为 pwsh 的代码需要 PowerShell 7，bash 与 sh 使用已安装的 Git Bash。不会将找不到的解释器静默改成另一种语言。CMD 拒绝 UNC 工作目录及超过 8191 字符的单行。内嵌运行的长 PowerShell 或 Bash 代码从标准输入读取，其他程序的参数仍受各自 Windows 限制。
+
+需要批处理文件或超长外部脚本时，在本次运行的独立临时目录写入所选代码，遵循系统脚本执行策略。进程结束时只清理未修改的脚本，异常退出、宿主比独立终端先退出或文件占用时可能保留。请勿从聊天中运行含凭据或未经检查的命令。SSH 窗口不在本机运行代码块。

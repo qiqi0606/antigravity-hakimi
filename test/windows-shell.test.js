@@ -69,3 +69,100 @@ test('inline truncation never slices a multibyte character and exit is emitted o
   assert.equal(events.at(-1).truncated,true);
   assert.equal(events.at(-1).exitCode,0);
 });
+
+test('Windows long commands avoid argv truncation and preserve shell selection',()=>{
+  const {prepare,select}=require('../payload/dist/windows-shell');
+  const env={SystemRoot:'C:\\Windows',ProgramFiles:'C:\\Program Files',Node_Options:'do not forward',PaTh:'keep'};
+  const missing={env,fs:{existsSync:()=>false}};
+  const installed={env,fs:{existsSync:()=>true}};
+  assert.throws(()=>select({...missing,language:'pwsh'}),/PowerShell 7/);
+  assert.throws(()=>select({...missing,language:'zsh'}),/zsh/);
+  assert.match(select({...installed,language:'pwsh'}).shell,/\\7\\pwsh.exe$/);
+  assert.deepEqual(runner.buildCleanChildEnv({env,platform:'win32'}).PaTh,'keep');
+  assert.equal(runner.buildCleanChildEnv({env,platform:'win32'}).Node_Options,undefined);
+  const text='#'+'x'.repeat(40000)+'\nWrite-Output "结尾"';
+  for (const language of ['powershell','pwsh','bash','sh']) {
+    const plan=prepare(text,'C:\\工作区',env,{...installed,language});
+    assert.equal(plan.input.toString('utf8'),text);
+    assert.ok(plan.args.join(' ').length<1024);
+  }
+  const cmd={...installed,language:'cmd'};
+  assert.throws(()=>prepare('x'.repeat(8192),'C:\\work',env,cmd),/8191/);
+  assert.throws(()=>prepare('echo ok','\\\\host\\share',env,cmd),/UNC/);
+  assert.throws(()=>prepare('x\0other','C:\\work',env,cmd),/空字符/);
+  const tooLong=runner.startCodeBlockRun({command:'中'.repeat(21846)},{platform:'win32',spawn(){assert.fail();}});
+  assert.equal(tooLong.ok,false);
+  assert.match(tooLong.error,/64KB/);
+});
+test('multiline batch scripts use a single owned temporary file, preserving edits and sibling files',()=>{
+  const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+  const {prepare}=require('../payload/dist/windows-shell');
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'批处理 目录-'));
+  try {
+    const create=()=>prepare('echo first\necho second',root,{}, {language:'bat',tmpDir:root});
+    const first=create(),second=create();
+    const file=first.env.HAKIMI_BATCH_FILE,other=second.env.HAKIMI_BATCH_FILE;
+    assert.notEqual(file,other);
+    assert.equal(first.args.includes(file),false);
+    assert.equal(first.shellOptions.windowsVerbatimArguments,true);
+    assert.match(fs.readFileSync(file,'utf8'),/echo first\r\necho second/);
+    fs.writeFileSync(other,'user change');
+    first.cleanup();
+    first.cleanup();
+    second.cleanup();
+    assert.equal(fs.existsSync(file),false);
+    assert.equal(fs.readFileSync(other,'utf8'),'user change');
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+});
+test('Windows executes an exact 64 KiB inline PowerShell block and multiline batch in a Chinese cwd',
+  {skip:process.platform!=='win32',timeout:40000},async()=>{
+    const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+    const root=fs.mkdtempSync(path.join(os.tmpdir(),'终端 空格-'));
+    const run=(language,command)=>new Promise((resolve,reject)=>{
+      let out='';
+      const start=runner.startCodeBlockRun({language,command,mode:'inline'},{cwd:root,tmpDir:root,emit(e){
+        if(e.type==='chunk') out+=e.text;
+        if(e.type==='exit') resolve({...e,out});
+      }});
+      if(!start.ok) reject(Error(start.error));
+    });
+    try {
+      const end="\nWrite-Output '结束' \nWrite-Output (Get-Location).Path\n";
+      const body='#'+'x'.repeat(65535-Buffer.byteLength(end))+end;
+      assert.equal(Buffer.byteLength(body),65536);
+      const ps=await run('ps1',body);
+      assert.equal(ps.exitCode,0);
+      assert.match(ps.out,/结束/);
+      assert.ok(ps.out.includes(root));
+      const cmd=await run('batch','echo first\necho second\nexit /b 7');
+      assert.equal(cmd.exitCode,7);
+      assert.match(cmd.out,/first[\r\n]+second/);
+      assert.deepEqual(fs.readdirSync(root),[]);
+    } finally {fs.rmSync(root,{recursive:true,force:true});}
+  });
+test('window owner, active task limit and timeout status are isolated',async()=>{
+  const {EventEmitter}=require('node:events');
+  const events=[],children=[];
+  const start=(ownerKey,timeoutMs=5000)=>runner.startCodeBlockRun({command:'echo fixture'},{
+    platform:'win32',ownerKey,timeoutMs,emit:e=>events.push(e),spawn(){
+      const fake=new EventEmitter();
+      children.push(fake);
+      return fake;
+    }
+  });
+  try {
+    const one=start('one',20);
+    assert.equal(runner.stopCodeBlockRun(one.runId,{ownerKey:'other'}).ok,false);
+    for (let i=1;i<8;i++) assert.equal(start('one').ok,true);
+    assert.equal(start('one').ok,false);
+    assert.equal(start('other').ok,true);
+    await new Promise(resolve=>setTimeout(resolve,60));
+    children[0].emit('close',1);
+    assert.equal(events.at(-1).timedOut,true);
+    assert.equal(events.at(-1).stopped,false);
+    assert.equal(runner.stopAllRunsForOwner('one'),7);
+    for (const child of children.slice(1)) child.emit('close',0);
+    assert.equal(events.filter(e=>e.stopped).length,7);
+    assert.equal(events.at(-1).stopped,false);
+  } finally {for(const child of children)child.emit('close',0);}
+});

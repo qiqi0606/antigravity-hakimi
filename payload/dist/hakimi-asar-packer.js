@@ -64,6 +64,7 @@ const PAYLOAD_FILES = [
   'windows-tabs.js',
   'windows-icon.js',
   'windows-image.js',
+  'windows-shell.js',
   'windows-feed.js',
   'windows-profile.js',
   'windows-state.js',

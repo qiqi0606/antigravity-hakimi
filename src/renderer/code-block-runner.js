@@ -21,7 +21,7 @@
     'c', 'h', 'cpp', 'cc', 'cxx', 'hpp', 'cs', 'csharp', 'rb', 'ruby', 'php', 'perl',
     'lua', 'r', 'dart', 'scala', 'elixir', 'erlang', 'haskell', 'zig', 'proto', 'protobuf',
     'dockerfile', 'docker', 'makefile', 'cmake', 'gradle', 'groovy', 'mermaid', 'csv', 'tsv',
-    'powershell', 'ps1', 'pwsh', 'bat', 'cmd', 'dos'
+    'powershell', 'ps1', 'pwsh', 'bat', 'cmd', 'dos', 'batch'
   ]);
   const CODE_RUN_EXCLUDED_SEL = [
     '#ag-context-meter',
@@ -296,8 +296,8 @@
 
   function isShellLanguage(lang) {
     const norm = normalizeCodeLangToken(lang);
-    if (typeof navigator !== 'undefined' && /Win/i.test(navigator.platform) &&
-        ['powershell','ps1','pwsh','bat','cmd','dos'].includes(norm)) return true;
+    if (typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform) &&
+        ['powershell','ps1','pwsh','bat','cmd','dos','batch'].includes(norm)) return true;
     return Boolean(norm && CODE_RUN_SHELL_LANGS.has(norm));
   }
 
