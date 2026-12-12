@@ -176,7 +176,7 @@ function stage(root,source,toolRoot=path.resolve(__dirname,'..'),expected={}) {
     }
   }
 }
-module.exports = { main,shortcut,commitShortcut,treeDigest,removeBuild,checkSignature,guard,separate,versionPath,verify,verifyForActivation,digest,stage };
+module.exports = { main,recoverSwitch,shortcut,commitShortcut,treeDigest,removeBuild,checkSignature,guard,separate,versionPath,verify,verifyForActivation,digest,stage };
 
 function shortcut(root, record,verifyOnly=false) {
   const desktop = powershell("[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); [Environment]::GetFolderPath('DesktopDirectory')",{});
@@ -207,6 +207,36 @@ function commitShortcut(root,before,after,expectedIdentity,{apply=shortcut,check
     apply(base,record);
   });
 }
+// Explicit recovery under the writer lock. Never infer a successful launch
+// from the active shortcut or PID disappearance alone.
+function recoverSwitch(root,{observe=require('./observe').observe,apply=shortcut,check=verifyForActivation,
+    alive=state.alive}={}) {
+  const row=state.readSwitch(root);
+  if (!row?.before) return false; // Legacy reservations retain their existing recovery rules.
+  if (alive(row.pid)) throw Error('安装版本正在切换，请稍后再试');
+  for (const id of [row.from,row.to]) {
+    if (observe(versionPath(root,id)).count!==0) throw Error('请先正常退出切换涉及的客户端');
+  }
+  const current=state.readState(root);
+  if (current.active!==row.from && current.active!==row.to) throw Error('Switch state changed');
+  if (current.active===row.to) state.switchTarget(row,current,row.from);
+  else state.switchTarget(row,current,row.to);
+  state.recover(root,(base,record)=>{
+    if (record.active) check(base,record.active);
+    apply(base,record);
+  });
+  if (!publication.finishSwitch(root,row)) {
+    const previous=state.switchTarget(row,current,row.from);
+    commitShortcut(root,current,previous,row.originIdentity || undefined,{apply,check});
+    state.atomic(path.join(root,'switch-result.json'),{
+      marker,operation:row.operation,from:row.from,to:row.to,ok:false,reason:'launch',
+      recovery:'restored',at:new Date().toISOString(),
+    });
+  }
+  fs.unlinkSync(state.switchFile(root));
+  return true;
+}
+
 function main(action,input,options={}) {
   if (process.platform !== 'win32' || process.arch !== 'x64') throw Error('Windows x64 required');
   const root = path.join(process.env.LOCALAPPDATA,'HakimiDesktop');
@@ -237,6 +267,7 @@ function main(action,input,options={}) {
     }
   }
   return state.withLock(root,()=>{
+    const resumed=action==='recover' && recoverSwitch(root);
     const operation=state.checkSwitch(root,options.switchId);
     if (operation && (action!=='activate' || ![operation.from,operation.to].includes(input))) {
       throw Error('Unexpected switch action');
@@ -259,7 +290,7 @@ function main(action,input,options={}) {
     const staged=pending ? finishPublication(root) : null;
     if (action==='recover') {
       const cleanup=publication.reclaim(root,removeBuild);
-      const result={recovered:recovered || !!staged,staged:staged?.id || null,cleanup};
+      const result={recovered:resumed || recovered || !!staged,staged:staged?.id || null,cleanup};
       console.log(JSON.stringify(result));
       return result;
     }
@@ -271,11 +302,11 @@ function main(action,input,options={}) {
     }
     if (!operation && old.active && ['install','activate','rollback','uninstall'].includes(action) &&
         require('./observe').observe(versionPath(root,old.active)).count!==0) throw Error('请先正常退出当前客户端');
-    return mutate(root,action,input,installing,old,options);
+    return mutate(root,action,input,installing,old,options,operation);
   });
 }
-function mutate(root,action,input,installing,old,options) {
-  const next = {...old};
+function mutate(root,action,input,installing,old,options,operation) {
+  let next = {...old};
   if (installing) {
     const info = stage(root,input,options.toolRoot,options);
     const {node, ...summary} = info;
@@ -283,6 +314,8 @@ function mutate(root,action,input,installing,old,options) {
     if (action === 'stage') return summary;
     next.active = info.id;
     next.previous = old.active;
+  } else if (operation) {
+    next=state.switchTarget(operation,old,input);
   } else if (action === 'rollback' || action === 'activate') {
     next.active = action === 'rollback' ? old.previous : input;
     if (!next.active) throw Error('No selected version');
@@ -310,7 +343,7 @@ function mutate(root,action,input,installing,old,options) {
     verifyForActivation(root,next.active,options.expectedIdentity);
     return;
   }
-  if (old.active!==next.active) next.operation=options.switchId || randomUUID();
+  if (!operation && old.active!==next.active) next.operation=randomUUID();
   const committed=commitShortcut(root,old,next,options.expectedIdentity);
   if (committed.cleanupPending) console.warn('Activation confirmed. Retry journal cleanup with recover.');
   if (old.active!==next.active) {

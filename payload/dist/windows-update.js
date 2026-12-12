@@ -53,6 +53,12 @@ function switchResult({root,info}) {
         !records.uuid.test(result.from) || !records.uuid.test(result.to) ||
         ![true,false,null].includes(result.ok) ||
         !['switching','ready','preflight','handshake','exit_timeout','activate','launch','early_exit','no_window'].includes(result.reason)) return null;
+    if (result.ok===null && typeof result.operation==='string' && records.uuid.test(result.operation)) {
+      const owner=records.readSwitch(root);
+      if (!owner || owner.operation!==result.operation || !records.alive(owner.pid)) {
+        return {ok:false,reason:'launch',recovery:info.id===result.from ? 'unchanged' : 'manual'};
+      }
+    }
     const recovery = ['unchanged','state_changed','close_first','restored','manual'].includes(result.recovery)
       ? result.recovery : null;
     return {ok:result.ok,reason:result.reason,recovery};

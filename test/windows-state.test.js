@@ -155,3 +155,56 @@ test('Windows does not rewrite an unchanged shortcut when the replacement fails 
   assert.deepEqual(calls,[[before.active,'preflight'],[after.active,undefined],[before.active,true]]);
   assert.equal(fs.existsSync(state.journalFile(root)),false);
 });
+
+test('Windows failed launch restores the complete pre-switch state and preserves an older rollback target',t=>{
+  const {root,file,before,after}=setup(t);
+  const old={...before,previous:randomUUID(),operation:randomUUID(),icon:'b'.repeat(64)+'.ico'};
+  state.atomic(file,old);
+  const op=state.reserveSwitch(root,old.active,after.active,'1'.repeat(64));
+  const row=state.checkSwitch(root,op);
+  assert.deepEqual(row.before,old);
+  const moved=state.switchTarget(row,old,row.to);
+  assert.equal(moved.active,row.to);
+  assert.equal(moved.previous,row.from);
+  assert.equal(moved.operation,op);
+  assert.throws(()=>state.switchTarget(row,{...moved,operation:randomUUID()},row.from),/changed/);
+  assert.throws(()=>state.switchTarget(row,{...moved,previous:old.previous},row.from),/changed/);
+  state.commit(root,old,moved,()=>{});
+  const restored=state.switchTarget(row,moved,row.from);
+  state.commit(root,moved,restored,()=>{});
+  assert.deepEqual(state.readState(root),old);
+  assert.equal(state.releaseSwitch(root,op,r=>require('../windows/publication').finishSwitch(root,r)),true);
+  assert.equal(state.readState(root).previous,old.previous);
+});
+
+test('Windows explicit recovery requires a stopped worker, idle builds and the recorded operation',t=>{
+  const {root,file,before,after}=setup(t);
+  const {recoverSwitch}=require('../windows/deploy');
+  const old={...before,previous:randomUUID()};
+  state.atomic(file,old);
+  const origin='a'.repeat(64);
+  const op=state.reserveSwitch(root,old.active,after.active,origin);
+  const row=state.readSwitch(root);
+  const changed=state.switchedState(row);
+  state.atomic(file,changed);
+  assert.equal(state.releaseSwitch(root,op,r=>require('../windows/publication').finishSwitch(root,r)),false);
+  const calls=[];
+  const deps={alive:()=>false,observe:()=>({count:0}),apply:()=>{},
+    check:(_root,id,identity)=>calls.push([id,identity])};
+  const restore=(opts={})=>state.withLock(root,()=>recoverSwitch(root,{...deps,...opts}));
+  assert.throws(()=>restore({alive:()=>true}),/正在切换/);
+  assert.throws(()=>restore({observe:()=>({count:1})}),/正常退出/);
+  state.atomic(file,{...changed,operation:randomUUID()});
+  assert.throws(()=>restore(),/changed/);
+  state.atomic(file,changed);
+  state.atomic(path.join(root,'switch-result.json'),{
+    marker:state.marker,operation:randomUUID(),from:old.active,to:after.active,ok:true,reason:'ready',
+  });
+  assert.throws(()=>restore({check:()=>{throw Error('changed build');}}),/changed build/);
+  assert.ok(state.readSwitch(root));
+  assert.equal(restore(),true);
+  assert.deepEqual(calls,[[old.active,origin]]);
+  assert.deepEqual(state.readState(root),old);
+  assert.equal(state.readSwitch(root),null);
+  assert.equal(restore(),false);
+});

@@ -31,6 +31,11 @@ function runWindowsDoctor(options={}) {
       const {incomplete,isolated}=require('./publication').unfinished(root);
       if (incomplete) add('unfinished_copy','WARN','未完成复制','临时目录 '+incomplete+' 个。只恢复有完整记录且校验相符的目录，其余保留');
       if (isolated) add('isolated_publication','WARN','已隔离暂存记录','发现 '+isolated+' 条已隔离记录，未移除关联文件');
+      const reservation=records.readSwitch(root);
+      if (reservation) {
+        if (records.alive(reservation.pid)) add('switch_worker','WARN','正在切换','等待更新助手完成窗口确认');
+        else add('switch_worker','FAIL','更新助手中断','请先正常退出两个版本后运行 node windows/deploy.js recover');
+      }
       const deferred=require('./publication').retirements(root).length;
       if (deferred) add('stale_candidates','WARN','旧暂存版本','发现待清理记录 '+deferred+' 条。请确认文件占用或额外内容后运行 recover');
       if (records.regular(records.journalFile(root))) add('pending_recovery','FAIL','切换中断','请在应用正常退出后运行 node windows/deploy.js recover');

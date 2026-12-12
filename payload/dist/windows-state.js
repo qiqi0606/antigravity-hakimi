@@ -105,35 +105,62 @@ function withLock(root,work) {
 // The cold worker releases the short writer lock during normal shutdown and
 // window observation. Reserve both installations across this longer interval.
 function switchFile(root) { return path.join(root,'switch-operation.json'); }
-function checkSwitch(root,operation) {
+function readSwitch(root) {
   const file=switchFile(root);
-  if (!regular(file)) {
+  if (!regular(file)) return null;
+  const row=readJson(file);
+  if (row.marker!==marker || ![row.operation,row.from,row.to].every(v=>typeof v==='string' && uuid.test(v)) ||
+      row.from===row.to || !Number.isSafeInteger(row.pid) || row.pid<1 ||
+      (Object.hasOwn(row,'before') && stateRecord(row.before).active!==row.from) ||
+      (row.originIdentity!=null && (typeof row.originIdentity!=='string' || !/^[a-f0-9]{64}$/.test(row.originIdentity)))) throw Error('Invalid switch reservation');
+  return row;
+}
+function switchedState(row) {
+  if (!row.before || row.before.active!==row.from) throw Error('Missing pre-switch state');
+  return stateRecord({...row.before,active:row.to,previous:row.from,operation:row.operation});
+}
+function switchTarget(row,old,id) {
+  const moved=switchedState(row);
+  if (id===row.to && isDeepStrictEqual(old,row.before)) return moved;
+  if (id===row.from && isDeepStrictEqual(old,moved)) return {...row.before};
+  throw Error('Switch state changed');
+}
+function checkSwitch(root,operation) {
+  const row=readSwitch(root);
+  if (!row) {
     if (operation) throw Error('Missing switch reservation');
     return null;
   }
-  const row=readJson(file);
-  if (row.marker!==marker || ![row.operation,row.from,row.to].every(v=>typeof v==='string' && uuid.test(v)) ||
-      row.from===row.to || !Number.isSafeInteger(row.pid)) throw Error('Invalid switch reservation');
   if (operation && operation===row.operation && row.pid===process.pid) return row;
   if (alive(row.pid)) throw Error('安装版本正在切换，请稍后再试');
   if (operation) throw Error('Switch reservation changed');
-  fs.unlinkSync(file);
+  if (row.before && !isDeepStrictEqual(readState(root),row.before)) {
+    throw Error('上次切换中断，请正常退出后运行 recover');
+  }
+  fs.unlinkSync(switchFile(root));
   return null;
 }
-function reserveSwitch(root,from,to) {
+function reserveSwitch(root,from,to,originIdentity=null) {
   return withLock(root,()=>{
     checkSwitch(root);
+    const before=readState(root);
     if (![from,to].every(v=>typeof v==='string' && uuid.test(v)) ||
-        from===to || readState(root).active!==from) throw Error('Active version changed');
+        from===to || before.active!==from ||
+        (originIdentity!==null && (typeof originIdentity!=='string' || !/^[a-f0-9]{64}$/.test(originIdentity)))) {
+      throw Error('Active version changed');
+    }
     const operation=randomUUID();
-    atomic(switchFile(root),{marker,operation,from,to,pid:process.pid});
+    atomic(switchFile(root),{marker,operation,from,to,pid:process.pid,before,originIdentity});
     return operation;
   });
 }
-function releaseSwitch(root,operation) {
+function releaseSwitch(root,operation,finish) {
   return withLock(root,()=>{
-    if (!operation || !checkSwitch(root,operation)) throw Error('Unknown switch reservation');
+    const row=operation && checkSwitch(root,operation);
+    if (!row) throw Error('Unknown switch reservation');
+    if (finish && finish(row)===false) return false;
     fs.unlinkSync(switchFile(root));
+    return true;
   });
 }
 
@@ -178,4 +205,4 @@ function commit(root,before,after,apply,cleanup=fs.unlinkSync) {
   return {cleanupPending:false};
 }
 module.exports = {marker,uuid,guard,regular,atomic,readJson,readState,alive,withLock,recover,commit,journalFile,
-  checkSwitch,reserveSwitch,releaseSwitch};
+  checkSwitch,reserveSwitch,releaseSwitch,readSwitch,switchedState,switchTarget};

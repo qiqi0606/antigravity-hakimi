@@ -2,8 +2,9 @@
 const path = require('node:path');
 const {spawn} = require('node:child_process');
 const {main,verifyForActivation,versionPath,removeBuild} = require('./deploy');
-const {outgoingRollback,retireRollback} = require('./publication');
-const {guard,readState,readJson,atomic,marker,uuid,alive,reserveSwitch,releaseSwitch} = require('../payload/dist/windows-state');
+const {outgoingRollback,retireRollback,finishSwitch} = require('./publication');
+const {isDeepStrictEqual} = require('node:util');
+const {guard,readState,readJson,atomic,marker,uuid,alive,reserveSwitch,releaseSwitch,checkSwitch,switchedState} = require('../payload/dist/windows-state');
 const {observe} = require('./observe');
 
 const pause = ms => new Promise(resolve => setTimeout(resolve,ms));
@@ -98,7 +99,7 @@ async function switchBuild(root,from,to,pid,originIdentity,targetIdentity) {
   const dir = id=>versionPath(root,id);
   const active = ()=>readState(root).active;
   const save = result=>atomic(path.join(root,'switch-result.json'),{
-    marker,from,to,...result,at:new Date().toISOString(),
+    marker,from,to,operation:switchId,...result,prior:result.ok===true ? prior : null,at:new Date().toISOString(),
   });
   const empty = id=>observe(dir(id)).count===0;
   const launch = async id=>{
@@ -117,7 +118,7 @@ async function switchBuild(root,from,to,pid,originIdentity,targetIdentity) {
       return {running:true,responding:observe(cwd,proc.pid).responding};
     });
   };
-  const switchId=reserveSwitch(root,from,to);
+  const switchId=reserveSwitch(root,from,to,originIdentity);
   let prior=null,result=null;
   try {
     // Unknown, manual and damaged rollback copies must survive a later upgrade.
@@ -125,8 +126,8 @@ async function switchBuild(root,from,to,pid,originIdentity,targetIdentity) {
     result = await transition({
       from,to,active,save,empty,launch,requestExit,
       committed(before,after) {
-        const state=readState(root);
-        return state.operation===switchId && state.previous===before && state.active===after;
+        const row=checkSwitch(root,switchId);
+        return isDeepStrictEqual(readState(root),after===to ? switchedState(row) : row.before);
       },
       verifyPair() {
         const pending = readJson(path.join(root,'staged.json'));
@@ -142,7 +143,9 @@ async function switchBuild(root,from,to,pid,originIdentity,targetIdentity) {
     save(result);
     return result;
   } finally {
-    releaseSwitch(root,switchId);
+    // If the shortcut moved but launch was never confirmed, keep the
+    // reservation for explicit recovery after both versions are closed.
+    releaseSwitch(root,switchId,row=>finishSwitch(root,row));
     // Cleanup can fail independently of the already committed launch.
     try { retireRollback(root,prior,result,removeBuild); } catch {}
   }

@@ -123,3 +123,16 @@ test('only this switch transaction can proceed after a post-commit error',async(
     assert.ok(tx.seen.includes('launch B'));
   }
 });
+
+test('Interrupted window confirmation does not report a perpetual switch after its owner is gone',t=>{
+  const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'switch-ack-'));
+  t.after(()=>fs.rmSync(root,{force:true,recursive:true}));
+  const from=randomUUID(),to=randomUUID(),operation=randomUUID();
+  const read=id=>switchResult({root,info:{id}});
+  const pending={marker,from,to,operation,ok:null,reason:'switching'};
+  fs.writeFileSync(path.join(root,'switch-result.json'),JSON.stringify(pending));
+  assert.deepEqual(read(from),{ok:false,reason:'launch',recovery:'unchanged'});
+  assert.deepEqual(read(to),{ok:false,reason:'launch',recovery:'manual'});
+  fs.writeFileSync(path.join(root,'switch-operation.json'),JSON.stringify({marker,from,to,operation,pid:process.pid}));
+  assert.deepEqual(read(to),{ok:null,reason:'switching',recovery:null});
+});

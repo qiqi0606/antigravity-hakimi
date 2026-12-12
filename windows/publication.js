@@ -139,6 +139,28 @@ function outgoingRollback(root,operation) {
   return {operation,from,to,id,base:info.stagedFor,identity:buildIdentity(info)};
 }
 
+// Called with the writer lock, before removing the durable reservation. A
+// restart can finish the same step from switch-result.json without trusting
+// an arbitrary version ID, path or stale success marker.
+function finishSwitch(root,row) {
+  const current=readState(root);
+  if (isDeepStrictEqual(current,row.before)) return true;
+  if (!isDeepStrictEqual(current,state.switchedState(row))) throw Error('Switch state changed');
+  const file=path.join(root,'switch-result.json');
+  if (!regular(file)) return false;
+  const result=readJson(file);
+  if (result.marker!==marker || result.from!==row.from || result.to!==row.to ||
+      result.operation!==row.operation || result.ok!==true || result.reason!=='ready') return false;
+  const prior=result.prior;
+  if (prior && prior.operation===row.operation && prior.from===row.from && prior.to===row.to &&
+      prior.id===row.before.previous && isId(prior.id) && isId(prior.base) &&
+      typeof prior.identity==='string' && /^[a-f0-9]{64}$/.test(prior.identity)) {
+    // A changed receipt or foreign ticket is never a reason to undo startup.
+    try { remember(root,{base:prior.base,id:prior.id},prior.identity); } catch {}
+  }
+  return true;
+}
+
 // The newly started app may have changed state since the reservation was
 // released. Only our own confirmed, still-current switch can retire a copy.
 function retireRollback(root,prior,result,removeBuild) {
@@ -202,4 +224,4 @@ function reclaim(root,removeBuild) {
   return result;
 }
 
-module.exports={file,readStage,begin,resume,isolate,remember,reclaim,retirements,unfinished,outgoingRollback,retireRollback};
+module.exports={file,readStage,begin,resume,isolate,remember,reclaim,retirements,unfinished,outgoingRollback,retireRollback,finishSwitch};

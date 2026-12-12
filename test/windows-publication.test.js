@@ -263,3 +263,32 @@ test('Windows never tickets a manual rollback copy or a rollback destination',t=
   assert.deepEqual(pub.retirements(root),[]);
   assert.equal(fs.existsSync(manual.dir),true);
 });
+
+test('Windows writes the retirement ticket before releasing the switch lock and can replay confirmed success',t=>{
+  for (const interrupted of [false,true]) {
+    const {root,id,old}=fixture(t);
+    const copy=build(root,old.previous,randomUUID(),false);
+    const operation=state.reserveSwitch(root,old.active,id,'a'.repeat(64));
+    const prior=pub.outgoingRollback(root,operation);
+    const moved=state.switchedState(state.readSwitch(root));
+    atomic(path.join(root,'installation.json'),moved);
+    atomic(path.join(root,'switch-result.json'),{
+      marker,operation,from:old.active,to:id,ok:true,reason:'ready',prior,
+    });
+    if (interrupted) {
+      const deps={alive:()=>false,observe:idle,apply:()=>assert.fail('already confirmed')};
+      assert.equal(state.withLock(root,()=>require('../windows/deploy').recoverSwitch(root,deps)),true);
+    } else {
+      assert.equal(state.releaseSwitch(root,operation,row=>{
+        const complete=pub.finishSwitch(root,row);
+        assert.ok(state.readSwitch(root));
+        assert.deepEqual(pub.retirements(root),[old.previous]);
+        return complete;
+      }),true);
+    }
+    assert.deepEqual(readState(root),moved);
+    assert.equal(state.readSwitch(root),null);
+    assert.deepEqual(pub.retirements(root),[old.previous]);
+    assert.ok(fs.existsSync(copy.dir));
+  }
+});
