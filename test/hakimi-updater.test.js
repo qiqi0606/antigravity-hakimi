@@ -18,6 +18,29 @@ const { packHakimiAsar, PAYLOAD_FILES } = require(path.join(ROOT, 'scripts', 'pa
 const { inspectDiskModules } = require(path.join(ROOT, 'payload', 'dist', 'modules-config.js'));
 const { runDoctor } = require(path.join(ROOT, 'scripts', 'doctor.js'));
 
+// Keep both upstream state-machine tests and real archives on Windows. This
+// adapter is restricted to the local synthetic fixture, never a production
+// download or signature check. macOS retains its native tools and flags.
+function fixtureArchive(tool, args, options) {
+  if (process.platform !== 'win32') return execFileSync(tool, args, options);
+  const python = (...params) => execFileSync('python.exe', ['-I', '-m', ...params],
+    { ...options, windowsHide: true });
+  if (tool === '/usr/bin/ditto') {
+    if (args.length === 5 && args.slice(0, 3).join(' ') === '-c -k --keepParent')
+      return python('zipfile', '-c', args[4], args[3]);
+    if (args.length === 3 && args[0] === '-xk')
+      return python('zipfile', '-e', args[1], args[2]);
+  }
+  if (tool === '/usr/bin/tar' && args[2] === '-C') {
+    if (args.length === 5 && args[0] === '-czf')
+      return execFileSync('python.exe', ['-I', '-m', 'tarfile', '-c', args[1], args[4]],
+        { ...options, windowsHide: true, cwd: args[3] });
+    if (args.length === 4 && args[0] === '-xzf')
+      return python('tarfile', '--filter', 'data', '-e', args[1], args[3]);
+  }
+  throw new Error('Unexpected fixture archive command: ' + tool);
+}
+
 function makeFakeBundle(bundleDir, { version = '2.34.0', marker = 'old', commit = null } = {}) {
   fs.mkdirSync(path.join(bundleDir, 'Contents', 'MacOS'), { recursive: true });
   fs.mkdirSync(path.join(bundleDir, 'Contents', 'Resources', 'bin'), { recursive: true });
@@ -568,11 +591,11 @@ test('dual-source updater enforces silent-until-ready, cleans failed downloads, 
     makeFakeBundle(targetAppPath, { version: '2.34.0', marker: 'installed', commit: installedSha });
     makeFakeBundle(officialLocalApp, { version: '2.34.0', marker: 'official-234' });
 
-    // Create a valid fake official 2.35.1 zip using macOS ditto so extractOfficialZipAndVerify works cleanly
+    // Create a valid fake official 2.35.1 zip with its enclosing app directory so extractOfficialZipAndVerify works cleanly
     const zipSrcDir = path.join(tmp, 'zip-src');
     makeFakeBundle(path.join(zipSrcDir, 'Antigravity.app'), { version: '2.35.1', marker: 'official-2351' });
     const fakeZip2351 = path.join(tmp, 'Antigravity-2.35.1.zip');
-    execFileSync('/usr/bin/ditto', ['-c', '-k', '--keepParent', path.join(zipSrcDir, 'Antigravity.app'), fakeZip2351]);
+    fixtureArchive('/usr/bin/ditto', ['-c', '-k', '--keepParent', path.join(zipSrcDir, 'Antigravity.app'), fakeZip2351]);
     const zip2351Sha = await builder.computeFileSha512Base64(fakeZip2351);
 
     // Create a valid fake Hakimi tarball for newerSha2
@@ -582,7 +605,7 @@ test('dual-source updater enforces silent-until-ready, cleans failed downloads, 
     fs.writeFileSync(path.join(fakeTarSrc, 'scripts', 'pack-hakimi-asar.js'), '// stub\n', 'utf8');
     fs.writeFileSync(path.join(fakeTarSrc, 'payload', 'dist', 'meter-region-unlock.js'), '// stub\n', 'utf8');
     const fakeHakimiTar = path.join(tmp, 'hakimi.tar.gz');
-    execFileSync('/usr/bin/tar', ['-czf', fakeHakimiTar, '-C', path.join(tmp, 'tar-src'), `antigravity-hakimi-${newerSha2}`]);
+    fixtureArchive('/usr/bin/tar', ['-czf', fakeHakimiTar, '-C', path.join(tmp, 'tar-src'), `antigravity-hakimi-${newerSha2}`]);
 
     let remoteMainSha = installedSha;
     let stageBuildCalls = 0;
@@ -641,6 +664,7 @@ test('dual-source updater enforces silent-until-ready, cleans failed downloads, 
       nativeCacheDir,
       targetAppPath,
       officialAppPath: officialLocalApp,
+      execFileSync: fixtureArchive,
       skipGoogleSignatureCheck: true,
       skipOfficialRunningCheck: true,
       httpRequest,
@@ -734,7 +758,7 @@ test('updater handles minimal up-to-date official manifest cleanly and refetches
     const zipSrcDir = path.join(tmp, 'zip-src');
     makeFakeBundle(path.join(zipSrcDir, 'Antigravity.app'), { version: '2.35.1', marker: 'official-2351' });
     const fakeZip2351 = path.join(tmp, 'Antigravity-2.35.1.zip');
-    execFileSync('/usr/bin/ditto', ['-c', '-k', '--keepParent', path.join(zipSrcDir, 'Antigravity.app'), fakeZip2351]);
+    fixtureArchive('/usr/bin/ditto', ['-c', '-k', '--keepParent', path.join(zipSrcDir, 'Antigravity.app'), fakeZip2351]);
     const zip2351Sha = await builder.computeFileSha512Base64(fakeZip2351);
 
     // Create a valid Hakimi tarball for newerSha
@@ -744,7 +768,7 @@ test('updater handles minimal up-to-date official manifest cleanly and refetches
     fs.writeFileSync(path.join(fakeTarSrc, 'scripts', 'pack-hakimi-asar.js'), '// stub\n', 'utf8');
     fs.writeFileSync(path.join(fakeTarSrc, 'payload', 'dist', 'meter-region-unlock.js'), '// stub\n', 'utf8');
     const fakeHakimiTar = path.join(tmp, 'hakimi.tar.gz');
-    execFileSync('/usr/bin/tar', ['-czf', fakeHakimiTar, '-C', path.join(tmp, 'tar-src'), `antigravity-hakimi-${newerSha}`]);
+    fixtureArchive('/usr/bin/tar', ['-czf', fakeHakimiTar, '-C', path.join(tmp, 'tar-src'), `antigravity-hakimi-${newerSha}`]);
 
     let remoteMainSha = installedSha;
     let sawFullManifestRefetch = false;
@@ -800,6 +824,7 @@ test('updater handles minimal up-to-date official manifest cleanly and refetches
       nativeCacheDir,
       targetAppPath,
       officialAppPath: path.join(tmp, 'MissingOfficial.app'),
+      execFileSync: fixtureArchive,
       skipGoogleSignatureCheck: true,
       skipOfficialRunningCheck: true,
       httpRequest,
