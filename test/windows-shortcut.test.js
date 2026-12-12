@@ -1,0 +1,76 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {spawnSync}=require('node:child_process');
+const {randomUUID}=require('node:crypto');
+const {shortcut,digest,guard}=require('../windows/deploy');
+const {marker,regular}=require('../payload/dist/windows-state');
+const env=process.env;
+const hosted=process.platform==='win32' && env.GITHUB_ACTIONS==='true' && env.RUNNER_ENVIRONMENT==='github-hosted' &&
+  env.HK_PUBLIC==='true' && env.GITHUB_REPOSITORY==='qiqi0606/antigravity-hakimi';
+
+function powershell(body,extra={}) {
+  return spawnSync(path.join(env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),
+    ['-NoProfile','-NonInteractive','-Command',body],
+    {windowsHide:true,timeout:30000,encoding:'utf8',env:{...env,...extra}});
+}
+
+test('Windows shortcut refuses unrelated desktop entries and cleans its own failed replacement',
+  {skip:!hosted},()=>{
+    const result=powershell("[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);[Environment]::GetFolderPath('DesktopDirectory')");
+    assert.equal(result.status,0);
+    const desktop=result.stdout.trim();
+    assert.ok(path.isAbsolute(desktop));
+    guard(desktop);
+    const link=path.join(desktop,'哈基米.lnk');
+    assert.ok(!regular(link),'Requires a fresh runner desktop');
+    const staged=()=>fs.readdirSync(desktop).filter(n=>n.startsWith('.hakimi-link-')).sort();
+    const before=staged();
+    const root=fs.mkdtempSync(path.join(env.RUNNER_TEMP,'入口 空格 '));
+    const first={marker,active:randomUUID()},second={marker,active:randomUUID()};
+    const inactive={marker,active:null};
+    const exe=entry=>path.join(root,entry.active,'Antigravity.exe');
+    const sentinel=Buffer.from('unrelated shortcut fixture');
+    let fixture=false,managed=false;
+    try {
+      for (const entry of [first,second]) {
+        fs.mkdirSync(path.join(root,entry.active));
+        fs.writeFileSync(exe(entry),'synthetic non-executable file');
+      }
+      fs.writeFileSync(link,sentinel,{flag:'wx'});
+      fixture=true;
+      assert.throws(()=>shortcut(root,first));
+      assert.throws(()=>shortcut(root,inactive));
+      assert.deepEqual(fs.readFileSync(link),sentinel);
+      fs.unlinkSync(link);
+      fixture=false;
+      shortcut(root,first);
+      managed=true;
+      shortcut(root,first,true);
+      const original=digest(link);
+      const script=fs.readFileSync(path.resolve(__dirname,'../windows/desktop.ps1'),'utf8');
+      const locked=powershell([
+        "$ErrorActionPreference='Stop'",
+        '$stream=[IO.File]::Open($env:HK_TEST_LINK,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite)',
+        'try { & {',script,'} } catch { if ($_.InvocationInfo.Line -like "*File*Replace*") {exit 37}; throw }',
+        'finally { $stream.Dispose() }',
+      ].join('\n'),{HK_TEST_LINK:link,HK_ROOT:root,HK_OWNER:marker,HK_TARGET:exe(second),HK_ICON:exe(second),
+        HK_PROFILE:path.join(env.LOCALAPPDATA,'HakimiProfile'),HK_DESKTOP:desktop,HK_MODE:'install'});
+      assert.equal(locked.status,37,'The replacement must fail at the locked file');
+      assert.deepEqual(staged(),before);
+      assert.equal(digest(link),original);
+      shortcut(root,first,true);
+      shortcut(root,second);
+      shortcut(root,second,true);
+      shortcut(root,inactive);
+      managed=false;
+      shortcut(root,inactive,true);
+      assert.deepEqual(staged(),before);
+    } finally {
+      if (fixture && regular(link) && fs.readFileSync(link).equals(sentinel)) fs.unlinkSync(link);
+      if (managed) shortcut(root,inactive);
+      fs.rmSync(root,{recursive:true,force:true});
+    }
+  });
