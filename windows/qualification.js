@@ -98,7 +98,7 @@ function verificationPlan(base) {
       add(id,['--test',file],{kind:'regression',reason:error.message});
     }
   }
-  add('layout',['windows/render-smoke.js'],{timeout:240000,kind:'synthetic-layout',requiresBuild:true});
+  add('layout',['windows/render-smoke.js'],{timeout:340000,kind:'synthetic-layout',requiresBuild:true});
   add('lifecycle',['windows/lifecycle.js'],{timeout:720000,kind:'signed-source-window-attempt',requiresBuild:true});
   return {commands,missing,features,excluded,powershell};
 }

@@ -4,13 +4,20 @@
 (async()=>{
   const checks={};
   const settle=()=>new Promise(resolve=>setTimeout(resolve,200));
-  const metrics={scale:window.devicePixelRatio};
+  const scene=document.documentElement.dataset.scene;
+  const metrics={scale:window.devicePixelRatio,scene};
   function visible(node) {
     if (!node || node.hidden) return false;
     const rect=node.getBoundingClientRect(), style=getComputedStyle(node);
     return rect.width>0 && rect.height>0 && rect.bottom>0 && rect.top<innerHeight &&
       rect.left<innerWidth && rect.right>0 && style.display!=='none' && style.visibility==='visible' &&
       parseFloat(style.opacity)>0;
+  }
+  function hit(node) {
+    if (!visible(node)) return false;
+    const {left,top,right,bottom}=node.getBoundingClientRect();
+    if (left<0 || top<0 || right>innerWidth || bottom>innerHeight) return false;
+    return node.contains(document.elementFromPoint((left+right)/2,(top+bottom)/2));
   }
   try {
     const api=globalThis.__AGContextMeter;
@@ -33,7 +40,8 @@
     // Its buttons only record their original DOM identities, never call the host.
     const menu=document.createElement('div');
     menu.setAttribute('role','menu');
-    menu.style.cssText='position:fixed;top:12px;right:12px;width:330px';
+    menu.style.cssText='position:fixed;top:56px;right:16px;width:320px;z-index:2147483640;'+
+      'display:grid;gap:4px;background:#272831;padding:10px;border:1px solid #505160;border-radius:8px';
     const labels=[
       ['Fork Conversation','派生分支会话'],['Fork in Current Folder','在当前文件夹中派生'],
       ['Fork in Current Workspace','在当前工作区中派生'],['Fork in Shared Workspace','在共享工作区中派生'],
@@ -59,7 +67,8 @@
     await settle();
     checks.forkLabels=controls.every((el,i)=>visible(el) && el.textContent===labels[i][1] &&
       el.getAttribute('aria-label')===labels[i][1] && el.getAttribute('role')==='menuitem');
-    for (const el of controls) el.click();
+    checks.forkHit=controls.every(hit);
+    for (const el of controls) if (hit(el)) el.click();
     checks.forkEvents=clicked.length===controls.length && controls.every((el,i)=>
       el.isConnected && clicked[i]===el && el.dataset.destination===String(i));
     checks.forkCode=code.textContent==='Fork';
@@ -118,6 +127,14 @@
     checks.card=visible(card) && visible(quota('progress')) && checkDock();
     checks.unique=document.querySelectorAll('#ag-context-meter').length===1 &&
       document.querySelectorAll('#ag-model-quota-host').length===1;
+    if (scene==='menu') {
+      document.body.append(menu);
+      await settle();
+      checks.forkScene=hit(code) && code.textContent==='Fork' && controls.every((el,i)=>
+        hit(el) && el.textContent===labels[i][1] && el.getAttribute('aria-label')===labels[i][1]);
+    } else {
+      checks.forkScene=scene==='dashboard' && !menu.isConnected;
+    }
     checks.completed=true;
   } catch (error) {
     checks.completed=false;

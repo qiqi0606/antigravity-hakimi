@@ -41,7 +41,8 @@ $evidence = [ordered]@{
     tokens = $null -ne $tokens
     # Observations only. These are not evidence that a conversation was created.
     forkCommandVisible = $null -ne (Find-HakimiVisibleControl @('Fork Conversation','Fork','派生分支会话','派生'))
-    forkBannerVisible = $null -ne (Find-HakimiVisibleControl @('Forked from','派生自'))
+    # Do not enumerate arbitrary titles. A title suffix may prevent a match.
+    forkBannerExactLabelVisible = $null -ne (Find-HakimiVisibleControl @('Forked from','派生自'))
     promoteSideQuestionVisible = $null -ne (Find-HakimiVisibleControl @('Continue as a new conversation','作为新会话继续'))
     quota = $null -ne $remaining -or $null -ne $used
     defaultUsed = $null -ne $remaining

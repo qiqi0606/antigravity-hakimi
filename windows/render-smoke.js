@@ -14,7 +14,7 @@ if (process.env.GITHUB_ACTIONS!=='true' || process.platform!=='win32' || process
 const edge=[process.env['ProgramFiles(x86)'],process.env.ProgramFiles].filter(Boolean)
   .map(base=>path.join(base,'Microsoft/Edge/Application/msedge.exe')).find(p=>fs.existsSync(p));
 if (!edge) throw Error('Missing Edge');
-const markup=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+const markup=scene=>`<!doctype html><html lang="zh-CN" data-scene="${scene}"><head><meta charset="utf-8">
 <title>Windows fixture · synthetic counters</title>
 <style>body{margin:0;font:14px Segoe UI;color:#ebebef;background:#222329}
 nav{width:248px;height:calc(100vh - 54px);display:flex;flex-direction:column;padding:0 8px;background:#1b1c22}
@@ -26,14 +26,14 @@ footer button{width:244px;height:36px}.title{height:40px;display:flex;align-item
 <button id="trigger" data-testid="model-selector-trigger">Gemini 4 Neon (High)</button>
 <script src="/localization.js"></script><script src="/meter-core.js"></script><script src="/meter-renderer.js"></script>
 <script src="/fixture.js"></script></body></html>`;
-let key,result;
+let key,result,scene;
 const server=http.createServer((req,res)=>{
   const host='127.0.0.1:'+server.address().port;
   if (req.method!=='GET' || req.headers.host!==host || req.url.length>4096) return res.writeHead(400).end();
   res.setHeader('Cache-Control','no-store');
   if (req.url==='/'+key) {
     res.setHeader('Content-Type','text/html; charset=utf-8');
-    return res.end(markup);
+    return res.end(markup(scene));
   }
   if (req.url==='/localization.js') {
     res.setHeader('Content-Type','text/javascript; charset=utf-8');
@@ -51,8 +51,8 @@ const server=http.createServer((req,res)=>{
     try {
       const parsed=JSON.parse(new URL(req.url,'http://'+host).searchParams.get('data'));
       const {checks,metrics}=parsed;
-      if (Object.entries(checks).every(([k,v])=>/^[a-zA-Z]{1,24}$/.test(k) && typeof v==='boolean')) {
-        result={checks,scale:Number(metrics.scale),before:Number(metrics.before),after:Number(metrics.after),
+      if (metrics.scene===scene && Object.entries(checks).every(([k,v])=>/^[a-zA-Z]{1,24}$/.test(k) && typeof v==='boolean')) {
+        result={checks,scene,scale:Number(metrics.scale),before:Number(metrics.before),after:Number(metrics.after),
           failure:['type','reference','other'].includes(metrics.failure)?metrics.failure:null};
       }
     } catch {}
@@ -60,12 +60,14 @@ const server=http.createServer((req,res)=>{
   }
   return res.writeHead(404).end();
 });
-async function capture(scale) {
+async function capture(scale,kind) {
+  scene=kind;
   key=randomUUID();
   result=null;
   const profile=temporary(os.tmpdir(),'hakimi-edge-');
   const folder=path.resolve('artifacts/verify/ci');
-  const shot=path.join(folder,'fixture-'+scale+'.png');
+  const base='fixture-'+(scene==='menu'?'menu-':'')+scale;
+  const shot=path.join(folder,base+'.png');
   const args=['--headless','--no-first-run','--disable-extensions','--disable-background-networking','--no-default-browser-check',
     '--user-data-dir='+profile.dir,'--window-size=1440,960','--force-device-scale-factor='+scale,'--virtual-time-budget=3500',
     '--screenshot='+shot,'http://127.0.0.1:'+server.address().port+'/'+key];
@@ -80,18 +82,19 @@ async function capture(scale) {
       {width:png.readUInt32BE(16),height:png.readUInt32BE(20)} : null;
     const ok=Boolean(code===0 && screenshot && result?.checks.completed && result.scale===scale &&
       result.checks.forkLabels && result.checks.forkEvents && result.checks.forkCode &&
+      result.checks.forkHit && result.checks.forkScene && result.scene===kind &&
       result.before===38 && result.after===53 && Object.values(result.checks).every(Boolean));
-    const evidence={synthetic:true,code,requestedScale:scale,result,screenshot,ok};
-    fs.writeFileSync(path.join(folder,'fixture-'+scale+'.json'),JSON.stringify(evidence,null,2));
+    const evidence={synthetic:true,scene,code,requestedScale:scale,result,screenshot,ok};
+    fs.writeFileSync(path.join(folder,base+'.json'),JSON.stringify(evidence,null,2));
     console.log(JSON.stringify(evidence));
     if (!ok) process.exitCode=1;
   } finally { profile.remove(); }
 }
 server.listen(0,'127.0.0.1',async()=>{
   try {
-    for (const scale of [1,1.5,2]) {
-      try {await capture(scale);}
-      catch (error) {console.error('Edge fixture',scale,error.code||error.name);process.exitCode=1;}
+    for (const scale of [1,1.5,2]) for (const kind of ['dashboard','menu']) {
+      try {await capture(scale,kind);}
+      catch (error) {console.error('Edge fixture',kind,scale,error.code||error.name);process.exitCode=1;}
     }
   } finally {server.close();}
 });
