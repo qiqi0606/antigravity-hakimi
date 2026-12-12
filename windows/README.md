@@ -13,6 +13,14 @@
 - 配置页可拖入或选择本地图片，居中裁剪，透明角或原图模式保留轮廓。HEIC 等格式取决于已安装的系统解码器，ICNS 仅支持内含方形 PNG 图层的文件。确认后更新窗口和桌面快捷方式的多尺寸图标，保留官方 EXE。也可使用 `node windows/deploy.js icon "D:\Images\app.ico"`，还原使用 `node windows/deploy.js icon default`。
 - `node windows/deploy.js uninstall` 解除激活并移除受管快捷方式，保留版本和数据以便回滚。确认不再需要该版本后，在完全退出应用的情况下使用 `node windows/deploy.js remove-version <版本ID>`。只有非活动且目录摘要一致的版本可删除，任何额外文件均会导致拒绝。不会清除配置、账号或下载缓存。
 
+## 暂存与异常恢复
+
+版本完成打包后，先记下暂存操作及原始摘要。收据完整落盘后才改名，并在校验签名、文件树和工具记录后更新候选指针。执行 `node windows/deploy.js recover` 时，未完成的准备最多恢复到暂存状态，不会自行切换到新版。仅清理明确被替换的后台候选。手工来源、启动或回滚所需版本、额外文件、链接和占用目录保留。
+
+如果诊断给出暂存记录 ID，且常规恢复明确遇到损坏或冲突，关闭客户端后使用 `node windows/deploy.js isolate-stage <记录ID>`。只移开对应的暂存操作记录，候选目录、收据与当前版本均原样保留。不要从未知内容重建签名或收据。之后重新诊断再决定重试、回滚或解除激活。识别不了的记录不能自动修复。
+
+Windows 使用当前用户默认的 `.gemini/antigravity-cli`，只读查看 conversations 内的会话文件元数据和 brain 内的 transcript.jsonl 用量。Windows 版不跟随联接或符号链接，不将正文放入用量归档。桌面统计和归档指向独立的 HakimiProfile/antigravity-data。尚未证明官方后端会把会话写入此目录。
+
 ## 远端证据
 
 工具与证据分开上传。commands.json 记录环境、命令、耗时、退出码、TAP 和不适用项。feature-evidence.json 只索引相关命令。fixture-*.png 与同名 JSON 来自三个缩放比例的 Edge 模拟页面。lifecycle.json 使用独立桌面客户端，检查窗口响应、正常关闭和重新打开、复用缓存、同版本重装、回滚和卸载。Windows UI Automation 仅按已知控件名查找并调用当前测试进程的面板与额度按钮，不拍摄登录界面。未观测到的交互、授权数据、跨版本和真实官方安装共存均需单独验收。CI 排除项仅按已审计的完整用例名匹配，单独记录原因。要求套件中的其余名称与 TAP 逐条相符，不能用通过总数抵消漏跑或重名。

@@ -37,6 +37,10 @@
 | 1a598ad、0afb407、3a8d8f9、84152cf | windows-preferences、windows-sender | 主视图授权、远端会话重连和过期账号拒绝 |
 | 5530d99、a2ce664 | windows-tabs、account-switcher | 标签替换、目录保护。没有可移植账号冷切换证据 |
 | c598366、ef5ca51、a52a09b | windows-evidence、windows-ci、windows/lifecycle.js | 核对命名用例、实际窗口挂载、额度偏好重启、独立资料目录 |
+| ae739f5、582ce7b、386da36 | windows-publication、windows-deploy | 改名前、写收据、指针切换、冲突隔离、回收及意外中断 |
+| b36af8f、4216e33 | windows-shortcut、windows-state | 真实 Windows 快捷方式占用、同名冲突、异常恢复和旧版复核 |
+| 54f95ca、d080120、eb0a93a | windows-products、windows-history、file-context-menu | 目录联接、CLI 归档与平台专属路径 |
+| e34499f | windows-sender、windows-tabs | 新旧导航事件、任务撤销与晚到输出 |
 
 以上入口均未在远端执行。不得把提交、候选入口或文本审查视为成功的测试结果。
 

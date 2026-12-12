@@ -28,7 +28,7 @@
 | P1 | hakimi-updater.test.js 557–747 在 Windows 运行两个调用 ditto 的用例 | 3a0c831 合成归档仅在 Windows 换用 Python，原状态机断言保留 |
 | P1 | meter-main.js 1824–1857，quota-cycle.js 331–374，旧 SSH 面板可能修改新账号 | 3a8d8f9 拒绝陈旧操作 |
 | P1 | windows-update.js 159–201，Electron 对物理 ASAR 的查询可能返回虚拟目录 | 9fd1fec 物理元数据查询仍需真实应用验证 |
-| P1 | windows/deploy.js 49–81、155–164、243–245，收据与版本发布中断、重复暂存积累 | 待修正 |
+| P1 | windows/deploy.js 49–81、155–164、243–245，收据与版本发布中断、重复暂存积累 | ae739f5、582ce7b、386da36 增加暂存记录、回收条件、冲突隔离和恢复测试 |
 | P2 | meter-main.js 838–840、1025–1051，SSH 注册延迟与重新绑定失败 | 84152cf 有限重试和重新核对宿主地址 |
 
 评审没有给出通过结论。仍需远端运行凭证、真实用户数据目录隔离、授权额度刷新、SSH 重连、独立终端交互、跨版更新、回滚、卸载和共存证据。保留 macOS/Linux 回归证据缺口。
