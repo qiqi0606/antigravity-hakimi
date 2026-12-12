@@ -7,6 +7,7 @@ const bindings = new WeakMap();
 const navigating = new WeakSet();
 const watchers = new WeakMap();
 const windows = new WeakMap();
+const tracked = new Set();
 
 function changesDocument(details,url,sameDocument,mainFrame) {
   return (details?.isMainFrame ?? mainFrame) === true &&
@@ -19,6 +20,10 @@ function watch(win,wc,stop) {
     watchers.get(old)?.();
   }
   windows.set(win,wc);
+  if (!tracked.has(win)) {
+    tracked.add(win);
+    win.once?.('closed',()=>tracked.delete(win));
+  }
   if (watchers.has(wc)) return;
   watchers.set(wc,stop);
   const invalidate=()=>{
@@ -33,7 +38,10 @@ function watch(win,wc,stop) {
   wc.once('destroyed',()=>{
     bindings.delete(wc);
     watchers.delete(wc);
-    if (windows.get(win)===wc) windows.delete(win);
+    if (windows.get(win)===wc) {
+      windows.delete(win);
+      tracked.delete(win);
+    }
   });
 }
 function origin(value) {
@@ -120,6 +128,23 @@ function accepts(event, adapter) {
   if (!row || !wc.mainFrame || event.senderFrame !== wc.mainFrame) return false;
   return origin(event.senderFrame.url) === row.site && current(row.win,wc,adapter);
 }
+// No discovery by scanning all Electron pages. A local request needs a
+// currently bound local frame. Ambiguous origins wait for the host to settle.
+function localSource(adapter,owner) {
+  const candidates=[];
+  for (const win of tracked) {
+    const wc=windows.get(win);
+    const row=bindings.get(wc);
+    if (row?.host!=='local' || !current(win,wc,adapter)) continue;
+    candidates.push({win,wc,row});
+  }
+  if (new Set(candidates.map(({row})=>row.site)).size!==1) return null;
+  const selected=owner ? candidates.find(item=>item.win===owner) : candidates[0];
+  if (!selected) return null;
+  const {win,wc,row}=selected;
+  return {origin:row.site,valid:()=>bindings.get(wc)===row && current(win,wc,adapter)};
+}
+
 // Pin asynchronous work to the exact document, even for same-origin reloads.
 function capture(event,adapter) {
   const wc=event?.sender;
@@ -127,4 +152,4 @@ function capture(event,adapter) {
   const valid=accepts(event,adapter);
   return ()=>valid && row===bindings.get(wc) && current(row.win,wc,adapter);
 }
-module.exports = {registerHub,isHub,mainView,bind,current,accepts,capture,changesDocument,watch};
+module.exports = {registerHub,isHub,mainView,bind,current,accepts,capture,changesDocument,watch,localSource};

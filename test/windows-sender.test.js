@@ -219,3 +219,45 @@ test('Windows aborts pending starts and drops late command output and file actio
   send('late');
   assert.deepEqual(output,['first']);
 });
+
+test('Windows discovery excludes other pages, incomplete SSH sessions, ambiguous local origins and stale frames',()=>{
+  const {EventEmitter}=require('node:events');
+  const session={};
+  const adapter={mainView:win=>win.view,defaultSession:session,senderBackend:wc=>wc.remote,windowBackend:win=>win.remote};
+  const createView=(port,remote=false)=>{
+    const win=new EventEmitter();
+    const site='http://127.0.0.1:'+port;
+    const wc=Object.assign(new EventEmitter(),{session,mainFrame:{url:site+'/'},getURL:()=>site+'/'});
+    win.view=wc;
+    guard.registerHub(win,site,remote);
+    guard.watch(win,wc,()=>{});
+    return {win,wc,site};
+  };
+  const ssh=createView(21002,true);
+  assert.equal(guard.bind(ssh.win,ssh.wc,adapter),false);
+  assert.equal(guard.localSource(adapter),null);
+  const first=createView(21001);
+  assert.equal(guard.localSource(adapter),null);
+  assert.ok(guard.bind(first.win,first.wc,adapter));
+  const source=guard.localSource(adapter);
+  assert.equal(source.origin,first.site);
+  assert.ok(source.valid());
+  assert.equal(guard.localSource(adapter,ssh.win),null);
+  const other=createView(21003);
+  assert.ok(guard.bind(other.win,other.wc,adapter));
+  assert.equal(guard.localSource(adapter),null);
+  other.win.emit('closed');
+  assert.equal(guard.localSource(adapter).origin,first.site);
+  first.wc.emit('did-start-navigation',{isMainFrame:true,isSameDocument:false});
+  assert.equal(source.valid(),false);
+  assert.equal(guard.localSource(adapter),null);
+  first.win.emit('closed');
+  ssh.win.emit('closed');
+});
+
+test('Windows local collection has no cached-address fallback without a trusted chat window',
+  {skip:process.platform!=='win32'},async()=>{
+    const local=require('../payload/dist/local-api');
+    assert.equal(local.setLastKnownOrigin('http://127.0.0.1:12345/'),null);
+    await assert.rejects(local.connect(),/请等待本机聊天窗口就绪/);
+  });

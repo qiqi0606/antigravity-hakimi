@@ -139,6 +139,11 @@ function isCurrentWindowsView(win,wc) {
   return require('./windows-sender').current(win,wc,windowsViewAdapter());
 }
 exports.isCurrentWindowsView=isCurrentWindowsView;
+function currentLocalSource(owner) {
+  if (!ipcMain || process.platform!=='win32') return null;
+  return require('./windows-sender').localSource(windowsViewAdapter(),owner);
+}
+exports.currentLocalSource=currentLocalSource;
 
 function isLocalMainFrameSender(event) {
   try {
@@ -1072,7 +1077,7 @@ exports.installContextMeter = function (win) {
       if (remote) {
         try { scheduleQuotaBaselineRefresh(remote.hostId); } catch {}
       } else {
-        triggerLocalQuotaBaselineRefresh();
+        triggerLocalQuotaBaselineRefresh(win);
       }
     });
     wc.on('dom-ready', () => {
@@ -1131,9 +1136,10 @@ exports.installContextMeter = function (win) {
   }
 };
 
-function triggerLocalQuotaBaselineRefresh() {
+function triggerLocalQuotaBaselineRefresh(owner) {
   if (isAppQuitting) return;
   try {
+    if (ipcMain && process.platform==='win32' && !currentLocalSource(owner)) return;
     if (scheduleQuotaBaselineRefresh('local')) {
       void collectTokenHistoryAsync({ force: false }).catch(() => {});
     }
@@ -1205,7 +1211,7 @@ try {
         if (remote) {
           scheduleQuotaBaselineRefresh(remote.hostId);
         } else {
-          triggerLocalQuotaBaselineRefresh();
+          triggerLocalQuotaBaselineRefresh(win);
         }
       } catch {}
     });
@@ -1213,8 +1219,8 @@ try {
       try {
         const pm = powerMonitor || require('electron')?.powerMonitor;
         if (pm && typeof pm.on === 'function') {
-          pm.on('resume', triggerLocalQuotaBaselineRefresh);
-          pm.on('unlock-screen', triggerLocalQuotaBaselineRefresh);
+          pm.on('resume', () => triggerLocalQuotaBaselineRefresh());
+          pm.on('unlock-screen', () => triggerLocalQuotaBaselineRefresh());
         }
       } catch {}
     };

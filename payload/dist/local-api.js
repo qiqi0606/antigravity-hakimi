@@ -78,6 +78,7 @@ function resolveActiveLsAuth(expectedOrigin = null, options = {}) {
 }
 
 function setLastKnownOrigin(originOrUrl) {
+  if (process.platform==='win32') return null;
   const norm = normalizeOrigin(originOrUrl);
   if (norm) lastKnownOrigin = norm;
   return lastKnownOrigin;
@@ -177,6 +178,12 @@ function findOriginFromElectronWebContents() {
 }
 
 async function resolveOriginAndPage() {
+  if (process.platform==='win32') {
+    const source=require('./meter-main').currentLocalSource();
+    if (!source?.valid()) throw Error('请等待本机聊天窗口就绪');
+    const {origin,valid}=source;
+    return {origin,page:{type:'page',url:origin+'/'},valid};
+  }
   const activeAuth = resolveActiveLsAuth();
   if (activeAuth.origin) {
     lastKnownOrigin = activeAuth.origin;
@@ -223,19 +230,28 @@ async function resolveCsrfToken(origin, options = {}) {
 }
 
 async function connect() {
-  const { origin, page } = await resolveOriginAndPage();
+  const { origin, page, valid } = await resolveOriginAndPage();
+  const ensureCurrent=()=>{
+    if (valid && !valid()) throw Error('本机聊天窗口已切换，请重新加载');
+  };
+  ensureCurrent();
   const token = await resolveCsrfToken(origin);
+  ensureCurrent();
   return {
     origin,
     page,
-    call: async (method, body) =>
-      JSON.parse(
+    call: async (method, body) => {
+      ensureCurrent();
+      const response=JSON.parse(
         await request(
           `${origin}/exa.language_server_pb.LanguageServerService/${method}`,
           body || {},
           token
         )
-      ),
+      );
+      ensureCurrent();
+      return response;
+    },
   };
 }
 
