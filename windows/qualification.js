@@ -49,6 +49,7 @@ const required=Object.freeze([
   "windows-profile",
   "windows-publication",
   "windows-sender",
+  "windows-setup",
   "windows-shell",
   "windows-shortcut",
   "windows-source",

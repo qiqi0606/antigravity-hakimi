@@ -8,7 +8,7 @@ const {digest}=require('../payload/dist/windows-integrity');
 const {regular,readJson,guard}=require('../payload/dist/windows-state');
 const files=Object.freeze([
   ...WINDOWS_PAYLOAD_FILES.map(file=>'payload/dist/'+file.replace(/\\/g,'/')),
-  ...['cache.js','desktop.ps1','deploy.js','doctor.js','observe.js','official.js','publication.js','removal.js','switch.js','toolset.js','source.js']
+  ...['cache.js','desktop.ps1','deploy.js','doctor.js','observe.js','official.js','publication.js','removal.js','setup.js','switch.js','toolset.js','source.js']
     .map(file=>'windows/'+file),
   'scripts/doctor.js','scripts/pack-hakimi-asar.js',
 ].sort());
