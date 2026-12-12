@@ -542,7 +542,22 @@ function recordModelCalls(newCalls = [], options = {}) {
       ? normalizeEmailKey(call.accountEmail || call.email || remoteFallbackEmail)
       : normalizeEmailKey(call.accountEmail || call.email || (call.requiresAccountMatch ? '' : fallbackEmail));
 
-    let existing = draftCalls[call.callId];
+    if (windowsUsage && (typeof call.callId !== 'string' || call.callId.startsWith(windowsUsage.keyPrefix) ||
+        Object.hasOwn(Object.prototype,call.callId))) continue;
+    let ledgerKey = call.callId;
+    if (windowsUsage) {
+      const previousHost = draftCalls[ledgerKey]?.remoteHostId;
+      if (previousHost) {
+        const oldKey = windowsUsage.remoteKey(previousHost,call.callId);
+        if (!draftCalls[oldKey]) {
+          draftCalls[oldKey] = draftCalls[ledgerKey];
+          delete draftCalls[ledgerKey];
+          changed = true;
+        }
+      }
+      if (callRemoteHostId) ledgerKey = windowsUsage.remoteKey(callRemoteHostId,call.callId);
+    }
+    let existing = draftCalls[ledgerKey];
     if (windowsProfile && existing) {
       // First-load metadata is never stronger evidence than an actual
       // transcript or a live receipt. Prefer the latter in either order.
@@ -572,7 +587,7 @@ function recordModelCalls(newCalls = [], options = {}) {
         nextRec.requiresAccountMatch = true;
       }
       if (incomingEmail) nextRec.accountEmail = incomingEmail;
-      draftCalls[call.callId] = nextRec;
+      draftCalls[ledgerKey] = nextRec;
       changed = true;
       if (call.status !== 'streaming') hasFinalUpdate = true;
       continue;
@@ -595,7 +610,8 @@ function recordModelCalls(newCalls = [], options = {}) {
     const serverTime = windowsProfile && call.requiresAccountMatch && !call.isHydratedBackfill &&
       call.created_at && Date.parse(call.created_at);
     const timeProgressed = Number.isFinite(serverTime) && serverTime > 0 &&
-      (!existing.requiresAccountMatch || getCallSortTimestamp(existing) !== serverTime);
+      (!existing.requiresAccountMatch || (call.desktopTranscript && !existing.desktopTranscript) ||
+        getCallSortTimestamp(existing) !== serverTime);
     if (!isStaleRollback && (stateProgressed || usageProgressed || speedProgressed || modelExactProgressed || accountEmailProgressed || backfillCleared || timeProgressed)) {
       const preservedEmail = existing.accountEmail || incomingEmail || undefined;
       const preservedRemote = existing.remoteHostId || callRemoteHostId;
@@ -625,6 +641,7 @@ function recordModelCalls(newCalls = [], options = {}) {
         windowsUsage.copyMeasurement(mergedRec, stateProgressed || usageOrder > 0 ? call : existing);
         delete mergedRec.email;
         delete mergedRec.accountEmail;
+        if (call.desktopTranscript) mergedRec.desktopTranscript = true;
         if (timeProgressed) {
           mergedRec.created_at = call.created_at;
           mergedRec.date = call.date;
@@ -637,9 +654,22 @@ function recordModelCalls(newCalls = [], options = {}) {
         if (preservedRemoteLabel) mergedRec.remoteLabel = String(preservedRemoteLabel);
         if (!mergedRec.source || mergedRec.source === 'desktop') mergedRec.source = 'ssh';
       }
-      draftCalls[call.callId] = mergedRec;
+      draftCalls[ledgerKey] = mergedRec;
       changed = true;
       if (stateProgressed || call.status !== 'streaming') hasFinalUpdate = true;
+    }
+  }
+
+  if (windowsUsage && changed) {
+    let shared;
+    for (const [key,remote] of Object.entries(draftCalls)) {
+      if (!remote?.remoteHostId || !draftCalls[remote.callId]?.desktopTranscript) continue;
+      shared ??= sharedWindowsHosts(windowsProfile.agDir);
+      if (!shared.has(remote.remoteHostId)) continue;
+      const match = windowsUsage.mergeSharedReceipt(draftCalls[remote.callId],remote);
+      if (!match) continue;
+      draftCalls[remote.callId] = match;
+      delete draftCalls[key];
     }
   }
 
@@ -1790,12 +1820,7 @@ function aggregateRemoteTokenUsage(store, options = {}) {
   };
 }
 
-function prepareCycleCalls(calls, agDir) {
-  if (!Array.isArray(calls)) return [];
-  const roots = process.platform === 'win32' && require('./windows-profile').historySources();
-  if (!roots || !agDir || path.relative(roots.agDir, agDir) ||
-      !calls.some(c => c?.remoteHostId || c?.source === 'ssh')) return calls;
-  // This is a per-scan observation, never persisted or supplied by the renderer.
+function sharedWindowsHosts(agDir) {
   const localIds = new Set(readLocalInstallationIds(agDir));
   const sharedHosts = new Set();
   if (localIds.size) {
@@ -1805,8 +1830,36 @@ function prepareCycleCalls(calls, agDir) {
       }
     }
   }
-  return calls.map(c => c?.remoteHostId || c?.source === 'ssh'
-    ? {...c, sharedLocalDesktop:sharedHosts.has(c.remoteHostId)} : c);
+  return sharedHosts;
+}
+
+function prepareCycleCalls(calls, agDir) {
+  if (!Array.isArray(calls)) return [];
+  const roots = process.platform === 'win32' && require('./windows-profile').historySources();
+  if (!roots || !agDir || path.relative(roots.agDir, agDir) ||
+      !calls.some(c => c?.remoteHostId || c?.source === 'ssh')) return calls;
+  // An SSH snapshot may identify a shared installation after ledger writes.
+  const sharedHosts = sharedWindowsHosts(agDir);
+  const local = new Map();
+  const prepared = calls.map((c,i) => {
+    if (c?.desktopTranscript) local.set(c.callId,i);
+    return c?.remoteHostId || c?.source === 'ssh'
+      ? {...c, sharedLocalDesktop:sharedHosts.has(c.remoteHostId)} : c;
+  });
+  return mergeKnownSharedReceipts(prepared,local);
+}
+
+function mergeKnownSharedReceipts(prepared,local) {
+  const {mergeSharedReceipt} = require('./windows-usage');
+  for (const [index,remote] of prepared.entries()) {
+    if (!remote?.sharedLocalDesktop || !local.has(remote.callId)) continue;
+    const pos = local.get(remote.callId);
+    const match = mergeSharedReceipt(prepared[pos],remote);
+    if (!match) continue;
+    prepared[pos] = match;
+    prepared[index] = null;
+  }
+  return prepared.filter(Boolean);
 }
 
 function reconcileAndBuildQuotaCycleSummary({
@@ -2390,7 +2443,8 @@ async function collectTokenHistoryAsync(options = {}) {
             if (fixedSources) {
               if (![inp,outp,cap,thinking,tot].every(n => Number.isFinite(n) && n >= 0)) continue;
               const validId = typeof explicitId === 'string' && explicitId.trim() && explicitId.length <= 1024 &&
-                !Object.hasOwn(Object.prototype,explicitId.trim()) && !/transcript\.jsonl#/i.test(explicitId);
+                !Object.hasOwn(Object.prototype,explicitId.trim()) && !explicitId.trim().startsWith(windowsUsage.keyPrefix) &&
+                !/transcript\.jsonl#/i.test(explicitId);
               if (validId) eventId = explicitId.trim();
               else {
                 // Matching line numbers do not prove that two local copies
@@ -2408,7 +2462,7 @@ async function collectTokenHistoryAsync(options = {}) {
               callId: eventId,
               // A transcript may predate login or belong to another profile.
               // Only a matching live call can establish an account for it.
-              ...(fixedSources ? {requiresAccountMatch:true} : {}),
+              ...(fixedSources ? {requiresAccountMatch:true,desktopTranscript:job.source==='desktop'} : {}),
               source: job.source,
               cascadeId: transcriptCascadeId,
               model,

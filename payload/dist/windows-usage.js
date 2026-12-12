@@ -44,4 +44,26 @@ function compatibleModels(a,b) {
   const compact = name => name.replace(/[^\p{L}\p{N}]+/gu,'');
   return !!compact(modelA) && compact(modelA) === compact(modelB);
 }
-module.exports = {total,compare,copyMeasurement,compatibleModels};
+// A remote and a local response may use the same host-supplied identifier.
+// Keep the original callId for matching while isolating their ledger keys.
+const keyPrefix = '@windows-ssh:';
+function remoteKey(hostId, callId) {
+  return keyPrefix + require('node:crypto').createHash('sha256')
+    .update(JSON.stringify([hostId,callId])).digest('hex');
+}
+function mergeSharedReceipt(local, remote) {
+  if (!local?.desktopTranscript || local.remoteHostId || local.source !== 'desktop' ||
+      remote?.source !== 'ssh' || !remote.remoteHostId || !remote.accountEmail ||
+      local.callId !== remote.callId || !local.cascadeId || local.cascadeId !== remote.cascadeId ||
+      local.status !== 'final' || remote.status !== 'final' || local.isHydratedBackfill || remote.isHydratedBackfill ||
+      (local.accountEmail && local.accountEmail !== remote.accountEmail) || !compatibleModels(local,remote)) return null;
+  // The exact response ID and shared installation anchor the server timestamp.
+  // Never copy the host identity to the local transcript.
+  const combined = {...local, accountEmail:remote.accountEmail};
+  for (const key of ['modelExactId','modelLabel','effort','durationSec','streamingSec','ttftSec','tps','origin']) {
+    if (remote[key] != null) combined[key] = remote[key];
+  }
+  copyMeasurement(combined, compare(remote,local)>0 ? remote : local);
+  return combined;
+}
+module.exports = {total,compare,copyMeasurement,compatibleModels,keyPrefix,remoteKey,mergeSharedReceipt};

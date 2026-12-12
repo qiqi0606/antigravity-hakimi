@@ -371,3 +371,86 @@ test('Windows mirrored desktop usage chooses one corrected measurement and keeps
     }
     assert.equal(merge('Gemini 4 Neon (High)').length,1);
   });
+
+test('Windows records exact SSH response IDs separately unless the installation and desktop transcript agree',
+  {skip:process.platform!=='win32'},async t=>{
+    const root=fs.mkdtempSync(path.join(os.tmpdir(),'共享 响应 '));
+    t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+    initialize({setPath(){},setAppLogsPath(){},setAppUserModelId(){}},{LOCALAPPDATA:root,USERPROFILE:root});
+    const {agDir,agDesktopDir}=historySources();
+    const folder=path.join(agDesktopDir,'brain','conversation');
+    fs.mkdirSync(folder,{recursive:true});
+    fs.writeFileSync(path.join(agDesktopDir,'installation_id'),'home-installation\n');
+    const file=path.join(folder,'transcript.jsonl');
+    const start=Date.parse('2026-12-01T11:00:00Z');
+    const email='live@example.invalid';
+    const model='Gemini 4 Neon (High)';
+    const {parseGeneratorCall}=require('../payload/dist/meter-core');
+    const scan=()=>collector.collectTokenHistoryAsync({agDir,force:true,userStatus:null});
+    for (const hostId of ['shared','unrelated']) {
+      assert.ok(collector.upsertRemoteHostTokenUsage({
+        hostId,installationId:hostId==='shared'?'home-installation':'other-installation',
+        syncedAt:new Date(start-1000).toISOString(),desktop:{dailyMap:{}},cli:{dailyMap:{}}
+      },agDir).ok);
+    }
+    for (const order of ['live','history']) {
+      for (const hostId of ['shared','unrelated']) {
+        const responseId=hostId+'-'+order;
+        const receipt=parseGeneratorCall({created_at:new Date(start+2000).toISOString(),
+          chatModel:{modelDisplayName:model,finishReason:'STOP',usage:{responseId,inputTokens:8,outputTokens:4}}
+        },'conversation','ssh');
+        const live=()=>assert.equal(collector.recordModelCalls([receipt],{agDir,remoteHostId:hostId,accountEmail:email}).ok,true);
+        if (order==='live') live();
+        fs.appendFileSync(file,JSON.stringify({responseId,model,created_at:new Date(start).toISOString(),
+          input_tokens:20,output_tokens:4})+'\n');
+        await scan();
+        if (order==='history') live();
+        const calls=Object.values(collector.loadPricingLedger(agDir).calls).filter(c=>c.callId===responseId);
+        const desktop=calls.find(c=>c.source==='desktop');
+        assert.equal(desktop.timestamp,start);
+        assert.equal(desktop.totalTokens,24);
+        assert.equal(desktop.remoteHostId,undefined);
+        if (hostId==='shared') {
+          assert.equal(calls.length,1);
+          assert.equal(desktop.accountEmail,email);
+        } else {
+          assert.equal(calls.length,2);
+          assert.equal(desktop.accountEmail,undefined);
+          const remote=calls.find(c=>c.remoteHostId===hostId);
+          assert.equal(remote.timestamp,start+2000);
+          assert.equal(remote.totalTokens,12);
+          assert.equal(remote.accountEmail,email);
+        }
+      }
+    }
+
+    // The first SSH sync can arrive after both receipts. Before confirmation,
+    // only the actual SSH call is assigned. After confirmation, use one local
+    // server measurement without copying the account into the original files.
+    const late='late@example.invalid';
+    const responseId='late-receipt';
+    fs.appendFileSync(file,JSON.stringify({responseId,model,created_at:new Date(start).toISOString(),
+      input_tokens:20,output_tokens:4})+'\n');
+    await scan();
+    const receipt=parseGeneratorCall({created_at:new Date(start+2000).toISOString(),
+      chatModel:{modelDisplayName:model,finishReason:'STOP',usage:{responseId,inputTokens:8,outputTokens:4}}
+    },'conversation','ssh');
+    assert.ok(collector.recordModelCalls([receipt],{agDir,remoteHostId:'late',accountEmail:late}).ok);
+    const cycle=require('../payload/dist/meter-quota-cycle');
+    const quotaGroups=[{displayName:'Gemini Models',buckets:[{
+      window:'weekly',remainingFraction:1,resetTime:'2026-12-08T11:00:00Z'
+    }]}];
+    const state=cycle.loadQuotaCycleStore(agDir);
+    cycle.reconcileAccountQuotaCycles(state,late,quotaGroups,{now:start-1000,multiAccountDetected:true,calls:[]});
+    assert.ok(cycle.saveQuotaCycleStore(state,agDir).ok);
+    const summary=()=>collector.saveQuotaCycleConfig({groups:{'gemini-models':{warnThresholdPct:50}}},
+      {agDir,accountEmail:late,quotaGroups,now:start+5000}).summary.groups[0];
+    assert.equal(summary().bySource.ssh.totalTokens,12);
+    assert.ok(collector.upsertRemoteHostTokenUsage({hostId:'late',installationId:'home-installation',
+      syncedAt:new Date(start+3000).toISOString(),desktop:{dailyMap:{}},cli:{dailyMap:{}}},agDir).ok);
+    const merged=summary();
+    assert.equal(merged.bySource.desktop.totalTokens,24);
+    assert.equal(merged.bySource.ssh.totalTokens,0);
+    assert.equal(merged.inputTokens,20);
+    assert.equal(fs.readFileSync(file,'utf8').includes(late),false);
+  });
