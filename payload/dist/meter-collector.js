@@ -515,7 +515,7 @@ function recordModelCalls(newCalls = [], options = {}) {
   const windowsProfile = process.platform === 'win32' && require('./windows-profile').historySources();
   const fallbackEmail = normalizeEmailKey(
     optsObj.accountEmail ||
-    (!targetDir ? (cachedHostUserStatus?.email || (!windowsProfile && cachedTokenHistory?.planStatus?.email) || '') : '')
+    (!targetDir && !optsObj.requireLiveAccount ? (cachedHostUserStatus?.email || (!windowsProfile && cachedTokenHistory?.planStatus?.email) || '') : '')
   );
 
   // 使用独立副本避免在写入磁盘失败前原地修改共享缓存
@@ -533,7 +533,7 @@ function recordModelCalls(newCalls = [], options = {}) {
     const remoteFallbackEmail = callRemoteHostId
       ? normalizeEmailKey(
           optsObj.accountEmail ||
-          (!targetDir ? getCachedRemoteHostEmail(callRemoteHostId) : '')
+          (!targetDir && !optsObj.requireLiveAccount ? getCachedRemoteHostEmail(callRemoteHostId) : '')
         )
       : '';
     const historyOnly = windowsProfile && (call.requiresAccountMatch || call.isHydratedBackfill);

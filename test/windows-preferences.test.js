@@ -107,3 +107,40 @@ test('Windows SSH account changes invalidate every action from the old quota pan
     assert.equal(input.agDir,undefined);
   }
 });
+
+test('Windows binds call receipts to the current document and live account without accepting renderer identity',async()=>{
+  const writes=[];
+  let reads=0;
+  const fake={callId:'r1',status:'final',source:'cli',remoteHostId:'injected',remoteLabel:'injected',
+    sharedLocalDesktop:true,requiresAccountMatch:true,agDir:'bad',accountEmail:'bad@example.invalid',
+    email:'bad@example.invalid',text:'private',inputTokens:20,outputTokens:6,durationSec:1.5,tps:4};
+  const deps={...local,windowsProfile:true,recordModelCalls:(calls,opts)=>{
+    writes.push({calls,opts});
+    return {ok:true,changed:true};
+  },markConversationTurnCompleted(){},markRemoteHostTokenDirty(){},fetchUserStatusFromHost:async flags=>{
+    reads++;
+    return flags.requireLive && flags.force && {email:'Current@example.invalid'};
+  }};
+  const run=(input,override={})=>main.handleRecordCalls({},[input],{...deps,...override});
+  assert.equal((await run({...fake,isHydratedBackfill:true})).ok,true);
+  assert.equal(reads,0);
+  assert.equal(writes[0].opts.accountEmail,'');
+  assert.equal(writes[0].calls[0].isHydratedBackfill,true);
+  assert.equal((await run(fake)).ok,true);
+  assert.equal(reads,1);
+  assert.deepEqual(writes[1].calls,[{callId:'r1',status:'final',source:'desktop',
+    inputTokens:20,outputTokens:6,durationSec:1.5,tps:4}]);
+  assert.deepEqual(writes[1].opts,{requireLiveAccount:true,accountEmail:'current@example.invalid'});
+  assert.equal((await run(fake,{fetchUserStatusFromHost:async()=>{throw Error('offline');}})).ok,true);
+  assert.deepEqual(writes[2].opts,{requireLiveAccount:true,accountEmail:''});
+  const remote={getRemoteBackendForSender:()=>({hostId:'actual'}),
+    getCachedRemoteHostUserStatus:()=>({email:'stale@example.invalid'}),getRemoteSession:()=>null};
+  assert.equal((await run(fake,remote)).ok,true);
+  assert.equal(writes[3].calls[0].source,'ssh');
+  assert.equal(writes[3].opts.remoteHostId,'actual');
+  assert.equal(writes[3].opts.accountEmail,'');
+  assert.equal((await run(fake,{captureDocument:()=>()=>false})).ok,false);
+  assert.equal((await run({...fake,callId:'__proto__'})).ok,false);
+  assert.equal((await run({...fake,callId:'transcript.jsonl#1'})).ok,false);
+  assert.equal(writes.length,4);
+});

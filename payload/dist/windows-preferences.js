@@ -98,4 +98,25 @@ function quotaInput(raw) {
   return out;
 }
 
-module.exports = {uiProjection,settingsSnapshot,saveSettings,quotaInput};
+// Keep the generator metadata contract separate from main-process attribution.
+// A renderer cannot set an account, host, storage path or shared-home marker.
+function callInput(batch, remote) {
+  if (!Array.isArray(batch)) throw Error('无效调用记录');
+  return batch.map(raw => {
+    if (!record(raw) || !text(raw.callId) || !raw.callId.trim() ||
+        Object.hasOwn(Object.prototype,raw.callId) || /transcript\.jsonl#/i.test(raw.callId) ||
+        !['final','streaming'].includes(raw.status)) throw Error('无效调用记录');
+    const call = strings(raw,['callId','cascadeId','model','modelKey','modelExactId','modelLabel',
+      'effort','status','date','created_at','origin']);
+    call.source = remote ? 'ssh' : 'desktop';
+    for (const key of ['inputTokens','cacheTokens','cacheReadTokens','outputTokens','thinkingTokens',
+      'responseTokens','totalTokens','timestamp','ttftSec','streamingSec','durationSec','tps']) {
+      if (scalar(raw[key]) && raw[key] >= 0) call[key] = raw[key];
+    }
+    if (raw.isHydratedBackfill === true) call.isHydratedBackfill = true;
+    if (typeof raw.isEstimated === 'boolean') call.isEstimated = raw.isEstimated;
+    return call;
+  });
+}
+
+module.exports = {uiProjection,settingsSnapshot,saveSettings,quotaInput,callInput};

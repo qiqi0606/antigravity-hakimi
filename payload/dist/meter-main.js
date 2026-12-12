@@ -1815,9 +1815,30 @@ async function handleRecordCalls(event, calls, deps = {}) {
 
   try {
     const remote = getRemote(event?.sender);
+    const windowsProfile = deps.windowsProfile ?? (process.platform === 'win32' && !!require('./windows-profile').historySources());
+    if (windowsProfile) calls = require('./windows-preferences').callInput(calls, Boolean(remote));
     const hasFinalCall = Array.isArray(calls) && calls.some(c => c?.status === 'final' && !c?.isHydratedBackfill);
     let recordOpts = deps.recordOptions || undefined;
-    if (remote) {
+    if (windowsProfile) {
+      const valid = captureDocument(event,deps);
+      let status = null;
+      if (hasFinalCall) {
+        try {
+          status = remote
+            ? await resolveRemoteStatusForHost(event,remote,url,deps,{requireLive:true})
+            : await (deps.fetchUserStatusFromHost || fetchUserStatusFromHost)({force:true,requireLive:true});
+        } catch { /* Preserve usage without guessing the account on a failed refresh. */ }
+      }
+      if (!valid() || getRemote(event?.sender)?.hostId !== remote?.hostId) {
+        return {ok:false,changed:false,error:'聊天页面已切换，请刷新用量'};
+      }
+      recordOpts = {
+        ...deps.recordOptions,
+        requireLiveAccount:true,
+        accountEmail:typeof status?.email === 'string' ? status.email.trim().toLowerCase() : '',
+        ...(remote ? {remoteHostId:remote.hostId,remoteLabel:remote.label || remote.hostId} : {})
+      };
+    } else if (remote) {
       let remoteEmail = getCachedEmail(remote.hostId);
       if (!remoteEmail) {
         const remoteStatus = await resolveRemoteStatusForHost(event, remote, url, deps, {
