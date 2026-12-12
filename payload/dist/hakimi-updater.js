@@ -317,7 +317,9 @@ function createHakimiUpdater(defaultOptions = {}) {
         if (ssh.getRemoteBackendForWindow(win)) continue;
         const wc = typeof utils.getHubWebContents === 'function' ? utils.getHubWebContents(win) : win.webContents;
         if (wc && !wc.isDestroyed?.() && !ssh.getRemoteBackendForSender(wc)) {
-          wc.send(UPDATER_CHANGED_CHANNEL, snap);
+          if (process.platform==='win32') {
+            if (require('./meter-main').isCurrentWindowsView(win,wc)) wc.mainFrame.send(UPDATER_CHANGED_CHANNEL,snap);
+          } else wc.send(UPDATER_CHANGED_CHANNEL, snap);
         }
       }
     } catch {}

@@ -4,6 +4,38 @@
 // also fire for permission dialogs, auth flows and unrelated browser windows.
 const hubs = new WeakMap();
 const bindings = new WeakMap();
+const navigating = new WeakSet();
+const watchers = new WeakMap();
+const windows = new WeakMap();
+
+function changesDocument(details,url,sameDocument,mainFrame) {
+  return (details?.isMainFrame ?? mainFrame) === true &&
+    (details?.isSameDocument ?? sameDocument) !== true;
+}
+function watch(win,wc,stop) {
+  const old=windows.get(win);
+  if (old && old!==wc) {
+    bindings.delete(old);
+    watchers.get(old)?.();
+  }
+  windows.set(win,wc);
+  if (watchers.has(wc)) return;
+  watchers.set(wc,stop);
+  const invalidate=()=>{
+    const active=bindings.delete(wc);
+    navigating.add(wc);
+    if (active) stop();
+  };
+  wc.on('did-start-navigation',(...args)=>{ if (changesDocument(...args)) invalidate(); });
+  wc.on('render-process-gone',invalidate);
+  wc.on('dom-ready',()=>navigating.delete(wc));
+  wc.on('did-stop-loading',()=>navigating.delete(wc));
+  wc.once('destroyed',()=>{
+    bindings.delete(wc);
+    watchers.delete(wc);
+    if (windows.get(win)===wc) windows.delete(win);
+  });
+}
 function origin(value) {
   try {
     const url = new URL(value);
@@ -58,20 +90,27 @@ function bind(win, wc, adapter) {
   try {
     const site = origin(wc?.getURL?.());
     const host = scope(win,wc,adapter,site);
-    if (!host) return false;
+    if (!host || !wc.mainFrame || wc.mainFrame.detached || navigating.has(wc)) return false;
     const old = bindings.get(wc);
     if (old && (old.win !== win || old.host !== host || old.session !== wc.session)) return false;
     const hub = hubs.get(win);
     if (hub.host && hub.host !== host) return false;
     hub.host = host;
-    bindings.set(wc,{win,site,host,session:wc.session});
+    if (!old || old.site!==site || old.frame!==wc.mainFrame) {
+      if (old) {
+        bindings.delete(wc);
+        watchers.get(wc)?.();
+      }
+      bindings.set(wc,{win,site,host,session:wc.session,frame:wc.mainFrame});
+    }
     return true;
   } catch { return false; }
 }
 function current(win,wc,adapter) {
   try {
     const row = bindings.get(wc);
-    return !!row && row.win === win && row.session === wc.session && origin(wc.getURL()) === row.site &&
+    return !!row && row.win === win && row.frame===wc.mainFrame && !row.frame.detached &&
+      row.session === wc.session && origin(row.frame.url)===row.site && origin(wc.getURL()) === row.site &&
       scope(win,wc,adapter,row.site) === row.host;
   } catch { return false; }
 }
@@ -81,4 +120,11 @@ function accepts(event, adapter) {
   if (!row || !wc.mainFrame || event.senderFrame !== wc.mainFrame) return false;
   return origin(event.senderFrame.url) === row.site && current(row.win,wc,adapter);
 }
-module.exports = {registerHub,isHub,mainView,bind,current,accepts};
+// Pin asynchronous work to the exact document, even for same-origin reloads.
+function capture(event,adapter) {
+  const wc=event?.sender;
+  const row=bindings.get(wc);
+  const valid=accepts(event,adapter);
+  return ()=>valid && row===bindings.get(wc) && current(row.win,wc,adapter);
+}
+module.exports = {registerHub,isHub,mainView,bind,current,accepts,capture,changesDocument,watch};

@@ -154,3 +154,68 @@ test('Windows SSH reconnect pins the host even when the view and port change', (
   hostId = 'other';
   assert.equal(guard.bind(win,replacement,adapter),false);
 });
+
+test('Windows revokes output and old work on main-frame reload, retaining same-document activity',()=>{
+  const {EventEmitter}=require('node:events');
+  const {win,wc,event,adapter}=setup();
+  Object.setPrototypeOf(wc,EventEmitter.prototype);
+  let stopped=0;
+  guard.registerHub(win,wc.getURL(),false);
+  guard.watch(win,wc,()=>stopped++);
+  assert.equal(guard.bind(win,wc,adapter),true);
+  const before=guard.capture(event,adapter);
+  assert.ok(before());
+  wc.emit('did-start-navigation',{isSameDocument:true,isMainFrame:true});
+  wc.emit('did-start-navigation',{},'',false,false);
+  assert.ok(guard.bind(win,wc,adapter));
+  assert.ok(before());
+  assert.equal(stopped,0);
+  wc.emit('did-start-navigation',{isSameDocument:false,isMainFrame:true});
+  assert.equal(before(),false);
+  assert.equal(guard.bind(win,wc,adapter),false);
+  assert.equal(stopped,1);
+  wc.emit('dom-ready');
+  assert.ok(guard.bind(win,wc,adapter));
+  assert.equal(before(),false);
+  const after=guard.capture(event,adapter);
+  assert.ok(after());
+  wc.emit('did-start-navigation',{},'',false,true);
+  assert.equal(stopped,2);
+  assert.equal(after(),false);
+  wc.emit('did-stop-loading');
+  assert.ok(guard.bind(win,wc,adapter));
+  wc.mainFrame.detached=true;
+  assert.equal(guard.accepts(event,adapter),false);
+});
+
+test('Windows aborts pending starts and drops late command output and file actions on document replacement',async()=>{
+  let valid=true,starts=0,files=0,send;
+  const output=[];
+  const {event}=setup();
+  const deps={
+    captureDocument:()=>()=>valid,
+    isLocalMainFrameSender:()=>new URL(event.senderFrame.url),
+    getRemoteBackendForSender:()=>null,
+    callRpc:async()=>({}),
+    runner:{
+      resolveConversationCwd:async()=>{valid=false;return {ok:true,cwd:'C:\\work'};},
+      startCodeBlockRun:(_,opts)=>{starts++;send=opts.emit;return {ok:true};},
+    },
+    fileActions:{isRelativeInput:()=>true,revealLocalFile:()=>{files++;return {ok:true};}},
+    emit:data=>output.push(data)
+  };
+  const req={command:'synthetic'};
+  assert.equal((await main.handleCodeBlockRun(event,req,deps)).ok,false);
+  assert.equal(starts,0);
+  valid=true;
+  assert.equal((await main.handleFileReveal(event,{uri:'file.txt'},deps)).ok,false);
+  assert.equal(files,0);
+  valid=true;
+  deps.runner.resolveConversationCwd=async()=>({ok:true,cwd:'C:\\work'});
+  assert.equal((await main.handleCodeBlockRun(event,req,deps)).ok,true);
+  assert.equal(starts,1);
+  send('first');
+  valid=false;
+  send('late');
+  assert.deepEqual(output,['first']);
+});

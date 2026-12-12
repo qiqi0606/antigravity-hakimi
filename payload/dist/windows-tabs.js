@@ -1,13 +1,13 @@
 'use strict';
 
-function createWindowsTabs() {
+function createWindowsTabs(current=()=>true) {
   const members = new Map(); // BaseWindow lives longer than its main view.
   const hidden = new Set();
   let config = {mode:'off',alwaysShowTabBar:true};
   const alive = row => Boolean(row && !row.win.isDestroyed?.() && members.get(row.win) === row);
   const included = row => alive(row) && !row.detached &&
     (config.mode === 'all' || (config.mode === 'ssh-only' && row.ssh));
-  const eligible = row => included(row) && row.ready && row.view && !row.view.isDestroyed?.();
+  const eligible = row => included(row) && row.ready && row.view && !row.view.isDestroyed?.() && current(row.win,row.view);
   const group = () => [...members.values()].filter(eligible);
   function list(row) {
     if (!eligible(row)) return [];
@@ -38,7 +38,9 @@ function createWindowsTabs() {
       if (!alive(row)) continue;
       if (!included(row)) restore(row);
       if (!row.ready || !row.view || row.view.isDestroyed?.()) continue;
-      try { row.view.send('context-meter:windows-tabs-changed',list(row)); } catch {}
+      try {
+        if (current(row.win,row.view)) (row.view.mainFrame || row.view).send('context-meter:windows-tabs-changed',list(row));
+      } catch {}
     }
   }
   function select(row,from) {
@@ -80,8 +82,8 @@ function createWindowsTabs() {
     row.view = view;
     row.ready = false;
     if (!view || view.isDestroyed?.()) return;
-    const onNavigation = (_event,_url,sameDocument,mainFrame) => {
-      if (!mainFrame || sameDocument || row.view !== view) return;
+    const onNavigation = (...args) => {
+      if (row.view !== view || !require('./windows-sender').changesDocument(...args)) return;
       row.ready = false;
       publish();
     };
@@ -157,4 +159,6 @@ function createWindowsTabs() {
   }
   return {attach,configure,request,status,hasPeer};
 }
-module.exports = {...createWindowsTabs(),createWindowsTabs};
+module.exports = {
+  ...createWindowsTabs((win,view)=>require('./meter-main').isCurrentWindowsView(win,view)),createWindowsTabs
+};

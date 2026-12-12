@@ -125,3 +125,22 @@ test('Windows tabs deny cross-host titles and new local window requests from SSH
   tabs.configure(config);
   assert.equal(a.messages.length,previous);
 });
+
+test('Windows tab broadcasts require a current document and react to modern Electron navigation',()=>{
+  let authorized=true;
+  const tabs=createWindowsTabs(()=>authorized);
+  const {win,view,messages}=fixture(11,'private title');
+  const config={mode:'all',alwaysShowTabBar:true};
+  tabs.attach(win,false,config,view);
+  assert.equal(tabs.request(view,'list').length,1);
+  view.emit('did-start-navigation',{isSameDocument:true,isMainFrame:true});
+  assert.equal(tabs.status().tabbedWindowCount,1);
+  authorized=false;
+  const count=messages.length;
+  tabs.configure(config);
+  assert.equal(messages.length,count);
+  assert.equal(tabs.status().tabbedWindowCount,0);
+  authorized=true;
+  view.emit('did-start-navigation',{isSameDocument:false,isMainFrame:true});
+  assert.equal(tabs.status().tabbedWindowCount,0);
+});

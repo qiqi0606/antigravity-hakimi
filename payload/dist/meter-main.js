@@ -130,6 +130,16 @@ function windowsViewAdapter() {
   };
 }
 
+function captureDocument(event,deps) {
+  if (typeof deps?.captureDocument==='function') return deps.captureDocument(event);
+  if (!ipcMain || process.platform!=='win32') return ()=>true;
+  return require('./windows-sender').capture(event,windowsViewAdapter());
+}
+function isCurrentWindowsView(win,wc) {
+  return require('./windows-sender').current(win,wc,windowsViewAdapter());
+}
+exports.isCurrentWindowsView=isCurrentWindowsView;
+
 function isLocalMainFrameSender(event) {
   try {
     if (ipcMain && process.platform === 'win32' &&
@@ -1042,6 +1052,11 @@ exports.installContextMeter = function (win) {
   const bindToWc = (wc) => {
     if (!wc || boundWebContents.has(wc)) return;
     boundWebContents.add(wc);
+    if (ipcMain && process.platform === 'win32') {
+      require('./windows-sender').watch(win,wc,()=>{
+        try { require('./meter-shell-runner').stopAllRunsForOwner(String(wc.id)); } catch {}
+      });
+    }
     if (process.platform === 'win32') {
       try {
         const ssh = Boolean(getRemoteBackendForWindow(win) || getRemoteBackendForSender(wc));
@@ -1590,7 +1605,9 @@ async function handleCodeBlockCwd(event, payload = {}, deps = {}) {
   try {
     const runner = deps.runner || require('./meter-shell-runner');
     const req = payload && typeof payload === 'object' ? payload : {};
+    const valid=captureDocument(event,deps);
     const callRpc = await resolveLocalRpcCallerForCodeRun(deps);
+    if (!valid()) return {ok:false,error:'聊天页面已切换，请重新运行'};
     const res = await runner.resolveConversationCwd({
       cascadeId: req.cascadeId,
       workspaceUriHint: req.workspaceUriHint,
@@ -1599,6 +1616,7 @@ async function handleCodeBlockCwd(event, payload = {}, deps = {}) {
       bypassCache: req.bypassCache === true,
       homeDir: deps.homeDir,
     });
+    if (!valid()) return {ok:false,error:'聊天页面已切换，请重新查询'};
     return { ...res, supported: true };
   } catch (e) {
     return { ok: false, error: e.message };
@@ -1620,7 +1638,9 @@ async function handleCodeBlockRun(event, payload = {}, deps = {}) {
   try {
     const runner = deps.runner || require('./meter-shell-runner');
     const req = payload && typeof payload === 'object' ? payload : {};
+    const valid=captureDocument(event,deps);
     const callRpc = await resolveLocalRpcCallerForCodeRun(deps);
+    if (!valid()) return {ok:false,error:'聊天页面已切换，请重新运行'};
     const cwdRes = await runner.resolveConversationCwd({
       cascadeId: req.cascadeId,
       workspaceUriHint: req.workspaceUriHint,
@@ -1630,12 +1650,14 @@ async function handleCodeBlockRun(event, payload = {}, deps = {}) {
     });
     const sender = event?.sender;
     const ownerKey = sender && sender.id !== undefined ? String(sender.id) : 'default';
-    const emit = typeof deps.emit === 'function'
+    if (!valid()) return {ok:false,error:'聊天页面已切换，请重新运行'};
+    const deliver = typeof deps.emit === 'function'
       ? deps.emit
       : (evData) => {
           try {
             if (sender && !sender.isDestroyed?.() && typeof sender.send === 'function') {
-              sender.send('context-meter:code-run-event', evData);
+              const destination=ipcMain && process.platform==='win32' ? event.senderFrame : sender;
+              destination.send('context-meter:code-run-event', evData);
             }
           } catch {}
         };
@@ -1644,7 +1666,7 @@ async function handleCodeBlockRun(event, payload = {}, deps = {}) {
       cwd: cwdRes.cwd,
       cwdSource: cwdRes.cwdSource,
       ownerKey,
-      emit,
+      emit(data) { if (valid()) deliver(data); },
     });
   } catch (e) {
     return { ok: false, error: e.message };
@@ -1850,6 +1872,7 @@ async function invokeScopedQuotaCycleMutation(event, payload, deps, defaultFn) {
     ? deps.getRemoteBackendForSender
     : getRemoteBackendForSender;
   try {
+    const valid=captureDocument(event,deps);
     const remote = getRemote(event?.sender);
     if (remote) {
       const remoteStatus = await resolveRemoteStatusForHost(event, remote, url, deps,
@@ -1879,6 +1902,7 @@ async function invokeScopedQuotaCycleMutation(event, payload, deps, defaultFn) {
         tierName: remoteTier,
         quotaGroups: remoteGroups,
       };
+      if (!valid()) return {ok:false,error:'聊天页面已切换，请刷新额度'};
       return defaultFn(safePayload, remoteOpts);
     }
     if ((deps.platform || process.platform) === 'win32') {
@@ -1893,6 +1917,7 @@ async function invokeScopedQuotaCycleMutation(event, payload, deps, defaultFn) {
         isRemoteScope:false, accountEmail:email, tierName:status.tierName || null,
         quotaGroups:Array.isArray(status.modelQuotaGroups) ? status.modelQuotaGroups : []
       };
+      if (!valid()) return {ok:false,error:'聊天页面已切换，请刷新额度'};
       return defaultFn({...filtered,...scope},{...(deps.collectorOptions || {}),...scope});
     }
     const safeLocal = payload && typeof payload === 'object' ? payload : {};
@@ -1993,7 +2018,9 @@ async function handleFileResolve(event, payload = {}, deps = {}) {
     const fileActions = deps.fileActions || require('./meter-file-actions');
     const req = payload && typeof payload === 'object' ? payload : { uri: String(payload || '') };
     const rawInput = typeof req.uri === 'string' && req.uri.trim() ? req.uri.trim() : String(req.path || '').trim();
+    const valid=captureDocument(event,deps);
     const cwd = await resolveCwdForFileAction(req, deps, fileActions);
+    if (!valid()) return {ok:false,error:'聊天页面已切换，请重新操作'};
     const parsed = fileActions.parseFileTarget(rawInput, {
       ...(deps.fileOptions || {}),
       homeDir: deps.homeDir || deps.fileOptions?.homeDir,
@@ -2034,7 +2061,9 @@ async function handleFileReveal(event, payload = {}, deps = {}) {
     const fileActions = deps.fileActions || require('./meter-file-actions');
     const req = payload && typeof payload === 'object' ? payload : { uri: String(payload || '') };
     const rawInput = typeof req.uri === 'string' && req.uri.trim() ? req.uri.trim() : String(req.path || '').trim();
+    const valid=captureDocument(event,deps);
     const cwd = await resolveCwdForFileAction(req, deps, fileActions);
+    if (!valid()) return {ok:false,error:'聊天页面已切换，请重新操作'};
     const res = await fileActions.revealLocalFile(rawInput, {
       ...(deps.fileOptions || {}),
       homeDir: deps.homeDir || deps.fileOptions?.homeDir,
@@ -2063,7 +2092,9 @@ async function handleFileOpenWith(event, payload = {}, deps = {}) {
     const fileActions = deps.fileActions || require('./meter-file-actions');
     const req = payload && typeof payload === 'object' ? payload : {};
     const rawInput = typeof req.uri === 'string' && req.uri.trim() ? req.uri.trim() : String(req.path || '').trim();
+    const valid=captureDocument(event,deps);
     const cwd = await resolveCwdForFileAction(req, deps, fileActions);
+    if (!valid()) return {ok:false,error:'聊天页面已切换，请重新操作'};
     const res = await fileActions.openFileWithApp(rawInput, req.appId, {
       ...(deps.fileOptions || {}),
       homeDir: deps.homeDir || deps.fileOptions?.homeDir,
@@ -2094,7 +2125,9 @@ async function handleFileCopy(event, payload = {}, deps = {}) {
     const fileActions = deps.fileActions || require('./meter-file-actions');
     const req = payload && typeof payload === 'object' ? payload : { uri: String(payload || '') };
     const rawInput = typeof req.uri === 'string' && req.uri.trim() ? req.uri.trim() : String(req.path || '').trim();
+    const valid=captureDocument(event,deps);
     const cwd = await resolveCwdForFileAction(req, deps, fileActions);
+    if (!valid()) return {ok:false,error:'聊天页面已切换，请重新操作'};
     const res = await fileActions.copyLocalFileToClipboard(rawInput, {
       ...(deps.fileOptions || {}),
       homeDir: deps.homeDir || deps.fileOptions?.homeDir,
