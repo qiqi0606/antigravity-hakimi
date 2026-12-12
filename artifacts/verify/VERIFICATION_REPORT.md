@@ -3,16 +3,16 @@
 
 | 项 | 状态 | 证据与限制 |
 |---|---|---|
-| AC-1 | 未通过 | feature_list.json 和 windows/PARITY.md 已索引 285 项，含逐条核对要点，默认值、交互与错误行为仍需实测。 |
+| AC-1 | 未通过 | feature_list.json 和 windows/PARITY.md 已索引 292 项，含逐条核对要点，默认值、交互与错误行为仍需实测。 |
 | AC-2 | 未运行 | 个人 fork 已核实，Windows GitHub CLI 未授权。没有 CI run、远端执行 SHA、退出码或产物。未在本地编译或测试。 |
 | AC-3 | 未运行 | Edge 回环页面为模拟宿主。lifecycle 计划观察托管机窗口响应、可用控件、偏好重启、同版本切换与卸载。真实登录、额度刷新、历史、SSH、跨版本升级、回滚及原安装共存未验证。 |
-| AC-4 | 未通过 | 独立子代理完成 65c3116 和 a52a09b 两轮只读评审，见 [发现与修正记录](REVIEW.md)。新提交未复核。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
+| AC-4 | 未通过 | 独立子代理完成 65c3116、a52a09b、b36af8f 三轮只读评审，见 [发现与修正记录](REVIEW.md)。新提交未复核。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
 
 远端工作流 .github/workflows/windows-parity.yml 在公开个人 fork 运行。windows/verify.ps1 保存 Windows 镜像、架构、提交、Node 与 PowerShell 版本、命令及退出码到 ci/results.md，逐套件保留 TAP 和模拟页面截图。零退出码不能替代依赖平台的用例审计，特别是原测试内直接 return 的情形。
 
 ## 当前证据
-上游 main 和个人 fork main 复查均为上述基线。没有发现远端 windows-parity 分支。Chrome 已登录个人账号，Windows CLI 授权检查三次退出码均为 1。独立审查器进程结束码 0 只表示生成了阻塞说明。没有测试通过的含义。
-当前计数为 260 项开发中、8 项待处理、17 项阻塞、0 项通过。源码入表只代表识别了可复用或修改的位置，套件命令未证明单项覆盖。
+最近一次成功读取时，上游与个人 fork 的 main 均为上述基线，未发现远端 windows-parity 分支。后续复查上游不变，个人 fork 两次连接重置，公开接口限流，本轮无法再次确认个人分支。Chrome 已登录个人账号，Windows CLI 授权检查三次退出码均为 1。独立审查器进程结束码 0 只表示生成了阻塞说明。没有测试通过的含义。
+当前计数为 274 项开发中、0 项待处理、18 项阻塞、0 项通过。源码入表只代表识别了可复用或修改的位置，套件命令未证明单项覆盖。
 新增更新检查同时读取官方 Windows 清单与个人分支提交。官方版本可尝试暂存和退出后切换，切换前增加助手摘要、目标摘要和签名检查，要求新进程在 45 秒内出现可响应窗口并稳定 5 秒。检查仅判断同路径窗口响应，不能证明主界面功能正确。分支更新要求维护者从已成功的同一分支 push 任务核实 windows/verified-source.json。源提交和候选版本的每个允许文件均需匹配其 SHA-256，打包规则不得改变。清单未独立签名，当前没有合格的 Windows 目标。版本清单和下载服务未实测。
 
 ## 最近实现与待验证证据
@@ -40,7 +40,11 @@
 | ae739f5、582ce7b、386da36 | windows-publication、windows-deploy | 改名前、写收据、指针切换、冲突隔离、回收及意外中断 |
 | b36af8f、4216e33 | windows-shortcut、windows-state | 真实 Windows 快捷方式占用、同名冲突、异常恢复和旧版复核 |
 | 54f95ca、d080120、eb0a93a | windows-products、windows-history、file-context-menu | 目录联接、CLI 归档与平台专属路径 |
-| e34499f | windows-sender、windows-tabs | 新旧导航事件、任务撤销与晚到输出 |
+| e34499f、2044dd9 | windows-sender、windows-tabs | 新旧导航事件、任务撤销、晚到输出和本地来源 |
+| 5b95af7、e51ea17、640f02b | windows-deploy、windows-publication | 官方路径、旧记录、未封存目录与成功切换后的版本保留 |
+| 33de0d8、ba6b097 | windows-history、windows-feed | 统计文件隔离、简化清单复取和完整包校验 |
+| 5135064、0d48549 | windows-fork、Edge 与可见性记录 | [14 个宿主分支核对项](../../windows/FORK_ACCEPTANCE.md) 均未实测 |
+| 2613f3a | windows-ssh-pack、windows-sender | 引导字节保持、会话跟踪和 Linux 远端交互 |
 
 以上入口均未在远端执行。不得把提交、候选入口或文本审查视为成功的测试结果。
 
@@ -48,6 +52,7 @@
 - README 第 34 行声明输入与输出速率。payload/dist/meter-core.js 第 505 至 524 行的计算没有独立输入耗时，先保留 METER-7 阻塞，待实机核对。
 - 1b26fc1 仅增加离线模拟约定三行注释。未实现该场景，无开关或自动改写，更不作为验收结果。
 - 不修改服务端权限、账号地区和免费层级。Windows 禁用 CLI 修改，保留官方 SSH 引导。原 macOS/Linux 源码保留。
+- SSH-7 未实现。[官方 SSH 条件](https://antigravity.google/docs/ssh/) 仅列 Linux x64 和 arm64 远端，没有找到获准的已有 Mac 桌面附着接口。阶段性本地接入不代表已连接。
 - 账号冷切换依赖 macOS Keychain，Windows 未取得可用官方接口，禁止搬运登录凭据。未复用官方 Electron 配置目录。
 - 桌面图标仅覆盖窗口和快捷方式，未改写签名 EXE。分组窗口与 macOS 原生标签不同。路径默认打开仅允许部分文件类型。卸载保留版本目录及用户数据。可另行移除未修改的非活动版本。
 - 上游中文、主题、计量、统计、代理、远端聚合等通过打包器复用，待确认真实 Windows ASAR 结构、签名策略、运行布局和接口。仅有源代码不能证明可用。
