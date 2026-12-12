@@ -7,6 +7,7 @@ const http = require('node:http');
 const {randomUUID} = require('node:crypto');
 const {spawn} = require('node:child_process');
 const {temporary} = require('./official');
+const {captures,imageRecord,validCapture}=require('./layout-evidence');
 if (process.env.GITHUB_ACTIONS!=='true' || process.platform!=='win32' || process.env.HK_PUBLIC!=='true' ||
     process.env.RUNNER_ENVIRONMENT!=='github-hosted' || process.env.GITHUB_REPOSITORY!=='qiqi0606/antigravity-hakimi') {
   throw Error('Windows hosted runner only');
@@ -60,13 +61,12 @@ const server=http.createServer((req,res)=>{
   }
   return res.writeHead(404).end();
 });
-async function capture(scale,kind) {
+async function capture({scale,scene:kind,base}) {
   scene=kind;
   key=randomUUID();
   result=null;
   const profile=temporary(os.tmpdir(),'hakimi-edge-');
   const folder=path.resolve('artifacts/verify/ci');
-  const base='fixture-'+(scene==='menu'?'menu-':'')+scale;
   const shot=path.join(folder,base+'.png');
   const args=['--headless','--no-first-run','--disable-extensions','--disable-background-networking','--no-default-browser-check',
     '--user-data-dir='+profile.dir,'--window-size=1440,960','--force-device-scale-factor='+scale,'--virtual-time-budget=3500',
@@ -78,23 +78,18 @@ async function capture(scale,kind) {
       child.once('close',resolve);
     });
     const png=fs.existsSync(shot) ? fs.readFileSync(shot) : null;
-    const screenshot=png && png.length>32 && png.readUInt32BE(0)===0x89504e47 ?
-      {width:png.readUInt32BE(16),height:png.readUInt32BE(20)} : null;
-    const ok=Boolean(code===0 && screenshot && result?.checks.completed && result.scale===scale &&
-      result.checks.forkLabels && result.checks.forkEvents && result.checks.forkCode &&
-      result.checks.forkHit && result.checks.forkScene && result.scene===kind &&
-      result.before===38 && result.after===53 && Object.values(result.checks).every(Boolean));
-    const evidence={synthetic:true,scene,code,requestedScale:scale,result,screenshot,ok};
+    const evidence={synthetic:true,scene,code,requestedScale:scale,result,screenshot:imageRecord(png)};
+    evidence.ok=validCapture(evidence,{scale,scene:kind});
     fs.writeFileSync(path.join(folder,base+'.json'),JSON.stringify(evidence,null,2));
     console.log(JSON.stringify(evidence));
-    if (!ok) process.exitCode=1;
+    if (!evidence.ok) process.exitCode=1;
   } finally { profile.remove(); }
 }
 server.listen(0,'127.0.0.1',async()=>{
   try {
-    for (const scale of [1,1.5,2]) for (const kind of ['dashboard','menu']) {
-      try {await capture(scale,kind);}
-      catch (error) {console.error('Edge fixture',kind,scale,error.code||error.name);process.exitCode=1;}
+    for (const item of captures) {
+      try {await capture(item);}
+      catch (error) {console.error('Edge fixture',item.scene,item.scale,error.code||error.name);process.exitCode=1;}
     }
   } finally {server.close();}
 });

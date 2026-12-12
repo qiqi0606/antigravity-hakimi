@@ -122,6 +122,9 @@ function commandGate(plan,report) {
       issues.push(expected.id);
       continue;
     }
+    if (expected.kind==='synthetic-layout' && !require('./layout-evidence').layoutGate(report.layout)) {
+      issues.push('syntheticScreenshots');
+    }
     if (expected.kind!=='regression') continue;
     const {tap,cases}=command;
     const coverage=Array.isArray(cases) && cases.every(c=>c && typeof c.title==='string')

@@ -28,6 +28,9 @@ if (require.main===module) {
   const base=path.resolve(__dirname,'..');
   const folder=path.join(base,'artifacts/verify/ci');
   const report=JSON.parse(fs.readFileSync(path.join(folder,'commands.json'),'utf8'));
+  if (!require('node:util').isDeepStrictEqual(report.layout,require('./layout-evidence').readLayout(folder))) {
+    throw Error('Synthetic capture files changed');
+  }
   const record=buildRecord(base,report,process.env);
   fs.writeFileSync(path.join(folder,'verified-source.json'),JSON.stringify(record,null,2)+'\n',{flag:'wx'});
 }

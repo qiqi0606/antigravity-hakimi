@@ -66,3 +66,47 @@ test('real desktop launch removes case-insensitive profile overrides from the CI
   assert.deepEqual(clean,{USERPROFILE:'isolated',LOCALAPPDATA:'local'});
   assert.equal(env.AG_DIR,'fake');
 });
+
+test('Windows layout evidence requires both scenes at each scale and every underlying control observation',()=>{
+  const {layoutGate,captures}=require('../windows/layout-evidence');
+  const {layoutFixture}=require('./helpers/windows-observations');
+  assert.deepEqual(captures.map(row=>row.base),[
+    'fixture-1','fixture-menu-1','fixture-1.5','fixture-menu-1.5','fixture-2','fixture-menu-2',
+  ]);
+  assert.equal(layoutGate(layoutFixture()),true);
+  for (const change of [
+    list=>list.pop(),list=>list.reverse(),list=>list.push(list[0]),list=>{list[2]=null;},
+    list=>{list[1].screenshot=list[0].screenshot;},list=>{list[4].screenshot.width=1;},
+    list=>{list[3].result.scale=1;},list=>{list[3].result.scene='dashboard';},
+    list=>{list[1].result.checks.forkHit=false;},list=>{delete list[3].result.checks.forkScene;},
+    list=>{list[3].result.checks.card=false;},list=>{list[0].result.after=38;},
+    list=>{list[5].synthetic=false;},list=>{list[0].code=1;},
+  ]) {
+    const rows=layoutFixture();
+    change(rows);
+    assert.equal(layoutGate(rows),false);
+  }
+});
+
+test('Windows layout records bind the exact PNG bytes and reject a missing or truncated capture',t=>{
+  const {readLayout,imageRecord}=require('../windows/layout-evidence');
+  const fs=require('node:fs'),path=require('node:path');
+  const folder=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'界面记录 '));
+  t.after(()=>fs.rmSync(folder,{recursive:true,force:true}));
+  // A one-pixel sample can test byte accounting but cannot qualify as a window.
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
+  const screenshot=imageRecord(png);
+  assert.equal(screenshot.width,1);
+  assert.equal(screenshot.height,1);
+  const image=path.join(folder,'fixture-1.png');
+  fs.writeFileSync(path.join(folder,'fixture-1.json'),JSON.stringify({screenshot}));
+  assert.equal(readLayout(folder)[0],null);
+  fs.writeFileSync(image,png);
+  assert.deepEqual(readLayout(folder)[0],{screenshot});
+  const changed=Buffer.from(png);
+  changed[34]^=1;
+  fs.writeFileSync(image,changed);
+  assert.equal(readLayout(folder)[0],null);
+  fs.writeFileSync(image,png.subarray(0,-1));
+  assert.equal(readLayout(folder)[0],null);
+});

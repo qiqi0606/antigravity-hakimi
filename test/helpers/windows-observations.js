@@ -21,4 +21,12 @@ function desktopFixture() {
     windows:[sample('exercise'),sample('restore')],
   };
 }
-module.exports={desktopFixture};
+function layoutFixture() {
+  const {captures,checks}=require('../../windows/layout-evidence');
+  return captures.map(({scene,scale},index)=>({
+    synthetic:true,scene,code:0,requestedScale:scale,ok:true,
+    result:{checks:Object.fromEntries(checks.map(key=>[key,true])),scene,scale,before:38,after:53,failure:null},
+    screenshot:{width:1440,height:960,bytes:1024,sha256:String(index+1).repeat(64)},
+  }));
+}
+module.exports={desktopFixture,layoutFixture};

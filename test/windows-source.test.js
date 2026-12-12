@@ -40,6 +40,7 @@ function fixture(t) {
   });
   const report={ok:true,commit:source,ref:branch,rendererCurrent:true,
     rendererSha256:tools.sha256['payload/dist/meter-renderer.js'],rendererBuilt:true,commands,
+    layout:require('./helpers/windows-observations').layoutFixture(),
     excluded:plan.excluded,missingSuites:[],powershellSyntax:plan.powershell.map(script=>({script,ok:true,errors:[]})),
     run:'https://github.com/'+repo+'/actions/runs/42/attempts/1',
     desktop:{revision:source,...require('./helpers/windows-observations').desktopFixture()}};

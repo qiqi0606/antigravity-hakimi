@@ -8,6 +8,7 @@ const {spawnSync} = require('node:child_process');
 const {createHash} = require('node:crypto');
 const {tapResult} = require('./ci-policy');
 const {verificationPlan,commandGate}=require('./qualification');
+const {readLayout,layoutGate,captures}=require('./layout-evidence');
 const {tapCases,caseCoverage,featureEvidence,desktopGate}=require('./evidence');
 const env=process.env;
 if (process.platform!=='win32' || process.arch!=='x64' || env.GITHUB_ACTIONS!=='true' ||
@@ -52,6 +53,15 @@ function snapshot() {
   }
   if (report.commandGate?.issues.length) lines.push('','Incomplete command evidence · '+report.commandGate.issues.join(', '));
   if (report.missingSuites.length) lines.push('','Missing test files · '+report.missingSuites.join(', '));
+  if (report.layout) {
+    lines.push('','## Synthetic Edge evidence','','No desktop session or real account was used here.',
+      '','| Scene | Scale | PNG | Captured |','|---|---|---|---|');
+    for (const [index,sample] of report.layout.entries()) {
+      const {base,scene,scale}=captures[index];
+      lines.push('| '+scene+' | '+scale+' | '+(sample?'['+base+']('+base+'.png)':'missing or changed')+
+        ' | '+(sample?.ok?'yes':'unverified')+' |');
+    }
+  }
   if (report.desktop) {
     lines.push('','## Desktop evidence','',
       'Deployment lifecycle · '+(report.desktop.deploymentComplete ? 'recorded' : 'incomplete'),
@@ -137,6 +147,14 @@ for (const task of plan.commands) {
     continue;
   }
   const ok=run(task.id,task.args,task);
+  if (task.kind==='synthetic-layout') {
+    report.layout=readLayout(output);
+    if (ok && !layoutGate(report.layout)) {
+      report.commands.at(-1).status='failed';
+      report.commands.at(-1).reason='incomplete_synthetic_captures';
+    }
+    snapshot();
+  }
   if (task.id!=='renderer') continue;
   report.rendererBuilt=ok;
   if (!ok) continue;
