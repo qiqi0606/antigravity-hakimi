@@ -38,8 +38,12 @@ function powershell(script, vars) {
     { windowsHide:true, encoding:'utf8', env:{...process.env,...vars} });
   if (result.status !== 0) throw Error(result.stderr || 'Windows integration failed');
 }
-function checkVendor(binary) {
+function checkSignature(binary) {
   powershell("$s=Get-AuthenticodeSignature -LiteralPath $env:HK_BINARY; if ($s.Status -ne 'Valid' -or $s.SignerCertificate.GetNameInfo('SimpleName',$false) -ne 'Google LLC') {throw 'Expected valid Google LLC signature'}", {HK_BINARY:binary});
+}
+
+function checkVendor(binary) {
+  checkSignature(binary);
   const fd = fs.openSync(binary,'r');
   const header = Buffer.alloc(64);
   try {
@@ -108,7 +112,7 @@ function stage(root,source) {
   atomic(path.join(dir,'hakimi-build.json'),info);
   return verify(root,id);
 }
-module.exports = { guard,separate,versionPath,verify,digest,stage };
+module.exports = { main,checkSignature,guard,separate,versionPath,verify,digest,stage };
 
 function shortcut(root, state) {
   const target = state.active ? path.join(versionPath(root,state.active),exe) : '';

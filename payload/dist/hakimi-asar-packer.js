@@ -63,6 +63,7 @@ const PAYLOAD_FILES = [
   'hakimi-window-tabs.js',
   'windows-tabs.js',
   'windows-icon.js',
+  'windows-feed.js',
   'hakimi-upgrade-helper.js',
   'hakimi-updater.js',
   'local-api.js',
