@@ -341,6 +341,11 @@ test('startCodeBlockRun executes relative-path scripts in resolved cwd, streams 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hakimi-run-exec-'));
   try {
     const scriptPath = path.join(tmp, 'hello.sh');
+    const windows = process.platform === 'win32';
+    if (windows) {
+      fs.writeFileSync(path.join(tmp,'hello.cjs'),
+        'console.log("\\x1b[32mhello-relative\\x1b[0m:" + require("fs").realpathSync(".")); console.error("warn-line");');
+    }
     fs.writeFileSync(
       scriptPath,
       '#!/bin/sh\nprintf "\\033[32mhello-relative\\033[0m:%s\\n" "$(pwd -P)"\nprintf "warn-line\\n" >&2\n',
@@ -351,7 +356,7 @@ test('startCodeBlockRun executes relative-path scripts in resolved cwd, streams 
     const events = [];
     const done = new Promise((resolve) => {
       const res = shellRunner.startCodeBlockRun(
-        { command: 'sh ./hello.sh', mode: 'inline' },
+        { command: windows ? 'node ./hello.cjs' : 'sh ./hello.sh', mode: 'inline' },
         {
           cwd: tmp,
           cwdSource: 'workspace',

@@ -441,8 +441,13 @@ test('parseFileTarget decodes file:// URIs, extracts #L:C / :line:col anchors, a
 
     // Literal POSIX filename ending with `:12` should be preserved when it exists on disk
     const literalColonFile = path.join(tmpDir, 'report:12');
-    fs.writeFileSync(literalColonFile, 'data\n');
-    const parsedLiteral = fileActions.parseFileTarget(literalColonFile, { platform: 'darwin' });
+    // A colon denotes an alternate data stream on Windows. Simulate the POSIX
+    // existence check without creating a stream on the runner.
+    if (process.platform !== 'win32') fs.writeFileSync(literalColonFile, 'data\n');
+    const parsedLiteral = fileActions.parseFileTarget(literalColonFile, {
+      platform: 'darwin',
+      fs: process.platform === 'win32' ? {existsSync: p => p === literalColonFile} : fs,
+    });
     assert.equal(parsedLiteral.ok, true);
     assert.equal(parsedLiteral.localPath, literalColonFile);
     assert.equal(parsedLiteral.line, null);

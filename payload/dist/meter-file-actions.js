@@ -364,7 +364,7 @@ function parseFileTarget(rawInput, options = {}) {
     }
   } else {
     if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(candidate) &&
-        !(platform === 'win32' && /^[a-z]:[\\/]/i.test(candidate))) {
+        !((platform === 'win32' || process.platform === 'win32') && /^[a-z]:[\\/]/i.test(candidate))) {
       return { ok: false, reason: 'unsupported_protocol', localPath: '', line: null, column: null };
     }
     const hashIdx = candidate.indexOf('#');
@@ -427,7 +427,7 @@ function parseFileTarget(rawInput, options = {}) {
   if (platform !== 'win32' && colonSplit.line !== null) {
     const literalCandidate = expandPath(candidate);
     let literalExists = false;
-    if (literalCandidate) {
+    if (literalCandidate && (process.platform !== 'win32' || options.fs)) {
       try {
         literalExists = Boolean(fsImpl.existsSync(literalCandidate));
       } catch {}
