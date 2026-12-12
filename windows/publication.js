@@ -115,7 +115,11 @@ function remember(root,displaced,expected) {
   const old=readState(root);
   if ([old.active,old.previous].includes(id)) return false;
   let info;
-  try { info=readBuild(root,id,expected); } catch { return false; }
+  try { info=readBuild(root,id,expected); }
+  catch (error) {
+    if (error.code && error.code!=='ENOENT') throw error;
+    return false; // Missing, manual or changed builds cannot be claimed.
+  }
   if (info.stagedFor!==base) return false;
   const record={marker,id,base,identity:buildIdentity(info)};
   const ticket=retirementFile(root,id);
@@ -142,7 +146,7 @@ function outgoingRollback(root,operation) {
 // Called with the writer lock, before removing the durable reservation. A
 // restart can finish the same step from switch-result.json without trusting
 // an arbitrary version ID, path or stale success marker.
-function finishSwitch(root,row) {
+function finishSwitch(root,row,queue=remember) {
   const current=readState(root);
   if (isDeepStrictEqual(current,row.before)) return true;
   if (!isDeepStrictEqual(current,state.switchedState(row))) throw Error('Switch state changed');
@@ -155,8 +159,17 @@ function finishSwitch(root,row) {
   if (prior && prior.operation===row.operation && prior.from===row.from && prior.to===row.to &&
       prior.id===row.before.previous && isId(prior.id) && isId(prior.base) &&
       typeof prior.identity==='string' && /^[a-f0-9]{64}$/.test(prior.identity)) {
-    // A changed receipt or foreign ticket is never a reason to undo startup.
-    try { remember(root,{base:prior.base,id:prior.id},prior.identity); } catch {}
+    // Keep the successful launch independent of cleanup. If the ordinary
+    // ticket is locked, retain a separate replay record before releasing the
+    // switch. Failure of both writes leaves the original reservation intact.
+    try { queue(root,{base:prior.base,id:prior.id},prior.identity); }
+    catch {
+      const file=retryFile(root,row.operation);
+      const retry={marker,operation:row.operation,id:prior.id,base:prior.base,identity:prior.identity};
+      if (regular(file)) {
+        if (!isDeepStrictEqual(readJson(file),retry)) throw Error('Retirement retry record conflict');
+      } else atomic(file,retry);
+    }
   }
   return true;
 }
@@ -190,6 +203,28 @@ function unfinished(root) {
   }
   return {incomplete,isolated};
 }
+function retryFile(root,operation) {
+  if (!isId(operation)) throw Error('Invalid retirement operation');
+  return path.join(root,'.retire-retry-'+operation+'.json');
+}
+function deferred(root) {
+  guard(root);
+  return fs.readdirSync(root).filter(name=>name.startsWith('.retire-retry-') && name.endsWith('.json'))
+    .map(name=>name.slice('.retire-retry-'.length,-5)).filter(isId);
+}
+function retryRetirement(root,operation) {
+  const file=retryFile(root,operation);
+  const row=readJson(file);
+  if (row?.marker!==marker || row.operation!==operation || Object.keys(row).length!==5 ||
+      !validStage({id:row.id,base:row.base}) || !isId(row.base) ||
+      typeof row.identity!=='string' || !/^[a-f0-9]{64}$/.test(row.identity)) return false;
+  const queued=readStage(root);
+  if ([queued?.id,queued?.base].includes(row.id) ||
+      !remember(root,{id:row.id,base:row.base},row.identity)) return false;
+  if (!isDeepStrictEqual(readJson(file),row)) throw Error('Retirement retry changed');
+  fs.unlinkSync(file);
+  return true;
+}
 function retirements(root) {
   guard(root);
   return fs.readdirSync(root).filter(name=>name.startsWith('.superseded-') && name.endsWith('.json'))
@@ -200,6 +235,10 @@ function reclaim(root,removeBuild) {
     throw Error('Installation in progress');
   }
   const result={removed:0,retained:0};
+  for (const operation of deferred(root)) {
+    try { if (!retryRetirement(root,operation)) result.retained++; }
+    catch { result.retained++; }
+  }
   for (const id of retirements(root)) {
     const ticket=retirementFile(root,id);
     try {
@@ -228,4 +267,4 @@ function reclaim(root,removeBuild) {
   return result;
 }
 
-module.exports={file,validStage,readStage,retirementFile,begin,resume,isolate,remember,reclaim,retirements,unfinished,outgoingRollback,retireRollback,finishSwitch};
+module.exports={file,validStage,readStage,retirementFile,begin,resume,isolate,remember,reclaim,deferred,retirements,unfinished,outgoingRollback,retireRollback,finishSwitch};

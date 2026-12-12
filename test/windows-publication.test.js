@@ -426,3 +426,43 @@ test('Windows common lock protects an interrupted move even after both original 
   },{restoreRemoval});
   assert.equal(state.withLock(root,()=>true),true);
 });
+
+test('Windows keeps a durable retry when retiring a prior rollback copy fails after a confirmed launch',t=>{
+  const {root,id,old}=fixture(t);
+  const copy=build(root,old.previous,randomUUID(),false);
+  const operation=state.reserveSwitch(root,old.active,id,'d'.repeat(64));
+  const prior=pub.outgoingRollback(root,operation);
+  const current=state.switchedState(state.readSwitch(root));
+  atomic(path.join(root,'installation.json'),current);
+  atomic(path.join(root,'switch-result.json'),{
+    marker,operation,from:old.active,to:id,ok:true,reason:'ready',prior,
+  });
+  const locked=()=>{throw Error('ticket occupied');};
+  const release=()=>state.releaseSwitch(root,operation,row=>pub.finishSwitch(root,row,locked));
+  const file=path.join(root,'.retire-retry-'+operation+'.json');
+  atomic(file,{unrelated:true});
+  assert.throws(release,/conflict/);
+  assert.equal(state.readSwitch(root).operation,operation);
+  assert.deepEqual(readJson(file),{unrelated:true});
+  fs.unlinkSync(file);
+  assert.equal(release(),true);
+  assert.equal(state.readSwitch(root),null);
+  assert.deepEqual(pub.deferred(root),[operation]);
+  assert.deepEqual(pub.retirements(root),[]);
+  const cleanup=()=>pub.reclaim(root,(base,key,current,options)=>
+    require('../windows/deploy').removeBuild(base,key,current,{...options,observe:idle}));
+  const retry=readJson(file);
+  atomic(file,{...retry,identity:'0'.repeat(64)});
+  assert.deepEqual(cleanup(),{removed:0,retained:1});
+  assert.ok(fs.existsSync(copy.dir));
+  atomic(file,retry);
+  atomic(path.join(root,'staged.json'),{base:id,id:old.previous});
+  assert.deepEqual(cleanup(),{removed:0,retained:1});
+  assert.deepEqual(pub.deferred(root),[operation]);
+  fs.unlinkSync(path.join(root,'staged.json'));
+  assert.deepEqual(cleanup(),{removed:1,retained:0});
+  assert.deepEqual(pub.retirements(root),[]);
+  assert.deepEqual(pub.deferred(root),[]);
+  assert.equal(fs.existsSync(copy.dir),false);
+  assert.deepEqual(readState(root),current);
+});
