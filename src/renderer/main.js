@@ -2320,6 +2320,7 @@
     version: typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.8.3',
     ensureAlive: () => {
       if (state.disposed) return false;
+      disposeWindowsTabs?.refresh?.();
       ensureHostDocked();
       render();
       return true;

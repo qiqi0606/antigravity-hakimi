@@ -130,7 +130,7 @@ function createWindowsTabs(current=()=>true) {
     if (!sender || sender.isDestroyed?.()) return [];
     const row = [...members.values()].find(member=>member.view === sender);
     if (!alive(row)) return [];
-    if (action === 'list') {
+    if (action === 'list' && !row.ready) {
       row.ready = true;
       configure(config);
     }

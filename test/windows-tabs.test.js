@@ -144,3 +144,18 @@ test('Windows tab broadcasts require a current document and react to modern Elec
   view.emit('did-start-navigation',{isSameDocument:false,isMainFrame:true});
   assert.equal(tabs.status().tabbedWindowCount,0);
 });
+
+test('Windows changes the active tab sender on a return to the first living view',()=>{
+  const tabs=createWindowsTabs();
+  const config={mode:'all',alwaysShowTabBar:true};
+  const {win,view:a}=fixture(51,'local');
+  const {view:b}=fixture(52,'other');
+  for (const [current,former] of [[a,b],[b,a],[a,b]]) {
+    tabs.attach(win,false,config,current);
+    assert.deepEqual(tabs.request(former,'list'),[]);
+    assert.equal(tabs.request(current,'list')[0].id,51);
+    assert.equal(current.listenerCount('did-start-navigation'),1);
+    assert.equal(former.listenerCount('did-start-navigation'),0);
+    assert.equal(win.listenerCount('focus'),1);
+  }
+});

@@ -298,7 +298,9 @@
     const unsubscribe = api.onWindowsTabs(draw);
     window.addEventListener('keydown',cycle,true);
     send('list');
-    return () => { unsubscribe(); window.removeEventListener('keydown',cycle,true); bar.remove(); };
+    const dispose = () => { unsubscribe(); window.removeEventListener('keydown',cycle,true); bar.remove(); };
+    dispose.refresh = () => send('list');
+    return dispose;
   }
   const windowTabsCard = el('window-tabs-card');
   const windowTabsBadge = el('window-tabs-badge');

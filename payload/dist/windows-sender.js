@@ -13,18 +13,24 @@ function changesDocument(details,url,sameDocument,mainFrame) {
   return (details?.isMainFrame ?? mainFrame) === true &&
     (details?.isSameDocument ?? sameDocument) !== true;
 }
-function watch(win,wc,stop) {
+function releaseOther(win,wc) {
   const old=windows.get(win);
-  if (old && old!==wc) {
-    bindings.delete(old);
-    watchers.get(old)?.();
-  }
+  if (!old || old===wc) return;
+  windows.delete(win);
+  if (bindings.delete(old)) watchers.get(old)?.();
+}
+function watch(win,wc,stop) {
+  const changed=windows.get(win)!==wc;
+  releaseOther(win,wc);
   windows.set(win,wc);
   if (!tracked.has(win)) {
     tracked.add(win);
-    win.once?.('closed',()=>tracked.delete(win));
+    win.once?.('closed',()=>{
+      tracked.delete(win);
+      releaseOther(win,null);
+    });
   }
-  if (watchers.has(wc)) return;
+  if (watchers.has(wc)) return changed;
   watchers.set(wc,stop);
   const invalidate=()=>{
     const active=bindings.delete(wc);
@@ -43,6 +49,7 @@ function watch(win,wc,stop) {
       tracked.delete(win);
     }
   });
+  return changed;
 }
 function origin(value) {
   try {
@@ -152,4 +159,4 @@ function capture(event,adapter) {
   const valid=accepts(event,adapter);
   return ()=>valid && row===bindings.get(wc) && current(row.win,wc,adapter);
 }
-module.exports = {registerHub,isHub,mainView,bind,current,accepts,capture,changesDocument,watch,localSource};
+module.exports = {registerHub,isHub,mainView,bind,current,accepts,capture,changesDocument,watch,releaseOther,localSource};

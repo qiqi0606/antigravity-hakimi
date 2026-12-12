@@ -261,3 +261,45 @@ test('Windows local collection has no cached-address fallback without a trusted 
     assert.equal(local.setLastKnownOrigin('http://127.0.0.1:12345/'),null);
     await assert.rejects(local.connect(),/请等待本机聊天窗口就绪/);
   });
+
+test('Windows reuses A after A to B to A without reviving stale work or duplicating listeners',()=>{
+  const {EventEmitter}=require('node:events');
+  const win=new EventEmitter();
+  const session={};
+  const site='http://127.0.0.1:21760';
+  const adapter={mainView:win=>win.view,defaultSession:session,senderBackend:()=>null,windowBackend:()=>null};
+  const view=()=>Object.assign(new EventEmitter(),{session,mainFrame:{url:site+'/'},getURL:()=>site+'/'});
+  const a=view(),b=view();
+  const stopped=[];
+  const show=wc=>{
+    win.view=wc;
+    guard.releaseOther(win,wc);
+    assert.ok(guard.bind(win,wc,adapter));
+    assert.equal(guard.watch(win,wc,()=>stopped.push(wc)),true);
+    assert.equal(guard.watch(win,wc,()=>assert.fail('duplicate watcher')),false);
+    return guard.localSource(adapter,win);
+  };
+  guard.registerHub(win,site,false);
+  const first=show(a);
+  const old=guard.capture({sender:a,senderFrame:a.mainFrame},adapter);
+  assert.ok(first.valid() && old());
+  const second=show(b);
+  assert.equal(first.valid(),false);
+  assert.equal(old(),false);
+  assert.ok(second.valid());
+  const third=show(a);
+  assert.equal(first.valid(),false);
+  assert.equal(old(),false);
+  assert.equal(second.valid(),false);
+  assert.ok(third.valid());
+  assert.equal(guard.accepts({sender:a,senderFrame:a.mainFrame},adapter),true);
+  assert.equal(guard.accepts({sender:b,senderFrame:b.mainFrame},adapter),false);
+  assert.deepEqual(stopped,[a,b]);
+  assert.equal(a.listenerCount('did-start-navigation'),1);
+  win.view=null;
+  guard.releaseOther(win,null);
+  assert.equal(third.valid(),false);
+  assert.equal(guard.localSource(adapter,win),null);
+  assert.deepEqual(stopped,[a,b,a]);
+  win.emit('closed');
+});

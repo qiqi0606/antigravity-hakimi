@@ -868,6 +868,9 @@ async function ensureMeterInjected(win, options = {}) {
   try {
     if (!win || win.isDestroyed?.() || !windowsHubReady(win)) return false;
     const wc = getWindowWebContents(win);
+    if (ipcMain && process.platform==='win32') {
+      require('./windows-sender').releaseOther(win,wc && !wc.isDestroyed?.() ? wc : null);
+    }
     if (!wc || wc.isDestroyed?.()) {
       const attempt = Number(options.attempt || 0);
       const delays = [300, 600, 1000, 1500, 2500];
@@ -907,14 +910,13 @@ async function ensureMeterInjected(win, options = {}) {
       windowsViewBinders.get(win)?.(wc);
     }
     const remote = getRemoteBackendForWindow(win) || getRemoteBackendForSender(wc);
-    if (process.platform === 'win32' && remote) {
-      try { require('./hakimi-window-tabs').bindWindowsMainView(win,wc,true); } catch {}
-    }
     if (!remote) {
       try { require('./local-api').setLastKnownOrigin(new URL(url).origin); } catch {}
     }
     syncWindowOverlayHeight(win);
 
+    const stillCurrent = ipcMain && process.platform==='win32'
+      ? captureDocument({sender:wc,senderFrame:wc.mainFrame}) : ()=>true;
     const existing = inFlightInjections.get(wc);
     if (existing) {
       if (!options.force || existing.force) {
@@ -924,8 +926,6 @@ async function ensureMeterInjected(win, options = {}) {
       if (!win || win.isDestroyed?.() || !wc || wc.isDestroyed?.()) return false;
     }
 
-    const stillCurrent = () => !ipcMain || process.platform !== 'win32' ||
-      require('./windows-sender').current(win,wc,windowsViewAdapter());
     const runInjection = (async () => {
       if (!stillCurrent()) return false;
       if (!options.force) {
@@ -941,7 +941,7 @@ async function ensureMeterInjected(win, options = {}) {
       if (!runtimeSource || !stillCurrent()) return false;
 
       await wc.executeJavaScript(runtimeSource);
-      return true;
+      return stillCurrent();
     })();
 
     const entry = { force: Boolean(options.force), promise: runInjection };
@@ -1081,10 +1081,14 @@ exports.installContextMeter = function (win) {
   }
 
   const bindToWc = (wc) => {
-    if (!wc || boundWebContents.has(wc)) return;
-    boundWebContents.add(wc);
+    if (!wc || wc.isDestroyed?.()) return;
+    // A live BaseWindow can switch back to an earlier WebContents. Reassociate
+    // it on every switch, while installing its event handlers only once.
+    const installed=boundWebContents.has(wc);
+    let changed=false;
     if (ipcMain && process.platform === 'win32') {
-      require('./windows-sender').watch(win,wc,()=>{
+      changed=require('./windows-sender').watch(win,wc,()=>{
+        inFlightInjections.delete(wc);
         require('./windows-icon-selection').selections.clear(wc);
         try { require('./meter-shell-runner').stopAllRunsForOwner(String(wc.id)); } catch {}
       });
@@ -1092,13 +1096,16 @@ exports.installContextMeter = function (win) {
     if (process.platform === 'win32') {
       try {
         const ssh = Boolean(getRemoteBackendForWindow(win) || getRemoteBackendForSender(wc));
-        require('./hakimi-window-tabs').bindWindowsMainView(win,wc,ssh);
+        if (!installed || changed || ssh) require('./hakimi-window-tabs').bindWindowsMainView(win,wc,ssh);
       } catch {}
     }
+    if (installed) return;
+    boundWebContents.add(wc);
     if (shouldConfigureWindowProxySession(win, wc)) {
       Promise.resolve(require('./hakimi-network').configureProxySession(wc.session)).catch(() => {});
     }
     wc.on('did-finish-load', () => {
+      if (ipcMain && process.platform==='win32' && getWindowWebContents(win)!==wc) return;
       void ensureMeterInjected(win, { force: true });
       const remote = getRemoteBackendForWindow(win);
       if (remote) {
