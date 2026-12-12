@@ -248,9 +248,9 @@
       input.value=String(val);
       for (const type of ['input','change']) input.dispatchEvent(new Event(type,{bubbles:true}));
       return input.value===String(val);
+    };
     api.applyTokenHistoryPayload({quotaCycleSummary:samples.start,
       rawPlanStatus:{email,status:'identified',modelQuotaGroups:samples.quotaGroups}});
-        resetTime:new Date(Date.now()+3600000).toISOString()}]}]}});
     checks.cycleDefaults=await showSettings() && switchIs(false) && !cycle().visible && !snapshot().localShareVisible;
     checks.cycleEnable=clickId('btn-toggle-quota-local-share') && switchIs(true) &&
       localStorage.getItem('ag_quota_local_share_enabled_v1')==='true' && clickId('close');
