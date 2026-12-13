@@ -1820,7 +1820,7 @@ test('Windows tab strip follows the meter theme and language and rejects late ta
     move({altKey:true});
     assert.deepEqual(selected,[]);
     move({});
-    assert.deepEqual(selected,[['select',12]]);
+    assert.deepEqual(selected,[['navigate',12]]);
     await new Promise(resolve=>setImmediate(resolve));
     incoming([]);
     assert.equal(bar.hidden,true);

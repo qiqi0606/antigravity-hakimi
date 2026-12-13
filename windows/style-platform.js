@@ -8,7 +8,7 @@ function platformScenario(planStatus) {
   const writes=[];
   const bridge={
     windowsTabs:async(action,id)=>{
-      if (action==='select') current=id;
+      if (action==='select' || action==='navigate') current=id;
       return labels.map((title,i)=>({id:i,title,current:i===current,canCreate:true}));
     },
     onWindowsTabs:()=>()=>{},

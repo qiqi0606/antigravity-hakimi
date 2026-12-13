@@ -33,17 +33,25 @@ function createWindowsTabs(current=()=>true) {
     const next = candidates[Math.min(Math.max(0,preferredIndex),candidates.length-1)];
     if (next) restore(next);
   }
-  function publish() {
+  function publish(keyboardTarget = null) {
     for (const row of members.values()) {
       if (!alive(row)) continue;
       if (!included(row)) restore(row);
       if (!row.ready || !row.view || row.view.isDestroyed?.()) continue;
       try {
-        if (current(row.win,row.view)) (row.view.mainFrame || row.view).send('context-meter:windows-tabs-changed',list(row));
+        if (!current(row.win,row.view)) continue;
+        const items = list(row);
+        // Only one update to the selected visible view may move DOM focus.
+        // A normal list, a title update or a Ctrl+Tab keeps editor focus.
+        if (row === keyboardTarget && row.win.isVisible() && row.win.isFocused()) {
+          const selected = items.find(item=>item.current);
+          if (selected) selected.focusTab = true;
+        }
+        (row.view.mainFrame || row.view).send('context-meter:windows-tabs-changed',items);
       } catch {}
     }
   }
-  function select(row,from) {
+  function select(row,from,keyboard) {
     if (!eligible(row) || !eligible(from) || row === from) return;
     const win = row.win;
     if (win.isMinimized()) win.restore();
@@ -56,9 +64,9 @@ function createWindowsTabs(current=()=>true) {
     hidden.delete(row);
     win.show();
     win.focus();
-    reconcile(row);
+    reconcile(row,keyboard);
   }
-  function reconcile(row) {
+  function reconcile(row,keyboard = false) {
     if (!eligible(row) || !row.win.isVisible()) return;
     hidden.delete(row);
     for (const other of group()) {
@@ -67,7 +75,7 @@ function createWindowsTabs(current=()=>true) {
         other.win.hide();
       }
     }
-    publish();
+    publish(keyboard ? row : null);
   }
   function configure(next) {
     if (next) config = next;
@@ -137,7 +145,7 @@ function createWindowsTabs(current=()=>true) {
     if (!eligible(row)) return [];
     const dest = group().find(r => r.win.id === id);
     if (row.win.isFocused() && row.win.isVisible()) {
-      if (action === 'select' && dest) select(dest,row);
+      if ((action === 'select' || action === 'navigate') && dest) select(dest,row,action === 'navigate');
       if (action === 'new' && !row.ssh) row.openLocal?.();
       if (action === 'close') { row.win.close(); return list(row); }
       if (action === 'detach') {

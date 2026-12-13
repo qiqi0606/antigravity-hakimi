@@ -308,7 +308,7 @@
         if (!tabs.length && current === sequence) draw([]);
       }
     };
-    function draw(items) {
+    function draw(items, keyboardFocus = false) {
       if (state.disposed) return;
       if (!Array.isArray(items)) items = [];
       tabs = items;
@@ -331,7 +331,7 @@
           if (!Number.isInteger(next) || index<0) return;
           event.preventDefault();
           event.stopPropagation();
-          send('select',tabs[(next+tabs.length)%tabs.length].id);
+          send('navigate',tabs[(next+tabs.length)%tabs.length].id);
         };
         button.onclick = () => send('select',item.id);
         if (item.current) {
@@ -361,7 +361,7 @@
         nav.appendChild(add);
       }
       if (scrollLeft) nav.scrollLeft = scrollLeft;
-      if (focused) selected?.focus?.({preventScroll:true});
+      if (focused || (keyboardFocus && document.hasFocus?.() !== false)) selected?.focus?.({preventScroll:true});
       if (selected && nav.scrollWidth>nav.clientWidth) {
         const bounds = nav.getBoundingClientRect();
         const box = selected.getBoundingClientRect();
@@ -378,7 +378,12 @@
       const index = tabs.findIndex(item => item.current);
       send('select', tabs[(index + (e.shiftKey ? -1 : 1) + tabs.length) % tabs.length].id);
     }
-    const unsubscribe = api.onWindowsTabs(items => {sequence++;draw(items);});
+    const unsubscribe = api.onWindowsTabs(items => {
+      sequence++;
+      // Only honor an explicit one-shot command from the destination update.
+      // Redrawing after a language change must not take focus from an editor.
+      draw(items, Array.isArray(items) && items.some(item=>item.current && item.focusTab === true));
+    });
     window.addEventListener('keydown',cycle,true);
     send('list');
     const dispose = () => {

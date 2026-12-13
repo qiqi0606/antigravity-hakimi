@@ -206,3 +206,29 @@ test('Windows cancelled main-frame navigation restores an otherwise hidden tab t
   assert.deepEqual(b.messages.at(-1).map(row=>row.id),[b.win.id]);
   b.win.close();
 });
+
+test('Windows keyboard tab moves send focus only to the selected view and never on a replay or Ctrl+Tab',()=>{
+  const tabs=createWindowsTabs();
+  const a=fixture(1,'A'),b=fixture(2,'B');
+  const config={mode:'all',alwaysShowTabBar:true};
+  tabs.attach(a.win,false,config,a.view);
+  a.win.focus();
+  tabs.request(a.view,'list');
+  tabs.attach(b.win,true,config,b.view);
+  tabs.request(b.view,'list');
+  const moves=target=>target.messages.flat().filter(item=>item.focusTab===true);
+  tabs.request(b.view,'navigate',1); // hidden view has no authority
+  assert.equal(moves(a).length,0);
+  tabs.request(a.view,'navigate',2);
+  assert.equal(b.win.isFocused(),true);
+  assert.deepEqual(moves(b).map(item=>[item.id,item.current]),[[2,true]]);
+  assert.equal(moves(a).length,0);
+  assert.equal(tabs.request(b.view,'list').some(item=>item.focusTab),false);
+  tabs.configure(config);
+  assert.equal(moves(b).length,1);
+  tabs.request(b.view,'navigate',1);
+  assert.deepEqual(moves(a).map(item=>[item.id,item.current]),[[1,true]]);
+  tabs.request(a.view,'select',2);
+  assert.equal(moves(b).length,1);
+  assert.equal(moves(a).length,1);
+});
