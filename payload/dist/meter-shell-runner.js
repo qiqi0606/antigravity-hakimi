@@ -87,7 +87,7 @@ function uriOrPathToDirectory(raw, options = {}) {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  const homeDir = options.homeDir || os.homedir();
+  const homeDir = options.homeDir || (process.platform==='win32' ? require('./windows-profile').userHome() : os.homedir());
   const fsImpl = options.fs || fs;
 
   let candidate = trimmed;
@@ -163,7 +163,7 @@ function extractWorkspaceCandidatesFromSummary(summary) {
 }
 
 async function resolveConversationCwd(options = {}) {
-  const homeDir = options.homeDir || os.homedir();
+  const homeDir = options.homeDir || (process.platform==='win32' ? require('./windows-profile').userHome() : os.homedir());
   const fsImpl = options.fs || fs;
   const cascadeId = typeof options.cascadeId === 'string' ? options.cascadeId.trim() : '';
   const workspaceUriHint = typeof options.workspaceUriHint === 'string' ? options.workspaceUriHint.trim() : '';
@@ -271,7 +271,8 @@ function resolveLoginShell(options = {}) {
 }
 
 function buildCleanChildEnv(options = {}) {
-  const baseEnv = { ...(options.env || process.env) };
+  const baseEnv = process.platform==='win32' ? require('./windows-profile').userToolEnv(options.env || process.env)
+    : { ...(options.env || process.env) };
   for (const k of Object.keys(baseEnv)) {
     const name = (options.platform || process.platform) === 'win32' ? k.toUpperCase() : k;
     if (STRIPPED_ELECTRON_ENV_KEYS.includes(name)) delete baseEnv[k];
@@ -383,7 +384,7 @@ function startCodeBlockRun(payload = {}, options = {}) {
     return { ok: false, error: '命令内容过长（超过 64KB 限制）' };
   }
 
-  const cwd = options.cwd || os.homedir();
+  const cwd = options.cwd || (process.platform==='win32' ? require('./windows-profile').userHome() : os.homedir());
   const cwdSource = options.cwdSource || 'home';
   options = { ...options, language: payload.language };
   const requestedMode = payload.mode === 'terminal' ? 'terminal' : payload.mode === 'inline' ? 'inline' : 'auto';

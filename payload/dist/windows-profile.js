@@ -2,14 +2,30 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {guard} = require('./windows-state');
-const {localDirectory} = require('./windows-local');
+const {localDirectory,inspectLocal} = require('./windows-local');
 
 // Default desktop and CLI usage sources are read-only. Their paths are never
 // selected by renderer options, and only the managed profile holds archives.
 let initializedSources=null;
+const originalHomes=new WeakMap();
+const homeKeys=['USERPROFILE','HOME','HOMEDRIVE','HOMEPATH'];
+function userHome(env=process.env) {
+  return originalHomes.get(env)?.USERPROFILE || env.USERPROFILE || require('node:os').homedir();
+}
+// Only restore the caller's home paths for explicitly launched user tools.
+// The desktop and its own backend inherit the private home.
+function userToolEnv(env=process.env) {
+  const restored={...env};
+  const original=originalHomes.get(env);
+  if (original) for (const key of homeKeys) {
+    if (original[key]===undefined) delete restored[key];
+    else restored[key]=original[key];
+  }
+  return restored;
+}
 function historySources() { return initializedSources; }
 function transcriptName(file,source,roots) {
-  const dirs=source==='cli' ? [roots.agCliDir] : [roots.agDir,roots.agDesktopDir];
+  const dirs=source==='cli' ? [roots.agCliDir] : [roots.agDir,roots.agRuntimeDir,roots.agDesktopDir].filter(Boolean);
   for (const dir of dirs) {
     const rel=path.relative(path.join(dir,'brain'),file);
     if (!rel || path.isAbsolute(rel) || rel==='..' || rel.startsWith('..'+path.sep)) continue;
@@ -27,13 +43,25 @@ function initialize(app = require('electron').app, env = process.env) {
   const ag = path.join(profile,'antigravity-data');
   const logs=path.join(profile,'logs');
   const crashes=path.join(profile,'Crashpad');
-  for (const dir of [profile,meter,ag,logs,crashes]) {
+  const home=userHome(env);
+  const privateHome=path.join(profile,'home');
+  const privateGemini=path.join(privateHome,'.gemini');
+  const agRuntimeDir=path.join(privateGemini,'antigravity');
+  for (const dir of [profile,meter,ag,logs,crashes,privateHome,privateGemini]) {
     guard(dir);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir);
     if (!localDirectory(dir) || path.relative(dir,fs.realpathSync(dir))) {
       throw Error('Unsafe Windows profile location');
     }
   }
+  // The vendor owns creation of its runtime data directory. A redirected
+  // existing private child must never be followed into the original profile.
+  const runtime=inspectLocal(agRuntimeDir);
+  if (runtime && !runtime.isDirectory()) throw Error('Unsafe desktop runtime directory');
+  if (!originalHomes.has(env)) {
+    originalHomes.set(env,Object.fromEntries(homeKeys.map(key=>[key,env[key]])));
+  }
+  app.setPath('home',privateHome);
   app.setPath('userData',profile);
   app.setPath('sessionData',profile);
   app.setPath('crashDumps',crashes);
@@ -41,9 +69,14 @@ function initialize(app = require('electron').app, env = process.env) {
   app.setAppUserModelId('Hakimi.Desktop');
   env.AG_METER_STATE_DIR = meter;
   env.AG_DIR = ag;
-  const home=env.USERPROFILE || require('node:os').homedir();
-  initializedSources=Object.freeze({agDir:ag,agDesktopDir:path.join(home,'.gemini','antigravity'),
+  env.USERPROFILE=privateHome;
+  env.HOME=privateHome;
+  if (/^[a-z]:/i.test(privateHome)) {
+    env.HOMEDRIVE=privateHome.slice(0,2);
+    env.HOMEPATH=privateHome.slice(2);
+  }
+  initializedSources=Object.freeze({agDir:ag,agRuntimeDir,agDesktopDir:path.join(home,'.gemini','antigravity'),
     agCliDir:path.join(home,'.gemini','antigravity-cli')});
   return profile;
 }
-module.exports = {initialize,historySources,transcriptName};
+module.exports = {initialize,historySources,transcriptName,userHome,userToolEnv};

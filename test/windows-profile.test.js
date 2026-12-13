@@ -35,7 +35,7 @@ test('Chinese profile survives cold starts and does not touch neighboring data',
 
 test('Windows refuses a redirected log or crash directory before starting the application',
   {skip:process.platform!=='win32'},t=>{
-    for (const name of ['logs','Crashpad']) {
+    for (const name of ['logs','Crashpad','home']) {
       const temp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'配置 联接 '));
       t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
       const profile=path.join(temp,'HakimiProfile'),other=path.join(temp,'unmanaged');
@@ -48,3 +48,32 @@ test('Windows refuses a redirected log or crash directory before starting the ap
       assert.deepEqual(fs.readdirSync(other),[]);
     }
   });
+
+test('The Windows desktop and backend inherit only the private home while explicit user tools retain their home',t=>{
+  const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'隔离 主目录 '));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const platform=require('../payload/dist/windows-profile');
+  const original=path.join(root,'original');
+  fs.mkdirSync(original);
+  const env={USERPROFILE:original,HOME:original,LOCALAPPDATA:root,EXTRA:'unchanged'};
+  const paths={};
+  const app={setPath(key,value){paths[key]=value;},setAppLogsPath(){},setAppUserModelId(){}};
+  const profile=initialize(app,env);
+  const home=path.join(profile,'home');
+  assert.equal(paths.home,home);
+  assert.equal(env.HOME,home);
+  assert.equal(env.USERPROFILE,home);
+  assert.equal(initialize(app,env),profile);
+  assert.equal(platform.userHome(env),original);
+  assert.equal(platform.historySources().agDesktopDir,path.join(original,'.gemini','antigravity'));
+  assert.equal(platform.historySources().agRuntimeDir,path.join(home,'.gemini','antigravity'));
+  assert.ok(fs.statSync(path.dirname(platform.historySources().agRuntimeDir)).isDirectory());
+  assert.ok(!fs.existsSync(platform.historySources().agRuntimeDir));
+  assert.deepEqual(fs.readdirSync(original),[]);
+  const restored=platform.userToolEnv(env);
+  assert.equal(restored.USERPROFILE,original);
+  assert.equal(restored.HOME,original);
+  assert.equal(restored.EXTRA,'unchanged');
+  assert.equal(env.USERPROFILE,home);
+  assert.equal(restored.HOMEPATH,undefined);
+});

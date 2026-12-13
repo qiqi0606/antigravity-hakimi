@@ -252,7 +252,7 @@ const MAC_APP_CATALOG = [
 ];
 
 function cleanGuiEnv(baseEnv = process.env) {
-  const out = { ...(baseEnv || {}) };
+  const out = process.platform==='win32' ? require('./windows-profile').userToolEnv(baseEnv || {}) : { ...(baseEnv || {}) };
   for (const key of Object.keys(out)) {
     const upper = process.platform === 'win32' ? key.toUpperCase() : key;
     if (STRIPPED_ELECTRON_ENV_KEYS.includes(upper) || (process.platform === 'win32' &&
@@ -320,7 +320,7 @@ function isRelativeInput(raw) {
  */
 function parseFileTarget(rawInput, options = {}) {
   const platform = options.platform || process.platform;
-  const homeDir = options.homeDir || os.homedir();
+  const homeDir = options.homeDir || (process.platform==='win32' ? require('./windows-profile').userHome() : os.homedir());
   const cwd = typeof options.cwd === 'string' ? options.cwd.trim() : '';
   const fsImpl = options.fs || fs;
   const raw = String(rawInput || '').trim();
@@ -501,7 +501,7 @@ function inspectFileTarget(localPath, fsImpl = fs) {
 }
 
 function scanMacApplications(options = {}) {
-  const homeDir = options.homeDir || os.homedir();
+  const homeDir = options.homeDir || (process.platform==='win32' ? require('./windows-profile').userHome() : os.homedir());
   const exists = typeof options.exists === 'function' ? options.exists : fs.existsSync;
   const readdir = typeof options.readdir === 'function' ? options.readdir : fs.readdirSync;
   const dirs = Array.isArray(options.appDirs)

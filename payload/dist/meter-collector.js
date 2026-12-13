@@ -1622,8 +1622,8 @@ function readLocalInstallationIds(agDir) {
   if (roots && !path.relative(roots.agDir, agDir)) {
     // A shared HOME may expose the original desktop installation via SSH.
     // Read only its small, local marker, never a linked file or a caller-selected path.
-    try {
-      const file = path.join(roots.agDesktopDir, 'installation_id');
+    for (const source of [roots.agRuntimeDir,roots.agDesktopDir]) try {
+      const file = path.join(source, 'installation_id');
       const stat = require('./windows-local').inspectLocal(file);
       if (stat?.isFile() && stat.nlink === 1 && stat.size <= 4096) {
         ids.push(fs.readFileSync(file, 'utf8').trim());
@@ -2299,6 +2299,7 @@ async function collectTokenHistoryAsync(options = {}) {
 
   desktopPbCount = scanSessionDir(convDir, false);
   if (fixedSources) {
+    scanSessionDir(path.join(fixedSources.agRuntimeDir,'conversations'));
     scanSessionDir(path.join(fixedSources.agDesktopDir,'conversations'));
     desktopPbCount = desktopFiles.size;
   }
@@ -2364,7 +2365,10 @@ async function collectTokenHistoryAsync(options = {}) {
   };
 
   walkTranscripts(brainDir, 'desktop');
-  if (fixedSources) walkTranscripts(path.join(fixedSources.agDesktopDir,'brain'),'desktop');
+  if (fixedSources) {
+    walkTranscripts(path.join(fixedSources.agRuntimeDir,'brain'),'desktop');
+    walkTranscripts(path.join(fixedSources.agDesktopDir,'brain'),'desktop');
+  }
   if (sourceDirExists(path.join(agCliDir, 'brain'))) {
     walkTranscripts(path.join(agCliDir, 'brain'), 'cli');
   }

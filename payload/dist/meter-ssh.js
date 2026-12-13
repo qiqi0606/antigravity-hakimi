@@ -2474,7 +2474,7 @@ async function resolveRemoteTokenSyncEnv(key, options = {}) {
   if (options.env && typeof options.env === 'object') {
     merged = { ...options.env };
   } else {
-    merged = { ...process.env };
+    merged = process.platform==='win32' ? require('./windows-profile').userToolEnv() : { ...process.env };
     const manager = options.manager || getRemoteManagerForHost(key);
     const entry = options.entry || getRemoteEntryForHost(key);
     if (manager?.inputs && typeof manager.inputs.loginShellEnv === 'function') {

@@ -3,7 +3,6 @@
 // Read installed product metadata only. Never run a program found via PATH or
 // inspect an editor's settings, sign-in storage, accounts or extension state.
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const {localFile,localDirectory} = require('./windows-local');
 const { builtinAsar, withNoAsar } = require('./asar-engine');
@@ -80,7 +79,7 @@ function extensionVersion(homeDir, editor) {
   return found.sort((a,b) => b.localeCompare(a,'en',{numeric:true}))[0] || null;
 }
 
-function companions({env=process.env,homeDir=os.homedir()}={}) {
+function companions({env=process.env,homeDir=require('./windows-profile').userHome(env)}={}) {
   const agy = fileAt(env.LOCALAPPDATA,'agy','bin','agy.exe');
   return {
     status:'windows_products',

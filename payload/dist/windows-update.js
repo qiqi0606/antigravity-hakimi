@@ -41,7 +41,7 @@ function worker(ctx,script,args,detached) {
   const {dir,info} = ctx;
   const seal = require('./hakimi-win-tools.json');
   const {node,file} = verifyWorker(dir,info,seal,script);
-  const env = {...process.env};
+  const env = require('./windows-profile').userToolEnv();
   for (const k of Object.keys(env)) {
     if (/^(?:NODE_OPTIONS|NODE_PATH|ELECTRON_RUN_AS_NODE|ELECTRON_NO_ASAR)$/i.test(k)) delete env[k];
   }

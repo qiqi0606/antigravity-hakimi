@@ -117,6 +117,8 @@ test('Windows counts existing desktop usage read-only and merges mirrored transc
       model:'Gemini 4 Neon (High)',text:'sensitive fixture content'})+'\n';
     const mirrored='brain/session-A/transcript.jsonl';
     put(agDir,mirrored,line(12)+line(15,'desktop-r1'));
+    put(roots.agRuntimeDir,mirrored,line(12)+line(15,'desktop-r1'));
+    put(roots.agRuntimeDir,'conversations/same.pb','metadata');
     put(agDir,'conversations/same.pb','metadata');
     put(agDesktopDir,'conversations/SAME.pb','metadata');
     put(agDesktopDir,'conversations/older.db','metadata');
