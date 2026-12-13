@@ -9,6 +9,23 @@ $PSNativeCommandUseErrorActionPreference = $false
 $env:HK_PS_VERSION = $PSVersionTable.PSVersion.ToString()
 $dir = New-Item -ItemType Directory -Path artifacts/verify/ci -Force
 if ($Phase -in @('all','renderer')) {
+    # Compile our Unicode shell interface once on this hosted machine, before
+    # generating the manifest used by the installer, updater and every test.
+    $locator = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+    $compiler = & $locator -latest -products '*' -find 'MSBuild\Current\Bin\Roslyn\csc.exe' | Select-Object -First 1
+    $reference = Join-Path ${env:ProgramFiles(x86)} 'Reference Assemblies/Microsoft/Framework/.NETFramework/v4.8/mscorlib.dll'
+    $library = Join-Path $PSScriptRoot 'HakimiLink.dll'
+    $source = Join-Path $PSScriptRoot 'HakimiLink.cs'
+    if (!$compiler -or (Test-Path -LiteralPath $library)) { throw 'Missing compiler or unexpected shortcut library' }
+    & $compiler /nologo /noconfig /nostdlib+ /deterministic+ /target:library /platform:x64 /optimize+ /codepage:65001 "/reference:$reference" "/out:$library" $source
+    $compiled = $LASTEXITCODE
+    if ($compiled -ne 0) { throw "Windows shortcut library compilation failed ($compiled)" }
+    [pscustomobject]@{
+        file = 'windows/HakimiLink.dll'
+        source = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant()
+        sha256 = (Get-FileHash -LiteralPath $library -Algorithm SHA256).Hash.ToLowerInvariant()
+        exit = $compiled
+    } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $dir.FullName 'shortcut-build.json') -Encoding utf8NoBOM
     $checks = foreach ($file in Get-ChildItem -LiteralPath windows -File -Filter '*.ps1') {
         $errorsFound = $null
         [void][Management.Automation.Language.Parser]::ParseFile($file.FullName,[ref]$null,[ref]$errorsFound)

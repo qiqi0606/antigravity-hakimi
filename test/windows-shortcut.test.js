@@ -77,7 +77,8 @@ test('Windows shortcut refuses unrelated desktop entries and cleans its own fail
         '$stream=[IO.File]::Open($env:HK_TEST_LINK,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite)',
         'try { & {',script,'} } catch { if ($_.InvocationInfo.Line -like "*File*Replace*") {exit 37}; throw }',
         'finally { $stream.Dispose() }',
-      ].join('\n'),{HK_TEST_LINK:link,HK_ROOT:root,HK_OWNER:marker,HK_TARGET:exe(second),HK_ICON:exe(second),
+      ].join('\n'),{HK_LINK_ASSEMBLY:path.resolve(__dirname,'../windows/HakimiLink.dll'),
+        HK_TEST_LINK:link,HK_ROOT:root,HK_OWNER:marker,HK_TARGET:exe(second),HK_ICON:exe(second),
         HK_PROFILE:path.join(env.LOCALAPPDATA,'HakimiProfile'),HK_DESKTOP:desktop,HK_MODE:'install'});
       assert.equal(locked.status,37,'The replacement must fail at the locked file');
       assert.deepEqual(staged(),before);

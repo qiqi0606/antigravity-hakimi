@@ -6,7 +6,10 @@ const path=require('node:path');
 const {WINDOWS_PAYLOAD_FILES}=require('../payload/dist/hakimi-asar-packer');
 const {digest}=require('../payload/dist/windows-integrity');
 const {regular,readJson,guard}=require('../payload/dist/windows-state');
+const linkAssembly='windows/HakimiLink.dll';
 const files=Object.freeze([
+  'windows/HakimiLink.cs',
+  ...(process.platform==='win32'?[linkAssembly]:[]),
   ...WINDOWS_PAYLOAD_FILES.map(file=>'payload/dist/'+file.replace(/\\/g,'/')),
   ...['cache.js','desktop.ps1','deploy.js','doctor.js','observe.js','official.js','publication.js','removal.js','setup.js','switch.js','toolset.js','source.js']
     .map(file=>'windows/'+file),
@@ -58,4 +61,4 @@ function copyTools(base,target) {
   if (JSON.stringify(before)!==JSON.stringify(after)) throw Error('Toolset changed during copy');
   return after;
 }
-module.exports={files,manifest,identify,writeManifest,verifyManifest,copyTools};
+module.exports={files,linkAssembly,manifest,identify,writeManifest,verifyManifest,copyTools};

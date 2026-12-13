@@ -213,7 +213,13 @@ function shortcut(root, record,verifyOnly=false) {
   if (record.icon && !/^[a-f0-9]{64}\.ico$/.test(record.icon)) throw Error('Invalid icon');
   const icon = record.icon ? path.join(root,record.icon) : target;
   if (verifyOnly!=='preflight' && target && record.icon && (!state.regular(icon) || digest(icon)+'.ico'!==record.icon)) throw Error('Icon changed');
+  const library=path.join(__dirname,'HakimiLink.dll');
+  const tools=state.readJson(path.join(__dirname,'toolset.json'));
+  if (!state.regular(library) || tools.sha256?.['windows/HakimiLink.dll']!==digest(library)) {
+    throw Error('Shortcut library verification failed');
+  }
   powershell(fs.readFileSync(path.join(__dirname,'desktop.ps1'),'utf8'),{
+    HK_LINK_ASSEMBLY:library,
     HK_ROOT:root, HK_OWNER:marker, HK_TARGET:target, HK_PROFILE:profile,
     HK_DESKTOP:desktop, HK_MODE:verifyOnly==='preflight' ? 'preflight' : verifyOnly ? 'verify' : target ? 'install' : 'remove', HK_ICON:icon,
   });

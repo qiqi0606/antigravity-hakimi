@@ -65,6 +65,7 @@ function fixture(t) {
       return missing ? {status:404} : {status:200,buffer:Buffer.from(JSON.stringify(proof))};
     }
     assert.ok(files.includes(name));
+    assert.notEqual(name,'windows/HakimiLink.dll','Executable library must come from the verified local package');
     const buffer=fs.readFileSync(path.join(profile,name));
     if (corrupt===sha) buffer[0]^=1;
     return {status:200,buffer};

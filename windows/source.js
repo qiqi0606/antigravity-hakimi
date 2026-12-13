@@ -7,13 +7,14 @@ const path=require('node:path');
 const {createHash}=require('node:crypto');
 const {defaultHttpRequest}=require('../payload/dist/hakimi-builder');
 const {guard}=require('../payload/dist/windows-state');
-const {files,identify,writeManifest}=require('./toolset');
+const {files,linkAssembly,identify,writeManifest}=require('./toolset');
 const {digest}=require('../payload/dist/windows-integrity');
 
 const repo='qiqi0606/antigravity-hakimi';
 const manifestPath='windows/verified-source.json';
 const maxBytes=16*1024*1024;
 const packingInputs=Object.freeze([
+  'windows/HakimiLink.cs',...(files.includes(linkAssembly)?[linkAssembly]:[]),
   'scripts/pack-hakimi-asar.js','windows/toolset.js','windows/deploy.js','windows/publication.js','windows/removal.js',
   'payload/dist/hakimi-asar-packer.js','payload/dist/asar-engine.js',
   'payload/dist/modular-installer.js','payload/dist/modules-config.js','payload/dist/windows-icon-selection.js',
@@ -76,7 +77,14 @@ async function fetchVerifiedSource(destination,revision,branch,progress=()=>{},r
         // Check both immutable revisions. A subsequent edit on the branch
         // cannot silently reuse an earlier build record for different bytes.
         for (const commit of [proof.source,revision]) {
-          data=await publicBytes(request,commit,row.path,row.size);
+          // Only the hosted compiler creates the shell library. Never fetch
+          // executable bytes from a source revision. Its reviewed C# input
+          // must match in both commits and the installed build as well.
+          if (row.path===linkAssembly) {
+            const local=path.join(__dirname,'HakimiLink.dll');
+            if (require('../payload/dist/windows-state').regular(local)?.size!==row.size) throw Error('安装的快捷方式组件不完整');
+            data=fs.readFileSync(local);
+          } else data=await publicBytes(request,commit,row.path,row.size);
           if (data.length!==row.size || sha256(data)!==row.sha256) throw Error('Windows 文件与确认的构建不符');
           done+=data.length;
           progress('source_download',done,total);
