@@ -28,6 +28,9 @@ test('window response alone cannot qualify a Windows source update',()=>{
   const [observed,restored]=complete.windows;
   const live=complete.interactions;
   for (const [gate,names,indices] of [
+    ['paletteRestart',['presetOpened','presetClosed'],[0,1]],
+    ['paletteRestart',['presetInitialPurple','presetChangedBlue'],[0]],
+    ['paletteRestart',['presetRestoredBlue','presetReturnedPurple'],[1]],
     ['themeRestart',['themeInitialAuto','themeSelectedLight'],[0]],
     ['themeRestart',['themeRestoredLight','themeSelectedDark','themeReturnedAuto'],[1]],
     ['contextTabs',['initialSession','speedSelected','settingsSelected','sessionReturned'],[0]],
@@ -42,6 +45,9 @@ test('window response alone cannot qualify a Windows source update',()=>{
   assert.equal(desktopGate(complete).observed,true);
   for (const i of [0,1]) {
     const row=structuredClone(complete);
+    delete row.windows[i].presetWritten;
+    assert.deepEqual(desktopGate(row).missing,['paletteRestart']);
+    row.windows[i].presetWritten=true;
     delete row.windows[i].themeWritten;
     assert.deepEqual(desktopGate(row).missing,['themeRestart']);
   }

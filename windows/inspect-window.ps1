@@ -68,6 +68,26 @@ function Select-HakimiTab($Group, [string[]]$Labels, [bool]$ObserveOnly = $false
     } catch { return $false }
     return $false
 }
+function Test-HakimiHeatPreset([bool]$BlueOn, [bool]$Change = $false) {
+    try {
+        $purple = Find-HakimiVisibleControl @('紫色系','Purple') $true
+        $blue = Find-HakimiVisibleControl @('蓝色系','藍色系','Blue') $true
+        if ($null -eq $purple -or $null -eq $blue -or !$blue.Current.IsEnabled -or !$purple.Current.IsEnabled) { return $false }
+        $toggle = [System.Windows.Automation.TogglePattern]::Pattern
+        $purpleState = $purple.GetCurrentPattern($toggle)
+        $blueState = $blue.GetCurrentPattern($toggle)
+        $on = [System.Windows.Automation.ToggleState]::On
+        $off = [System.Windows.Automation.ToggleState]::Off
+        if ($Change) {
+            # Only switch between these two visible presets, from a known opposite state.
+            if (!(Test-HakimiHeatPreset (!$BlueOn))) { return $false }
+            if ($BlueOn) { $blueState.Toggle() } else { $purpleState.Toggle() }
+            Start-Sleep -Milliseconds 380
+        }
+        if ($BlueOn) { return $blueState.Current.ToggleState -eq $on -and $purpleState.Current.ToggleState -eq $off }
+        return $purpleState.Current.ToggleState -eq $on -and $blueState.Current.ToggleState -eq $off
+    } catch { return $false }
+}
 function Wait-HakimiControl([string[]]$Labels, [bool]$ButtonOnly = $false) {
     for ($poll=0; $poll -lt 6; $poll++) {
         $found = Find-HakimiVisibleControl $Labels $ButtonOnly
@@ -124,6 +144,12 @@ $evidence = [ordered]@{
     themeRestoredLight = $false
     themeSelectedDark = $false
     themeReturnedAuto = $false
+    presetOpened = $false
+    presetInitialPurple = $false
+    presetChangedBlue = $false
+    presetRestoredBlue = $false
+    presetReturnedPurple = $false
+    presetClosed = $false
     tokenCloseVisible = $false
     meter = $null -ne $meter
     tokens = $null -ne $tokens
@@ -242,6 +268,22 @@ if ($null -ne $meter -and $env:HK_PROBE_MODE -in @('exercise','restore','tokens'
                 $evidence.yearlySelected = Select-HakimiTab $heat @('今年','Year')
                 $evidence.cumulativeSelected = Select-HakimiTab $heat @('累计总量','累計總量','Cumulative')
                 $evidence.dailyReturned = Select-HakimiTab $heat $days
+            }
+            if ($evidence.dailyReturned) {
+                $palette = Find-HakimiVisibleControl @('外观与调色设置','外觀與調色設定','Appearance & color settings') $true
+                $evidence.presetOpened = Invoke-HakimiVisibleButton $palette
+                if ($evidence.presetOpened) {
+                    if ($env:HK_PROBE_MODE -eq 'exercise') {
+                        $evidence.presetInitialPurple = Test-HakimiHeatPreset $false
+                        if ($evidence.presetInitialPurple) { $evidence.presetChangedBlue = Test-HakimiHeatPreset $true $true }
+                    } else {
+                        $evidence.presetRestoredBlue = Test-HakimiHeatPreset $true
+                        if ($evidence.presetRestoredBlue) { $evidence.presetReturnedPurple = Test-HakimiHeatPreset $false $true }
+                    }
+                    if (Invoke-HakimiVisibleButton $palette) {
+                        $evidence.presetClosed = $null -eq (Find-HakimiVisibleControl @('紫色系','Purple') $true)
+                    }
+                }
             }
         }
         if ($evidence.tokenPanel -and (Invoke-HakimiVisibleButton $close)) {

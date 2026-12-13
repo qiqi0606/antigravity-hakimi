@@ -83,6 +83,10 @@ function desktopGate(report) {
   if (!['themeInitialAuto','themeSelectedLight'].every(k=>first[k]===true) ||
       !['themeRestoredLight','themeSelectedDark','themeReturnedAuto'].every(k=>second[k]===true) ||
       windows?.[0]?.themeWritten!==true || windows?.[1]?.themeWritten!==true) missing.push('themeRestart');
+  if (!both('presetOpened') || !both('presetClosed') ||
+      first.presetInitialPurple!==true || first.presetChangedBlue!==true ||
+      second.presetRestoredBlue!==true || second.presetReturnedPurple!==true ||
+      windows?.[0]?.presetWritten!==true || windows?.[1]?.presetWritten!==true) missing.push('paletteRestart');
   const pair=Array.isArray(windows) && windows.length===2 &&
     windows.every((item,index)=>item?.mode===(index?relaunchMode(first):'exercise') &&
       item.verifiedLaunch===true && item.spawned===true && item.responding===true && item.cleanClose===true &&

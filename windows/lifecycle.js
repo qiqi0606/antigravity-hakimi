@@ -44,7 +44,7 @@ function step(name) {
 const ps = (command,pid,extra={}) => execFileSync(
   path.join(env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),
   ['-NoProfile','-NonInteractive','-Command',command],{
-    encoding:'utf8',windowsHide:true,timeout:20000,stdio:['ignore','pipe','pipe'],
+    encoding:'utf8',windowsHide:true,timeout:30000,stdio:['ignore','pipe','pipe'],
     env:{...env,HK_WINDOW_PID:String(pid),...extra},
   }).trim();
 function probe(pid,mode) {
@@ -120,7 +120,10 @@ async function launch(id,mode,trial=null,append=null) {
       if (code!==0) throw Error('No clean close');
       await waitForExit(()=>observe(dir).count===0,{timeout:20000});
       sample.cleanClose=true;
-      if (!trial) sample.themeWritten=preferenceWritten(mode==='exercise'?'light':'auto','themeMode');
+      if (!trial) {
+        sample.themeWritten=preferenceWritten(mode==='exercise'?'light':'auto','themeMode');
+        sample.presetWritten=preferenceWritten(mode==='exercise'?'blue':'purple','heatPreset');
+      }
       sample.preferenceWritten=(mode==='exercise' && sample.interaction?.toggled && preferenceWritten('remaining')) ||
         (mode==='restore' && sample.interaction?.restored && preferenceWritten('used')) || false;
       if (trial) {

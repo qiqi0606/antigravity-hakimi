@@ -18,12 +18,14 @@ function desktopFixture(revision='b'.repeat(40)) {
   };
   const sample=mode=>({
     mode,verifiedLaunch:true,spawned:true,responding:true,cleanClose:true,closeExitCode:0,
-    isolatedDirectories:true,noProfileOverrides:true,preferenceWritten:true,themeWritten:true,
+    isolatedDirectories:true,noProfileOverrides:true,preferenceWritten:true,themeWritten:true,presetWritten:true,
     interaction:{available:true,meter:true,tokens:true,quota:true,defaultUsed:mode==='exercise',
       tokenDirect:mode==='exercise',tokenOverflow:mode==='restore',tokenMenuOpened:mode==='restore',
       tokenPanel:true,tokenPanelClosed:true,
       themeInitialAuto:mode==='exercise',themeSelectedLight:mode==='exercise',
       themeRestoredLight:mode==='restore',themeSelectedDark:mode==='restore',themeReturnedAuto:mode==='restore',
+      presetOpened:true,presetClosed:true,presetInitialPurple:mode==='exercise',presetChangedBlue:mode==='exercise',
+      presetRestoredBlue:mode==='restore',presetReturnedPurple:mode==='restore',
       initialSession:mode==='exercise',speedSelected:mode==='exercise',settingsSelected:mode==='exercise',sessionReturned:mode==='exercise',
       initialDaily:true,weeklySelected:true,monthlySelected:true,yearlySelected:true,cumulativeSelected:true,dailyReturned:true,
       remainingSelected:mode==='restore',panel:mode==='exercise',closePanel:mode==='exercise',
