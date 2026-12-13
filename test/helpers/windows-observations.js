@@ -11,6 +11,7 @@ function desktopFixture(revision='b'.repeat(40)) {
   const sourceSha256='c'.repeat(64),officialVersion='2.40.0';
   const installClick={
     commit:revision,sourceSha256,version:officialVersion,source:'cached',
+    runtime:{platform:'win32',arch:'x64',version:'22.4.0',exit:0,sha256:'7'.repeat(64)},
     files:installer.files,manifest:installer.manifest,clientExit:0,installerExit:0,observerExit:0,
     ui:Object.fromEntries(uiChecks.map(key=>[key,true])),
     ...Object.fromEntries(clientChecks.map(key=>[key,true])),

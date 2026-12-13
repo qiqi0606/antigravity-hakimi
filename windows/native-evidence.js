@@ -31,7 +31,7 @@ function readNative(folder) {
 }
 const uiChecks=Object.freeze(['attached','initiallyInactive','defaultOnline','autoOpen','selectedCached',
   'invoked','busy','complete','refreshed','setupClosed']);
-const clientChecks=Object.freeze(['packaged','buildVerified','shortcutVerified','clientResponsive','fullyClosed',
+const clientChecks=Object.freeze(['packaged','runtimeVerified','buildVerified','shortcutVerified','clientResponsive','fullyClosed',
   'deactivated','removedAndProfileRetained','cacheIntact','defaultLocationsAbsent']);
 function validInteraction(ui) {
   return !!ui && Object.keys(ui).length===uiChecks.length && uiChecks.every(k=>ui[k]===true);
@@ -39,7 +39,9 @@ function validInteraction(ui) {
 function clickGate(desktop) {
   const row=desktop?.installClick;
   return !!row && !row.failure && row.source==='cached' && row.observerExit===0 && row.installerExit===0 &&
-    row.clientExit===0 && typeof row.commit==='string' && /^[a-f0-9]{40}$/.test(row.commit) &&
+    row.runtime?.exit===0 && row.runtime.platform==='win32' && row.runtime.arch==='x64' &&
+    typeof row.runtime.version==='string' && require('./setup').supportedNode(row.runtime.version) &&
+    checksum(row.runtime.sha256) && row.clientExit===0 && typeof row.commit==='string' && /^[a-f0-9]{40}$/.test(row.commit) &&
     row.commit===desktop.revision && typeof row.version==='string' && /^\d+(?:\.\d+){1,3}$/.test(row.version) &&
     row.version===desktop.officialVersion && checksum(row.sourceSha256) && row.sourceSha256===desktop.sourceSha256 &&
     checksum(row.manifest) && deliverables.every(name=>checksum(row.files?.[name])) &&

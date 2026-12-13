@@ -240,6 +240,7 @@ test('a real setup click binds all controls, the observed app and the exact pack
   for (const patch of [
     {source:'online'},{version:'2.41.0'},{commit:'f'.repeat(40)},{sourceSha256:'a'.repeat(64)},
     {observerExit:null},{installerExit:2},{clientExit:1},{failure:'setup_unconfirmed'},
+    {runtime:null},{runtime:{...fresh().installClick.runtime,version:'22.3.1'}},
     {files:{}},{manifest:'a'.repeat(64)},{ui:{...ui,extra:true}},
   ]) {
     const desktop=fresh();
@@ -251,4 +252,18 @@ test('a real setup click binds all controls, the observed app and the exact pack
     desktop.installClick.files[name]='a'.repeat(64);
     assert.equal(sameInstaller(desktop,native,revision),false);
   }
+});
+
+test('the setup machine runtime must be independently observed, supported and 64 bit',()=>{
+  const {machineNode}=require('../windows/setup-journey');
+  const ok={status:0,stdout:'win32|x64|22.4.0\r\n'};
+  assert.deepEqual(machineNode(ok),{exit:0,platform:'win32',arch:'x64',version:'22.4.0'});
+  for (const [diff,code] of [
+    [{stdout:'win32|ia32|22.4.0'},'setup_runtime_arch'],
+    [{stdout:'darwin|x64|22.4.0'},'setup_runtime_arch'],
+    [{stdout:'win32|x64|22.3.9'},'setup_runtime_version'],
+    [{stdout:'win32|x64|22.4.0\nextra'},'setup_runtime_probe'],
+    [{status:null},'setup_runtime_probe'],
+    [{error:Error('private')},'setup_runtime_probe'],
+  ]) assert.throws(()=>machineNode({...ok,...diff}),{code});
 });

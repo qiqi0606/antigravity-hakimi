@@ -36,6 +36,29 @@ function readInteraction(result) {
   } catch {return null;}
 }
 
+// setup-node selects the runner's PATH. The shipped Windows GUI uses
+// Program Files, which can be a different installation and version.
+function machineNode(result) {
+  requireResult(result?.status===0 && !result.error && !result.signal &&
+    typeof result.stdout==='string','setup_runtime_probe');
+  const fields=/^([a-z0-9]+)\|([a-z0-9]+)\|(\d+\.\d+\.\d+)$/.exec(result.stdout.trim());
+  requireResult(fields,'setup_runtime_probe');
+  requireResult(fields[1]==='win32' && fields[2]==='x64','setup_runtime_arch');
+  requireResult(require('./setup').supportedNode(fields[3]),'setup_runtime_version');
+  return {platform:fields[1],arch:fields[2],version:fields[3],exit:result.status};
+}
+function inspectRuntime(env) {
+  const file=path.join(process.env.ProgramFiles,'nodejs','node.exe');
+  let stat;
+  try {stat=regular(file);} catch {requireResult(false,'setup_runtime_path');}
+  requireResult(stat,'setup_machine_node');
+  const sha256=digest(file);
+  const result=spawnSync(file,[
+    '-p',"process.platform+'|'+process.arch+'|'+process.versions.node",
+  ],{cwd:env.RUNNER_TEMP,env,shell:false,windowsHide:true,encoding:'utf8',timeout:15000,maxBuffer:512});
+  return {file,observation:{...machineNode(result),sha256}};
+}
+
 async function useSetup(dir,env,row,save) {
   const file=path.join(dir,executable);
   const script=fs.readFileSync(path.join(__dirname,'inspect-setup.ps1'),'utf8');
@@ -144,7 +167,9 @@ async function exerciseSetup({clean,original,report,save}) {
     const before=readCache(cache);
     requireResult(before && before.asset.sha512===clean.installerSha512 && digest(before.file)===original,
       'setup_missing_cache');
-    requireResult(regular(path.join(process.env.ProgramFiles,'nodejs','node.exe')),'setup_machine_node');
+    const runtime=inspectRuntime(env);
+    row.runtime=runtime.observation;
+    snapshot();
     assemble(base,dir,env.GITHUB_SHA,env.GITHUB_REF_NAME);
     packageInstaller(base,dir,record,env.GITHUB_SHA);
     row.packaged=true;
@@ -155,6 +180,9 @@ async function exerciseSetup({clean,original,report,save}) {
     const fresh=verifyForActivation(root,current.active);
     requireResult(fresh.revision===clean.revision && fresh.version===clean.version &&
       fresh.sourceSha256===clean.sourceSha256 && fresh.installerSha512===clean.installerSha512,'setup_source_changed');
+    requireResult(typeof fresh.node==='string' && !path.relative(runtime.file,fresh.node) &&
+      fresh.nodeHash===row.runtime.sha256 && digest(runtime.file)===row.runtime.sha256,'setup_runtime_changed');
+    row.runtimeVerified=true;
     row.buildVerified=true;
     shortcut(root,current,true);
     row.shortcutVerified=true;
@@ -179,4 +207,4 @@ async function exerciseSetup({clean,original,report,save}) {
     throw Error('Native installation journey incomplete');
   }
 }
-module.exports={exerciseSetup,readInteraction};
+module.exports={exerciseSetup,readInteraction,machineNode};
