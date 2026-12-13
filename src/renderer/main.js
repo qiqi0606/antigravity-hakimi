@@ -1262,6 +1262,10 @@
     const scopeChanged = !payload.loading && !opts.sourceOnly && updateWindowsHistoryScope(payload);
     if (windowsCycle && !opts.sourceOnly && !payload.loading &&
         (scopeChanged || Object.hasOwn(payload,'planStatus') || Object.hasOwn(payload,'rawPlanStatus'))) {
+      setWindowsSqRevision(state.windowsPlanEmail ? payload.windowsSideRevision : 0);
+    }
+    if (windowsCycle && !opts.sourceOnly && !payload.loading &&
+        (scopeChanged || Object.hasOwn(payload,'planStatus') || Object.hasOwn(payload,'rawPlanStatus'))) {
       // Partial status refreshes may omit all daily rows. Keep the historical
       // counters, never the previous account's plan, credits or cycle controls.
       const planStatus = payload.planStatus || payload.rawPlanStatus || {status:'unidentified'};
@@ -2517,6 +2521,7 @@
       if (windowsHost !== (state.windowsHost ?? null)) {
         resetWindowsCycleBinding();
         restoreWindowsCycleScope();
+        setWindowsSqRevision(0);
         invalidateWindowsAccount();
         state.windowsPlanEmail = undefined;
         ANTIGRAVITY_TOKEN_DATA.planStatus = {status:'unidentified'};

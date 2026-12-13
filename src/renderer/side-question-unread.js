@@ -96,7 +96,101 @@
     return reason === 2 || reason === 'USER_CANCELED' || reason === 'EXECUTOR_TERMINATION_REASON_USER_CANCELED';
   }
 
+  // A Windows origin may get a new port on each launch. Associate completion
+  // marks only with a confirmed main-process account and the current graph.
+  // Titles are reconstructed from this window, never sent to the bridge.
+  const useWindowsSqMarks = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform) &&
+    typeof window.contextMeterAPI?.windowsSideMarks === 'function';
+  let windowsSq = null;
+  const sqMarkId = (parent,side) => parent + '/' + side;
+  const sqIdAllowed = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id);
+  function setWindowsSqRevision(revision) {
+    if (!useWindowsSqMarks || state.disposed) return;
+    if (!Number.isSafeInteger(revision) || revision<=0) revision = 0;
+    if (windowsSq?.revision === revision) return;
+    if (windowsSq) {
+      releaseAllSqWatches();
+      sqTracker.lastParentViewSec.clear();
+      sqTracker.lastParentMarkedUnread.clear();
+      sqTracker.lastActiveAtMs.clear();
+      sqTracker.unreadByParent.clear();
+      sqTracker.knownSqIds.clear();
+      sqTracker.initialized = false;
+    }
+    windowsSq = {revision,queried:new Set(),stored:new Map(),changed:new Set(),reading:false,writing:false};
+    if (revision && sqTracker.store) onHostStoreChange();
+    else if (sqTracker.hasRenderedBadges) scheduleSqRender();
+  }
+
+  async function readWindowsSqMarks(st,graph) {
+    const scope = windowsSq;
+    if (!scope?.revision || scope.reading || state.disposed ||
+        !st.trajectorySummaries?.hasLoadedInitialSummaries || st.trajectorySummaries.snapshotInFlight) return;
+    const rows = [];
+    for (const [side,info] of graph) {
+      const parent = info.rootParentId;
+      const id = sqMarkId(parent,side);
+      if (sqIdAllowed(parent) && sqIdAllowed(side) && parent !== side &&
+          !scope.queried.has(id) && !scope.changed.has(id)) rows.push({parent,side});
+    }
+    if (!rows.length) return;
+    scope.reading = true;
+    try {
+      for (let offset=0;offset<rows.length;offset+=128) {
+        const items = rows.slice(offset,offset+128);
+        const result = await window.contextMeterAPI.windowsSideMarks({revision:scope.revision,action:'read',items});
+        if (scope !== windowsSq || state.disposed) return;
+        if (!result?.ok || !Array.isArray(result.times) || result.times.length !== items.length) return;
+        const latest = sqTracker.store?.getState?.();
+        if (!latest || latest.trajectorySummaries?.snapshotInFlight || !latest.trajectorySummaries?.hasLoadedInitialSummaries) return;
+        const {sqToParent} = collectSideQuestionGraph(latest);
+        for (const [i,{parent,side}] of items.entries()) {
+          const id = sqMarkId(parent,side);
+          scope.queried.add(id);
+          const at = result.times[i];
+          const info = sqToParent.get(side);
+          if (!Number.isSafeInteger(at) || at<=0 || info?.rootParentId !== parent || scope.changed.has(id)) continue;
+          scope.stored.set(id,{parent,side,at});
+          let unread = sqTracker.unreadByParent.get(parent);
+          if (!unread) {unread = new Map(); sqTracker.unreadByParent.set(parent,unread);}
+          if (!unread.has(side)) unread.set(side,{completedAt:at,title:info.title || ''});
+        }
+        reconcileSqReadAndPrune(latest,sqToParent);
+        scheduleSqRender();
+      }
+    } catch {} finally {scope.reading=false;}
+  }
+
+  async function writeWindowsSqMarks() {
+    const scope = windowsSq;
+    if (!scope?.revision || state.disposed) return;
+    const present = new Map();
+    for (const [parent,rows] of sqTracker.unreadByParent) for (const [side,meta] of rows) {
+      if (!sqIdAllowed(parent) || !sqIdAllowed(side) || parent===side) continue;
+      present.set(sqMarkId(parent,side),{parent,side,at:meta.completedAt});
+    }
+    const changes = [];
+    for (const [id,mark] of present) if (scope.stored.get(id)?.at !== mark.at) changes.push({...mark,read:false});
+    for (const [id,mark] of scope.stored) if (!present.has(id)) changes.push({...mark,read:true});
+    for (const item of changes) scope.changed.add(sqMarkId(item.parent,item.side));
+    if (scope.writing || !changes.length) return;
+    scope.writing = true;
+    try {
+      const items = changes.slice(0,128);
+      const result = await window.contextMeterAPI.windowsSideMarks({revision:scope.revision,action:'write',items});
+      if (scope !== windowsSq || state.disposed || !result?.ok) return;
+      for (const {parent,side,at,read} of items) {
+        const id = sqMarkId(parent,side);
+        if (read) scope.stored.delete(id);
+        else scope.stored.set(id,{parent,side,at});
+      }
+    } catch {return;} finally {scope.writing=false;}
+    // Recompute against current state so a read during a write is preserved.
+    void writeWindowsSqMarks();
+  }
+
   function loadPersistedSqUnread() {
+    if (useWindowsSqMarks) return;
     sqTracker.unreadByParent.clear();
     try {
       const raw = localStorage?.getItem(SQ_UNREAD_STORAGE_KEY);
@@ -120,6 +214,7 @@
   }
 
   function persistSqUnread() {
+    if (useWindowsSqMarks) {void writeWindowsSqMarks(); return;}
     try {
       if (sqTracker.unreadByParent.size === 0) {
         localStorage?.removeItem(SQ_UNREAD_STORAGE_KEY);
@@ -798,6 +893,7 @@
       sqTracker.initialized = true;
     }
     reconcileSqReadAndPrune(st, sqToParent);
+    if (useWindowsSqMarks) void readWindowsSqMarks(st,sqToParent);
     scheduleSqRender();
   }
 
@@ -817,6 +913,7 @@
       sqTracker.initialized = !snapshotLoading;
       scanRunningSideQuestionsFromHost(st, sqToParent);
       reconcileSqReadAndPrune(st, sqToParent);
+      if (useWindowsSqMarks) void readWindowsSqMarks(st,sqToParent);
     } catch {}
     try {
       sqTracker.storeUnsub = store.subscribe(() => onHostStoreChange());
@@ -1210,6 +1307,7 @@
   }
 
   function disposeSideQuestionUnread() {
+    windowsSq = null;
     if (sqTracker.retryTimer) { clearInterval(sqTracker.retryTimer); sqTracker.retryTimer = null; }
     if (sqTracker.jumpTimer) { clearInterval(sqTracker.jumpTimer); sqTracker.jumpTimer = null; }
     if (sqTracker.mutationTimer) { clearTimeout(sqTracker.mutationTimer); sqTracker.mutationTimer = null; }

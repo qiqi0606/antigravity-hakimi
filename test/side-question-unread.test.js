@@ -361,7 +361,7 @@ function createFakeHostRuntime(initialState) {
   return { store, trajectoriesCtx, dispatched, storeListeners };
 }
 
-function mountRendererHarness({ initialState, localStorageInit = {}, pathname = '/c/11111111-1111-1111-1111-111111111111', search = '' } = {}) {
+function mountRendererHarness({ initialState, windowsSideMarks, localStorageInit = {}, pathname = '/c/11111111-1111-1111-1111-111111111111', search = '' } = {}) {
   const rendererPath = path.join(ROOT, 'payload', 'dist', 'meter-renderer.js');
   if (!fs.existsSync(rendererPath)) buildRenderer();
   const code = fs.readFileSync(rendererPath, 'utf8');
@@ -442,8 +442,10 @@ function mountRendererHarness({ initialState, localStorageInit = {}, pathname = 
     },
     getComputedStyle: () => ({ getPropertyValue: () => '' }),
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
-    navigator: { userAgent: 'Macintosh', clipboard: { writeText: async () => {} } },
+    navigator: { userAgent: windowsSideMarks ? 'Windows' : 'Macintosh', platform: windowsSideMarks ? 'Win32' : 'MacIntel',
+      clipboard: { writeText: async () => {} } },
     contextMeterAPI: {
+      ...(windowsSideMarks ? {windowsSideMarks} : {}),
       getTokenHistory: async () => null,
       syncOverlay: async () => null,
       recordCalls: async () => null,
@@ -1084,4 +1086,80 @@ test('running indicator: renders rotating gapped indigo ring while running, prio
   } finally {
     h.cleanup();
   }
+});
+
+test('Windows restores side badges on a fresh origin from current graph titles and clears only the observed completion',async()=>{
+  const {createUnread}=require('../payload/dist/windows-unread');
+  let entries={};
+  const service=createUnread(()=>({read:()=>entries,write:value=>{entries=value;}}));
+  const calls=[];
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  const graph=(ids,title)=>({
+    trajectorySummaries:{hasLoadedInitialSummaries:true,snapshotInFlight:false,summaries:{
+      [PARENT_A]:{annotations:{sideQuestionCascadeIds:ids,sideQuestionTitles:{[SQ_1]:title}}},
+      [PARENT_B]:{annotations:{}}
+    },externalSummaries:{}},
+    ephemeralFork:{forks:{}},sideQuestion:{states:{}},sidePanel:{conversationPanes:{}},sidePanelV2:{conversationPanes:{}},
+    conversation:{convoState:{type:'active',cascadeId:PARENT_B},startingConversations:[]}
+  });
+  const start=(ids,title,email='sample@example.invalid')=>{
+    const sender={};
+    const h=mountRendererHarness({initialState:graph(ids,title),pathname:'/c/'+PARENT_B,
+      windowsSideMarks:async request=>{
+        calls.push(JSON.stringify(request));
+        return service.apply(sender,request);
+      }});
+    const planStatus={status:'identified',email};
+    const revision=service.observe(sender,null,()=>true)({planStatus});
+    h.meter.setTokenHistoryForTest({planStatus,windowsSideRevision:revision});
+    return h;
+  };
+  const first=start([],'Initial title');
+  try {
+    first.runtime.trajectoriesCtx.emitAgentStateForTest(SQ_1,{status:2,pendingAgentMessages:[]});
+    first.runtime.store.setStateForTest(graph([SQ_1],'Initial title'));
+    first.runtime.trajectoriesCtx.emitAgentStateForTest(SQ_1,{status:1,pendingAgentMessages:[]});
+    await flush();
+    assert.equal(first.meter.getSideQuestionUnreadSnapshotForTest().unread[PARENT_A]?.length,1);
+    assert.equal(Object.keys(entries).length,1);
+    assert.equal(first.lsMap.has('ag_side_question_unread_v1'),false);
+  } finally { first.cleanup(); }
+  const other=start([SQ_1],'Other title','other@example.invalid');
+  try {
+    await flush();
+    assert.equal(other.meter.getSideQuestionUnreadSnapshotForTest().unread[PARENT_A],undefined);
+  } finally { other.cleanup(); }
+  const restored=start([SQ_1],'Current title');
+  try {
+    await flush();
+    const unread=restored.meter.getSideQuestionUnreadSnapshotForTest().unread[PARENT_A];
+    assert.equal(unread?.length,1);
+    assert.equal(unread[0].title,'Current title');
+    const removed=graph([],'');
+    restored.runtime.store.setStateForTest(removed);
+    await flush();
+    assert.equal(Object.keys(entries).length,0);
+    assert.equal(calls.some(line=>line.includes('title') || line.includes('example.invalid')),false);
+  } finally { restored.cleanup(); }
+});
+
+test('Windows changing identity during a pending badge restore cannot resurrect old unread entries',async()=>{
+  const reads=[];
+  const state={trajectorySummaries:{hasLoadedInitialSummaries:true,snapshotInFlight:false,summaries:{
+    [PARENT_A]:{annotations:{sideQuestionCascadeIds:[SQ_1]}},[PARENT_B]:{annotations:{}}
+  },externalSummaries:{}},ephemeralFork:{forks:{}},sideQuestion:{states:{}},sidePanel:{conversationPanes:{}},
+    sidePanelV2:{conversationPanes:{}},conversation:{convoState:{type:'active',cascadeId:PARENT_B},startingConversations:[]}};
+  const view=mountRendererHarness({initialState:state,pathname:'/c/'+PARENT_B,
+    windowsSideMarks:request=>new Promise(resolve=>reads.push({request,resolve}))});
+  try {
+    const apply=(email,windowsSideRevision)=>view.meter.setTokenHistoryForTest({planStatus:{status:'identified',email},windowsSideRevision});
+    apply('first@example.invalid',1);
+    apply('second@example.invalid',2);
+    assert.deepEqual(reads.map(row=>row.request.revision),[1,2]);
+    reads[0].resolve({ok:true,times:[Date.now()]});
+    reads[1].resolve({ok:true,times:[0]});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(view.meter.getSideQuestionUnreadSnapshotForTest().unread[PARENT_A],undefined);
+    assert.equal(reads.length,2);
+  } finally {view.cleanup();}
 });
