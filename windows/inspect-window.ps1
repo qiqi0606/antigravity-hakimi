@@ -68,10 +68,40 @@ function Select-HakimiTab($Group, [string[]]$Labels, [bool]$ObserveOnly = $false
     } catch { return $false }
     return $false
 }
+# Resolve only the known color controls in our disposable token panel. Small
+# displays may need an accessibility scroll before a button can be operated.
+function Find-HakimiPaletteControl([string[]]$Labels) {
+    $element = Find-HakimiVisibleControl $Labels $true
+    if ($null -ne $element) { return $element }
+    try {
+        foreach ($label in $Labels) {
+            $condition = [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::NameProperty, $label)
+            $found = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+            if ($found.Count -ne 1 -or $found[0].Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) { continue }
+            $pattern = $null
+            if ($found[0].TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern, [ref]$pattern)) {
+                $pattern.ScrollIntoView()
+                Start-Sleep -Milliseconds 260
+                return Find-HakimiVisibleControl $Labels $true
+            }
+        }
+    } catch {}
+    return $null
+}
+function Test-HakimiPaletteDrawer([bool]$Open) {
+    try {
+        $drawer = Find-HakimiPaletteControl @('热力图色阶与面板外观','熱力圖色階與面板外觀','Heatmap palette and panel appearance')
+        if ($null -eq $drawer) { return $false }
+        $pattern = $drawer.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+        if ($Open) { return $pattern.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Expanded }
+        return $pattern.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Collapsed
+    } catch { return $false }
+}
 function Test-HakimiHeatPreset([bool]$BlueOn, [bool]$Change = $false) {
     try {
-        $purple = Find-HakimiVisibleControl @('紫色系','Purple') $true
-        $blue = Find-HakimiVisibleControl @('蓝色系','藍色系','Blue') $true
+        $purple = Find-HakimiPaletteControl @('紫色系','Purple')
+        $blue = Find-HakimiPaletteControl @('蓝色系','藍色系','Blue')
         if ($null -eq $purple -or $null -eq $blue -or !$blue.Current.IsEnabled -or !$purple.Current.IsEnabled) { return $false }
         $toggle = [System.Windows.Automation.TogglePattern]::Pattern
         $purpleState = $purple.GetCurrentPattern($toggle)
@@ -280,8 +310,9 @@ if ($null -ne $meter -and $env:HK_PROBE_MODE -in @('exercise','restore','tokens'
                 $evidence.dailyReturned = Select-HakimiTab $heat $days
             }
             if ($evidence.dailyReturned) {
-                $palette = Find-HakimiVisibleControl @('外观与调色设置','外觀與調色設定','Appearance & color settings') $true
-                $evidence.presetOpened = Invoke-HakimiVisibleButton $palette
+                $paletteNames = @('外观与调色设置','外觀與調色設定','Appearance & color settings')
+                $palette = Find-HakimiPaletteControl $paletteNames
+                $evidence.presetOpened = (Invoke-HakimiVisibleButton $palette) -and (Test-HakimiPaletteDrawer $true)
                 if ($evidence.presetOpened) {
                     if ($env:HK_PROBE_MODE -eq 'exercise') {
                         $evidence.presetInitialPurple = Test-HakimiHeatPreset $false
@@ -290,8 +321,10 @@ if ($null -ne $meter -and $env:HK_PROBE_MODE -in @('exercise','restore','tokens'
                         $evidence.presetRestoredBlue = Test-HakimiHeatPreset $true
                         if ($evidence.presetRestoredBlue) { $evidence.presetReturnedPurple = Test-HakimiHeatPreset $false $true }
                     }
+                    $palette = Find-HakimiPaletteControl $paletteNames
                     if (Invoke-HakimiVisibleButton $palette) {
-                        $evidence.presetClosed = $null -eq (Find-HakimiVisibleControl @('紫色系','Purple') $true)
+                        $evidence.presetClosed = (Test-HakimiPaletteDrawer $false) -and
+                            $null -eq (Find-HakimiVisibleControl @('紫色系','Purple') $true)
                     }
                 }
             }
