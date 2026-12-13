@@ -93,7 +93,9 @@ function upgradeFixture(commit) {
       prepared:true,exit:0,result:'ready'},
     windows:['initial','updated','rollback'].map((phase,index)=>{
       const {version,identity}=sources[index===1?1:0];
-      return {phase,version,identity,shortcut:true,clientResponsive:true,clientExit:0,fullyClosed:true};
+      const comparison={source:'explicit-directory',official:sources[1].version,managed:version,
+        ok:true,clean:'OK',signature:'OK',vendor:'OK',sync:index===1?'OK':'WARN',match:index===1?'OK':null};
+      return {phase,version,identity,comparison,shortcut:true,clientResponsive:true,clientExit:0,fullyClosed:true};
     }),rollbackVerified:true,removed:true,profileRetained:true};
 }
 module.exports={desktopFixture,layoutFixture,profileFixture,nativeFixture,upgradeFixture};

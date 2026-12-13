@@ -131,6 +131,15 @@ async function inspect(phaseName,info,previous,options={}) {
   const row={phase:phaseName,version:info.version,identity,shortcut:true};
   report.windows.push(row);
   save();
+  // Compare the actual selection to the signed, unmodified 2.40.0 source.
+  // This exercises the explicit --from path, without installing an official
+  // product into a real or simulated default location.
+  const diagnostic=require('./doctor').runWindowsDoctor({officialApp:originals[1].source});
+  const level=name=>diagnostic.checks.find(item=>item.id===name)?.level || null;
+  row.comparison={source:'explicit-directory',official:diagnostic.officialApp,managed:diagnostic.hakimiApp,
+    ok:diagnostic.ok,clean:level('official_clean_asar'),signature:level('official_signature'),
+    vendor:level('vendor_signature'),sync:level('version_sync'),match:level('source_match')};
+  save();
   let expectedPid;
   if (phaseName!=='updated') {
     await launchVerified(root,info.id,identity,{expectedRecord:record,start(file,args,launchOptions) {

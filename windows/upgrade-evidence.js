@@ -25,6 +25,10 @@ function upgradeGate(row,commit) {
   if (['identity','sourceSha256','installerSha512'].some(key=>row.sources[0][key]===row.sources[1][key])) return false;
   for (const [i,phase] of phases.entries()) {
     const window=row.windows[i],source=row.sources[i===1?1:0];
+    const equalVersion=source.version===row.sources[1].version;
+    if (!isDeepStrictEqual(window?.comparison,{source:'explicit-directory',official:row.sources[1].version,
+      managed:source.version,ok:true,clean:'OK',signature:'OK',vendor:'OK',
+      sync:equalVersion?'OK':'WARN',match:equalVersion?'OK':null})) return false;
     if (window?.phase!==phase || window.version!==source.version || window.identity!==source.identity ||
         window.shortcut!==true || window.clientResponsive!==true || window.clientExit!==0 ||
         window.fullyClosed!==true) return false;
