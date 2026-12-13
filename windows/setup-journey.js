@@ -70,6 +70,8 @@ async function useSetup(dir,env,row,save) {
       HK_SETUP_PID:String(instance.pid),HK_SETUP_HASH:row.files[executable],HK_SETUP_VERSION:row.version,
     },390000);
     row.observerExit=command.status;
+    const line=/^HK_SETUP_AT=([1-9][0-9]{0,3})$/m.exec(command.stderr||'');
+    if (line) row.observerLine=Number(line[1]);
     row.ui=readInteraction(command);
     save();
     if (row.ui?.setupClosed) {

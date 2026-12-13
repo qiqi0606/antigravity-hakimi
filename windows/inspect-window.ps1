@@ -23,11 +23,17 @@ function Find-HakimiVisibleControl([string[]]$Labels, [bool]$ButtonOnly = $false
     }
     return $null
 }
-function Invoke-HakimiVisibleButton($Element) {
+function Invoke-HakimiVisibleButton($Element, [bool]$OpenPanel = $false) {
     if ($null -eq $Element -or $Element.Current.IsOffscreen -or !$Element.Current.IsEnabled -or $Element.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) { return $false }
     $pattern = $null
-    if (!$Element.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { return $false }
-    $pattern.Invoke()
+    # Chromium can expose aria-expanded buttons exclusively through the
+    # ExpandCollapse pattern. Only open known, currently collapsed panels.
+    if ($OpenPanel -and $Element.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$pattern)) {
+        if ($pattern.Current.ExpandCollapseState -ne [System.Windows.Automation.ExpandCollapseState]::Collapsed) { return $false }
+        $pattern.Expand()
+    } elseif ($Element.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
+        $pattern.Invoke()
+    } else { return $false }
     Start-Sleep -Milliseconds 500
     return $true
 }
@@ -44,13 +50,13 @@ $tokenLabels = @('Token 用量一览', 'Token 用量一覽', 'Token usage overvi
 $tokens = Find-HakimiVisibleControl $tokenLabels $true
 $moreLabels = @('更多统计指标', '更多統計指標', 'More metrics')
 $more = Find-HakimiVisibleControl $moreLabels $true
-$heatLabels = @('热力图时间维度', '熱力圖時間維度', 'Heatmap time dimension')
+$heatLabels = @('热力图统计周期', '热力图时间维度', '熱力圖時間維度', 'Heatmap time dimension')
 $remainingLabels = @('显示剩余额度', '顯示剩餘額度', 'Show remaining quota')
 $usedLabels = @('显示已用额度', '顯示已用額度', 'Show quota used')
 $dot = Find-HakimiVisibleControl @('展开模型额度','展開模型額度','Expand model quota') $true
 $expanded = $false
 if ($null -ne $meter -and $null -ne $dot -and $env:HK_PROBE_MODE -in @('exercise','restore','tokens')) {
-    $expanded = Invoke-HakimiVisibleButton $dot
+    $expanded = Invoke-HakimiVisibleButton $dot $true
 }
 $remaining = Find-HakimiVisibleControl $remainingLabels $true
 $used = Find-HakimiVisibleControl $usedLabels $true
@@ -60,6 +66,10 @@ $evidence = [ordered]@{
     signInVisible = $null -ne (Find-HakimiVisibleControl @('Log in','Sign In','Sign in','登录','登入') $true)
     quotaDotVisible = $null -ne $dot
     quotaDotInvoked = $expanded
+    meterEnabled = $null -ne $meter -and $meter.Current.IsEnabled
+    tokenEnabled = $null -ne $tokens -and $tokens.Current.IsEnabled
+    meterExpandable = $null -ne $meter -and [bool]$meter.GetCurrentPropertyValue([System.Windows.Automation.AutomationElement]::IsExpandCollapsePatternAvailableProperty)
+    tokenExpandable = $null -ne $tokens -and [bool]$tokens.GetCurrentPropertyValue([System.Windows.Automation.AutomationElement]::IsExpandCollapsePatternAvailableProperty)
     meterInvoked = $false
     tokenInvoked = $false
     tabsVisible = $false
@@ -92,7 +102,7 @@ if ($null -ne $meter -and $env:HK_PROBE_MODE -eq 'exercise') {
     if ($null -ne $remaining -and (Invoke-HakimiVisibleButton $remaining)) {
         $evidence.toggled = $null -ne (Find-HakimiVisibleControl $usedLabels)
     }
-    if (Invoke-HakimiVisibleButton $meter) {
+    if (Invoke-HakimiVisibleButton $meter $true) {
         $evidence.meterInvoked = $true
         $close = Wait-HakimiControl @('收起详情', '收起詳情', 'Close panel') $true
         $tabs = Find-HakimiVisibleControl @('上下文面板分页', '上下文面板分頁', 'Context panel tabs')
@@ -112,7 +122,7 @@ if ($null -ne $meter -and $env:HK_PROBE_MODE -eq 'restore' -and $null -ne $used)
 if ($null -ne $meter -and $env:HK_PROBE_MODE -in @('exercise','restore','tokens')) {
     if ($evidence.tokenOverflow -and !$evidence.tokenDirect) {
         $more = Find-HakimiVisibleControl $moreLabels $true
-        if (Invoke-HakimiVisibleButton $more) {
+        if (Invoke-HakimiVisibleButton $more $true) {
             $tokens = Find-HakimiVisibleControl $tokenLabels $true
             $evidence.tokenMenuOpened = $null -ne $tokens
             $evidence.tokens = $evidence.tokenMenuOpened
@@ -120,7 +130,7 @@ if ($null -ne $meter -and $env:HK_PROBE_MODE -in @('exercise','restore','tokens'
     } elseif ($evidence.tokenDirect) {
         $tokens = Find-HakimiVisibleControl $tokenLabels $true
     }
-    if ($null -ne $tokens -and (Invoke-HakimiVisibleButton $tokens)) {
+    if ($null -ne $tokens -and (Invoke-HakimiVisibleButton $tokens $true)) {
         $evidence.tokenInvoked = $true
         $close = Wait-HakimiControl @('收起详情', '收起詳情', 'Close panel') $true
         $evidence.tokenCloseVisible = $null -ne $close

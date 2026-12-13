@@ -6,14 +6,8 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
     $env:HK_PUBLIC -ne 'true' -or $env:GITHUB_REPOSITORY -ne 'qiqi0606/antigravity-hakimi' -or
     $env:GITHUB_SHA -notmatch '^[0-9a-f]{40}$') { throw 'Not an authorized test environment' }
 
-Add-Type -AssemblyName UIAutomationClient
-Add-Type -AssemblyName UIAutomationTypes
-$setupProcess = Get-Process -Id ([int]$env:HK_SETUP_PID) -ErrorAction Stop
-$expectedFolder = Join-Path $env:RUNNER_TEMP '哈基米 安装验收'
-$expected = Join-Path $expectedFolder 'Hakimi-Setup.exe'
-if ($setupProcess.Path -ne $expected -or $env:HK_SETUP_HASH -notmatch '^[0-9a-f]{64}$' -or
-    (Get-FileHash -LiteralPath $expected -Algorithm SHA256).Hash -ne $env:HK_SETUP_HASH) { throw 'Installer changed' }
-$null = $setupProcess.Handle
+$setupProcess = $null
+$confirmed = $false
 $setupHandle = [IntPtr]::Zero
 $view = $null
 $observed = [ordered]@{
@@ -52,6 +46,21 @@ function Get-HakimiSetupChoice($Source) {
 }
 
 try {
+    Add-Type -AssemblyName UIAutomationClient
+    Add-Type -AssemblyName UIAutomationTypes
+    $setupProcess = Get-Process -Id ([int]$env:HK_SETUP_PID) -ErrorAction Stop
+    $expectedFolder = Join-Path $env:RUNNER_TEMP '哈基米 安装验收'
+    $expected = Join-Path $expectedFolder 'Hakimi-Setup.exe'
+    $null = $setupProcess.Handle
+    if ($setupProcess.Path -ne $expected) { throw 'Unexpected installer path' }
+    if ($env:HK_SETUP_HASH -notmatch '^[0-9a-f]{64}$') { throw 'Missing setup hash' }
+    $hash = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = [System.IO.File]::ReadAllBytes($expected)
+        $actual = [BitConverter]::ToString($hash.ComputeHash($bytes)).Replace('-', '')
+        if ($actual -ne $env:HK_SETUP_HASH) { throw 'Installer changed' }
+    } finally { $hash.Dispose() }
+    $confirmed = $true
     $timer = [Diagnostics.Stopwatch]::StartNew()
     do {
         Confirm-HakimiSetupOwner
@@ -117,16 +126,18 @@ try {
         }
     } while ($timer.Elapsed.TotalSeconds -lt 310)
 } catch {
-    # The last true observation identifies the failure boundary. Never save
-    # arbitrary UI text, error details or paths from this session.
+    # Export only a line number in the checked-in script, never UI text,
+    # PowerShell error messages or paths from this session.
+    [Console]::Error.WriteLine('HK_SETUP_AT=' + [string]$_.InvocationInfo.ScriptLineNumber)
 } finally {
     try {
+        if (!$confirmed -or $null -eq $view) { throw 'No verified window' }
         Confirm-HakimiSetupOwner
         $refresh = Find-HakimiSetupElement 'Refresh'
         if ($null -ne $refresh -and $refresh.Current.IsEnabled -and $setupProcess.CloseMainWindow() -and
             $setupProcess.WaitForExit(15000) -and $setupProcess.ExitCode -eq 0) { $observed.setupClosed = $true }
     } catch {}
-    $setupProcess.Dispose()
-    ConvertTo-Json -InputObject $observed -Compress
+    if ($null -ne $setupProcess) { $setupProcess.Dispose() }
+    [Console]::Out.WriteLine((ConvertTo-Json -InputObject $observed -Compress))
 }
 if ($observed.Values -contains $false) { exit 1 }
