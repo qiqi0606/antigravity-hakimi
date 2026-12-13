@@ -1628,3 +1628,66 @@ test('Windows visibly labels last-known SSH quota until a successful same-host r
     assert.equal(card('progress').getAttribute('aria-describedby'),'model-quota-amount');
   } finally {api.dispose();}
 });
+
+test('Windows account controls refresh only the current plan and clear it across alias, login, and SSH changes',async()=>{
+  const read=[],pending=[];
+  const {api,sandbox,doc}=bootQuotaRendererFixture({platform:'Win32',contextMeterAPI:{
+    getAccountsStatus(opts) {
+      read.push(opts);
+      if (!opts.readLiveStatus) return Promise.resolve({ok:true,supported:false,statusOnly:true,identity:'idle'});
+      return new Promise(resolve=>pending.push(resolve));
+    }
+  }});
+  const result=(email,host=null)=>({ok:true,supported:false,statusOnly:true,identity:'current',
+    remoteHostId:host,scope:host?'ssh':'local',activeEmail:email,activeTierName:'Pro',
+    profiles:[{id:'never-displayed',email:'archive@example.invalid'}]});
+  const ui=()=>api.getAccountsUiSnapshotForTest();
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  const refresh=()=>api.refreshAccountsStatusForTest({refreshLiveIdentity:true});
+  try {
+    await flush();
+    assert.equal(ui().state.statusOnly,true);
+    assert.equal(ui().available,false);
+    assert.equal(ui().loginPillVisible,false);
+    assert.equal(ui().settingsSaveBtnHidden,true);
+    assert.equal(ui().settingsAddBtnHidden,true);
+    assert.equal(ui().settingsAutoAgyHidden,true);
+    assert.equal(read.some(o=>o.readLiveStatus),false);
+    api.applyTokenHistoryPayload({planStatus:{status:'identified',email:'first@example.invalid'}});
+    api.openAccountsPopoverForTest();
+    assert.equal(ui().popoverOpen,true);
+    assert.equal(ui().saveBtnHidden,true);
+    assert.equal(ui().addBtnHidden,true);
+    pending.shift()(result('first@example.invalid'));
+    await flush();
+    assert.equal(ui().currentEmailText,'first@example.invalid');
+    assert.equal(ui().state.activeTierName,'Pro');
+    assert.equal(ui().rowCount,0);
+    const shadow=doc.getElementById('ag-context-meter').shadowRoot;
+    assert.match(shadow.getElementById('accounts-settings-summary').textContent,/first@example\.invalid.*Pro/);
+    const old=refresh();
+    api.applyTokenHistoryPayload({planStatus:{status:'identified',email:'archive@example.invalid',isArchiveFallback:true}});
+    pending.shift()(result('first@example.invalid'));
+    await old;
+    assert.doesNotMatch(ui().currentEmailText,/@/);
+    assert.equal(ui().state.activeTierName,undefined);
+    const stale=refresh();
+    sandbox.__AGContextMeterRemote={kind:'ssh',hostId:'beta',label:'Beta'};
+    api.tickForTest();
+    pending.shift()(result('first@example.invalid'));
+    await stale;
+    assert.doesNotMatch(ui().currentEmailText,/@/);
+    const wrong=refresh();
+    pending.shift()(result('other@example.invalid','alpha'));
+    await wrong;
+    assert.equal(ui().state.identity,'unknown');
+    const current=refresh();
+    pending.shift()(result('remote@example.invalid','beta'));
+    await current;
+    assert.equal(ui().currentEmailText,'remote@example.invalid');
+    assert.equal(ui().hostPillText,'Beta');
+    await api.setPanelLanguage('en',{persist:false});
+    assert.equal(ui().titleText,'Account status');
+    assert.equal(read.every(o=>Object.keys(o).join() === 'readLiveStatus'),true);
+  } finally {api.dispose();}
+});
