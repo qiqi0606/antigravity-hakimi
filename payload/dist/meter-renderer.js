@@ -4146,6 +4146,8 @@
       'settings.quotaShare.title': { 'zh-CN': '🚗 拼车本机占比', 'zh-TW': '🚗 拼車本機佔比', en: '🚗 Shared-Account Local Share' },
       'settings.quotaShare.badgeOff': { 'zh-CN': '已关闭', 'zh-TW': '已關閉', en: 'Off' },
       'settings.quotaShare.badgeOn': { 'zh-CN': '已开启', 'zh-TW': '已開啟', en: 'On' },
+      'settings.quotaShare.saving': { 'zh-CN': '保存中', 'zh-TW': '儲存中', en: 'Saving' },
+      'settings.quotaShare.failed': { 'zh-CN': '保存失败，已恢复', 'zh-TW': '儲存失敗，已還原', en: 'Save failed, reverted' },
       'settings.quotaShare.toggleTitle': { 'zh-CN': '显示本轮本机占比与预警', 'zh-TW': '顯示本輪本機佔比與預警', en: 'Show Local Cycle Share & Alerts' },
       'settings.quotaShare.toggleSub': { 'zh-CN': '默认关闭；多人拼车时开启，可在左下角额度卡片与 Token 面板查看本机占比（含从本机发起的同账号 Remote SSH 用量）、设置预警并一键复制', 'zh-TW': '預設關閉；多人拼車時開啟，可在左下角額度卡片與 Token 面板檢視本機佔比（含從本機發起的同帳號 Remote SSH 用量）、設定預警並一鍵複製', en: 'Off by default. Enable when sharing an account to track this machine\'s cycle share (including same-account Remote SSH usage from this machine), alerts, and quick copy.' },
 
@@ -9722,6 +9724,11 @@
   // 本轮重置周期本机占比：默认关闭（拼车按需开启）、自动观测、百分比校准、预警与极简复制
   // =========================================================================
   const QC_ENABLED_STORAGE_KEY = 'ag_quota_local_share_enabled_v1';
+  const windowsCycle = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
+  const qcPrefKey = () => windowsCycle && getRemoteSshMeta() ? 'sshQuotaShareEnabled' : 'quotaLocalShareEnabled';
+  const qcStorageKey = () => qcPrefKey() === 'sshQuotaShareEnabled' ? 'ag_ssh_quota_share_enabled_v1' : QC_ENABLED_STORAGE_KEY;
+  let qcSaving = false;
+  let qcSaveFailed = false;
   let quotaLocalShareEnabled = false;
   let currentQuotaCycleSummary = null;
   let qcConfigDrawerOpen = false;
@@ -9734,12 +9741,13 @@
 
   (() => {
     const bootUi = (typeof window !== 'undefined' && window.__AGContextMeterSettings?.uiPreferences) || null;
-    if (bootUi && typeof bootUi.quotaLocalShareEnabled === 'boolean') {
-      quotaLocalShareEnabled = bootUi.quotaLocalShareEnabled;
+    const key = qcPrefKey();
+    if (bootUi && typeof bootUi[key] === 'boolean') {
+      quotaLocalShareEnabled = bootUi[key];
       return;
     }
     try {
-      const saved = localStorage?.getItem(QC_ENABLED_STORAGE_KEY);
+      const saved = localStorage?.getItem(qcStorageKey());
       if (saved === 'true' || saved === 'false') {
         quotaLocalShareEnabled = saved === 'true';
       }
@@ -10007,7 +10015,6 @@
   // The Windows IPC handler independently checks the current live account.
   // Keep one UI context across save + calibrate and reject a late result
   // even when the user has switched away and back to the original account.
-  const windowsCycle = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
   let qcBinding = null;
   function qcEmail(summary) {
     return String(summary?.accountEmail || '').trim().toLowerCase();
@@ -10363,17 +10370,59 @@
     }
     const enabled = Boolean(quotaLocalShareEnabled);
     if (qcSettingsToggleBtn) {
+      if (windowsCycle) qcSettingsToggleBtn.disabled = qcSaving;
       qcSettingsToggleBtn.setAttribute('aria-checked', String(enabled));
       qcSettingsToggleBtn.setAttribute('data-checked', String(enabled));
     }
     if (qcSettingsBadgeEl) {
+      if (windowsCycle && (qcSaving || qcSaveFailed)) {
+        qcSettingsBadgeEl.className = qcSaving ? 'key-pill pill-muted' : 'key-pill pill-warn';
+        qcSettingsBadgeEl.textContent = t(qcSaving ? 'settings.quotaShare.saving' : 'settings.quotaShare.failed');
+        return;
+      }
       qcSettingsBadgeEl.textContent = t(enabled ? 'settings.quotaShare.badgeOn' : 'settings.quotaShare.badgeOff');
       qcSettingsBadgeEl.className = `key-pill ${enabled ? 'pill-ok' : 'pill-muted'}`;
     }
   }
 
+  async function persistWindowsCycleDisplay(value) {
+    const key = qcPrefKey();
+    const saved = quotaLocalShareEnabled;
+    userActionSeq++;
+    qcSaving = true;
+    qcSaveFailed = false;
+    setQuotaLocalShareEnabled(value,false);
+    let result;
+    try {
+      result = await saveSettingsPayloadBridge({uiPreferences:{[key]:value}});
+    } catch {}
+    qcSaving = false;
+    if (state.disposed) return;
+    if (key !== qcPrefKey()) {
+      const current = window.__AGContextMeterSettings?.uiPreferences?.[qcPrefKey()];
+      setQuotaLocalShareEnabled(current === true,false);
+      return;
+    }
+    // A failed write must not poison this origin or the next boot snapshot.
+    if (!result?.ok || result.uiPreferences?.[key] !== value) {
+      qcSaveFailed = true;
+      setQuotaLocalShareEnabled(saved,false);
+      return;
+    }
+    try { localStorage?.setItem(qcStorageKey(), String(value)); } catch {}
+    const settings = window.__AGContextMeterSettings;
+    if (settings && typeof settings === 'object') {
+      settings.uiPreferences = {...settings.uiPreferences,[key]:value};
+    }
+    renderQuotaCycleSettingsUI();
+  }
+
   function setQuotaLocalShareEnabled(next, persist = true) {
     const val = Boolean(next);
+    if (persist && windowsCycle) {
+      if (!qcSaving) void persistWindowsCycleDisplay(val);
+      return quotaLocalShareEnabled;
+    }
     quotaLocalShareEnabled = val;
     if (persist) {
       userActionSeq++;
@@ -10397,12 +10446,13 @@
   }
 
   function hydrateQuotaLocalSharePref(uiPrefs) {
-    if (!uiPrefs || typeof uiPrefs !== 'object' || typeof uiPrefs.quotaLocalShareEnabled !== 'boolean') {
+    const key = qcPrefKey();
+    if (qcSaving || !uiPrefs || typeof uiPrefs !== 'object' || typeof uiPrefs[key] !== 'boolean') {
       return false;
     }
-    const changed = uiPrefs.quotaLocalShareEnabled !== quotaLocalShareEnabled;
-    quotaLocalShareEnabled = uiPrefs.quotaLocalShareEnabled;
-    try { localStorage?.setItem(QC_ENABLED_STORAGE_KEY, String(quotaLocalShareEnabled)); } catch {}
+    const changed = uiPrefs[key] !== quotaLocalShareEnabled;
+    quotaLocalShareEnabled = uiPrefs[key];
+    try { localStorage?.setItem(qcStorageKey(), String(quotaLocalShareEnabled)); } catch {}
     renderQuotaCycleSettingsUI();
     if (changed) {
       renderQuotaCycleCard();
@@ -17675,7 +17725,7 @@
         if (!tabs.length && current === sequence) draw([]);
       }
     };
-    function draw(items) {
+    function draw(items, keyboardFocus = false) {
       if (state.disposed) return;
       if (!Array.isArray(items)) items = [];
       tabs = items;
@@ -17698,7 +17748,7 @@
           if (!Number.isInteger(next) || index<0) return;
           event.preventDefault();
           event.stopPropagation();
-          send('select',tabs[(next+tabs.length)%tabs.length].id);
+          send('navigate',tabs[(next+tabs.length)%tabs.length].id);
         };
         button.onclick = () => send('select',item.id);
         if (item.current) {
@@ -17728,7 +17778,7 @@
         nav.appendChild(add);
       }
       if (scrollLeft) nav.scrollLeft = scrollLeft;
-      if (focused) selected?.focus?.({preventScroll:true});
+      if (focused || (keyboardFocus && document.hasFocus?.() !== false)) selected?.focus?.({preventScroll:true});
       if (selected && nav.scrollWidth>nav.clientWidth) {
         const bounds = nav.getBoundingClientRect();
         const box = selected.getBoundingClientRect();
@@ -17745,7 +17795,12 @@
       const index = tabs.findIndex(item => item.current);
       send('select', tabs[(index + (e.shiftKey ? -1 : 1) + tabs.length) % tabs.length].id);
     }
-    const unsubscribe = api.onWindowsTabs(items => {sequence++;draw(items);});
+    const unsubscribe = api.onWindowsTabs(items => {
+      sequence++;
+      // Only honor an explicit one-shot command from the destination update.
+      // Redrawing after a language change must not take focus from an editor.
+      draw(items, Array.isArray(items) && items.some(item=>item.current && item.focusTab === true));
+    });
     window.addEventListener('keydown',cycle,true);
     send('list');
     const dispose = () => {
@@ -20325,7 +20380,7 @@
             quotaDisplayMode,
             hiddenModels: typeof getHiddenModelsList === 'function' ? getHiddenModelsList() : [],
             ...(typeof getConvActionPrefs === 'function' ? getConvActionPrefs() : {}),
-            quotaLocalShareEnabled: typeof isQuotaLocalShareEnabled === 'function' ? isQuotaLocalShareEnabled() : false
+            [qcPrefKey()]: typeof isQuotaLocalShareEnabled === 'function' ? isQuotaLocalShareEnabled() : false
           }
         };
       }
