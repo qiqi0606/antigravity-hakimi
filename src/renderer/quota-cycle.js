@@ -317,14 +317,19 @@
     const host = getRemoteSshMeta()?.hostId ?? null;
     const email = qcEmail(summary);
     const explicit = Object.hasOwn(payload,'planStatus') || Object.hasOwn(payload,'rawPlanStatus');
-    const current = payload.isAccountSwitched || payload.forceReset ? null : qcBinding;
-    if (qcBinding && (!current || host !== current.host ||
-        (explicit && state.windowsPlanEmail !== current.email) ||
-        (summary !== undefined && (!summary?.ready || summary.supported === false || email !== current.email)))) {
+    if (qcBinding && (payload.isAccountSwitched || payload.forceReset ||
+        host !== qcBinding.host || state.windowsPlanEmail !== qcBinding.email)) {
       resetWindowsCycleBinding();
     }
-    if (!summary?.ready || summary.supported === false) return summary;
-    if (!email || (explicit && email !== state.windowsPlanEmail)) return null;
+    // A summary without a plan can refresh an existing binding. It must never
+    // establish ownership, invalidate another account's form or revive a logout.
+    if (!explicit && (!qcBinding || !email || email !== qcBinding.email)) return undefined;
+    if (summary === undefined) return undefined;
+    if (!summary?.ready || summary.supported === false || !email ||
+        email !== state.windowsPlanEmail || host !== (state.windowsHost ?? null)) {
+      if (qcBinding) resetWindowsCycleBinding();
+      return null;
+    }
     if (!qcBinding) qcBinding = {host,email};
     return summary;
   }

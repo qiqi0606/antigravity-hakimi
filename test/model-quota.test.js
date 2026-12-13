@@ -1333,3 +1333,48 @@ test('Windows retains historical totals without restoring an old account from la
     } finally {api.dispose();}
   }
 });
+
+test('Windows partial cycle data never chooses an owner, replaces another form or revives a previous login',()=>{
+  const {api,doc,sandbox}=bootQuotaRendererFixture({platform:'Win32',
+    bootSettings:{uiPreferences:{quotaLocalShareEnabled:true}}});
+  const a='one@example.invalid',b='two@example.invalid';
+  const send=(accountEmail,localPct,full=false)=>api.applyTokenHistoryPayload({
+    ...(full?{planStatus:{status:'identified',email:accountEmail}}:{}),
+    quotaCycleSummary:{supported:true,ready:true,accountEmail,groups:[
+      {groupKey:'gemini-models',displayName:'Gemini Models',localPct,accountUsedPct:51}]}});
+  const current=()=>api.getQuotaCycleSnapshotForTest();
+  const top=id=>doc.getElementById('ag-context-meter').shadowRoot.getElementById(id);
+  try {
+    send(a,10);
+    assert.equal(current().visible,false);
+    send(a,11,true);
+    send(a,12);
+    assert.equal(current().summary.groups[0].localPct,12);
+    send(b,17,true);
+    top('btn-qc-config').click();
+    const field=top('qc-cfg-groups').querySelector('[data-qc-field="actualPct"]');
+    field.value='24';
+    send(a,98);
+    assert.equal(current().summary.accountEmail,b);
+    assert.equal(current().summary.groups[0].localPct,17);
+    assert.equal(current().configOpen,true);
+    assert.equal(top('qc-cfg-groups').querySelector('[data-qc-field="actualPct"]').value,'24');
+    for(const planStatus of [null,{email:b,isArchiveFallback:true}]) {
+      api.applyTokenHistoryPayload({planStatus});
+      send(b,99);
+      assert.equal(current().visible,false);
+      assert.equal(api.buildQuotaCycleReportForTest(),'');
+      send(b,19,true);
+      assert.equal(current().visible,true);
+    }
+    sandbox.__AGContextMeterRemote={kind:'ssh',hostId:'new-window'};
+    send(b,92);
+    assert.equal(current().visible,false);
+    api.tickForTest();
+    send(b,93);
+    assert.equal(current().visible,false);
+    send(b,27,true);
+    assert.equal(current().summary.groups[0].localPct,27);
+    assert.equal(current().visible,true);
+  } finally {api.dispose();}
+});
