@@ -197,6 +197,35 @@ test('Windows failed launch restores the complete pre-switch state and preserves
   assert.equal(state.readState(root).previous,old.previous);
 });
 
+test('Windows cold update and failure recovery never re-create a user-deleted shortcut',t=>{
+  const {root,before,after}=setup(t);
+  const {commitShortcut,recoverSwitch}=require('../windows/deploy');
+  const identity='b'.repeat(64);
+  state.reserveSwitch(root,before.active,after.active,identity);
+  const row=state.readSwitch(root);
+  const moved=state.switchedState(row);
+  let checks=0;
+  const deps={cold:true,check(){checks++;},apply(_,record,mode) {
+    if (mode==='preflight') return 'absent';
+    assert.equal(mode,true);
+    assert.equal(record.active,null);
+  }};
+  const change=(a,b)=>state.withLock(root,()=>commitShortcut(root,a,b,null,deps));
+  change(before,moved);
+  assert.deepEqual(state.readState(root),moved);
+  assert.equal(fs.existsSync(state.journalFile(root)),false);
+  change(moved,before);
+  assert.deepEqual(state.readState(root),before);
+  change(before,moved);
+  assert.equal(state.withLock(root,()=>recoverSwitch(root,{
+    ...deps,alive:()=>false,observe:()=>({count:0}),
+  })),true);
+  assert.equal(checks,4);
+  assert.deepEqual(state.readState(root),before);
+  assert.equal(state.readSwitch(root),null);
+  assert.equal(fs.existsSync(state.journalFile(root)),false);
+});
+
 test('Windows explicit recovery requires a stopped worker, idle builds and the recorded operation',t=>{
   const {root,file,before,after}=setup(t);
   const {recoverSwitch}=require('../windows/deploy');

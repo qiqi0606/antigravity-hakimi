@@ -246,10 +246,22 @@ function restoreMissing(root,candidate,apply) {
   if (candidate.active) apply(root,candidate,'undo-create');
   apply(root,{marker,active:null},true);
 }
-function commitShortcut(root,before,after,expectedIdentity,{apply=shortcut,check=verifyForActivation}={}) {
+function commitShortcut(root,before,after,expectedIdentity,{apply=shortcut,check=verifyForActivation,cold=false}={}) {
   // A collision must not create an activation journal or own the foreign link.
   const absentBefore=apply(root,before,'preflight')==='absent';
   if (after.active) check(root,after.active,expectedIdentity);
+  if (cold && absentBefore && before.active && after.active) {
+    // A silent switch must not recreate a user-deleted desktop entry. Only
+    // installation.json changes, so a single atomic rename is sufficient.
+    // The outer switch reservation covers launch, rollback and crash recovery.
+    state.checkRemovals(root);
+    if (state.regular(state.journalFile(root))) throw Error('Unfinished activation, run recover first');
+    if (!isDeepStrictEqual(state.readState(root),state.stateRecord(before))) throw Error('Active version changed');
+    state.stateRecord(after);
+    apply(root,{marker,active:null},true);
+    atomic(path.join(root,'installation.json'),after);
+    return {cleanupPending:false};
+  }
   return state.commit(root,before,after,(base,record,undoCreation)=>{
     if (record!==after) {
       // Recovery follows a fresh read of installation.json. Re-verify the
@@ -304,7 +316,7 @@ function recoverSwitch(root,{observe=require('./observe').observe,apply=shortcut
       atomic(path.join(root,'installation.json'),previous);
       fs.unlinkSync(pending);
     } else {
-      commitShortcut(root,current,previous,row.originIdentity || undefined,{apply,check});
+      commitShortcut(root,current,previous,row.originIdentity || undefined,{apply,check,cold:true});
     }
     state.atomic(path.join(root,'switch-result.json'),{
       marker,operation:row.operation,from:row.from,to:row.to,ok:false,reason:'launch',
@@ -449,7 +461,7 @@ function mutate(root,action,input,installing,old,options,operation) {
     return;
   }
   if (!operation && old.active!==next.active) next.operation=randomUUID();
-  const committed=commitShortcut(root,old,next,options.expectedIdentity);
+  const committed=commitShortcut(root,old,next,options.expectedIdentity,{cold:!!operation});
   if (committed.cleanupPending) console.warn('Activation confirmed. Retry journal cleanup with recover.');
   if (old.active!==next.active && !publication.clearConsumed(root,next)) {
     // The receipt binds the candidate to the prior operation even if the
