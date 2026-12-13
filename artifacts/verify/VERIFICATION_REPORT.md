@@ -26,6 +26,8 @@
 
 [Windows 专属场景第一版](previews/49142867317/platform.json) 通过每组 15 步的六个模拟场景。[人工核图](previews/49142867317/platform-light-1-windows.png) 仍见隐藏计数占位，400ff74 已纠正，并补充实际显示框检查。没有把账号状态查询认定为真实账号切换。
 
+[49143448967](previews/49143448967/platform.json) 以 a78a2b5 补测 Windows 专属控件，在浅色和深色各三种缩放下通过 19 步模拟。核对隐藏区的实际布局框、键盘焦点、语言、只读刷新、连续拖动只提交一次、单个色块复位。重看[浅色](previews/49143448967/platform-light-1-windows.png)和[深色](previews/49143448967/platform-dark-1-windows.png)原图，空白徽章与 0 已消失。
+
 ## 可复核的 Windows 构建
 
 [49139560881](https://github.com/qiqi0606/antigravity-hakimi/actions/runs/49139560881) 在提交 7b0d71b723105147f044e4e7b4d8304b4b8a0d5c 首次将构建和未登录验收从账号验收中分开。环境为 Windows Server 2022 x64，镜像 win22 20261207.389.1，Node v22.23.5 和 PowerShell 7.6.10。任务本身成功。[命令和退出码](runs/49139560881-1.json) 仍标明完整验收为 false。
