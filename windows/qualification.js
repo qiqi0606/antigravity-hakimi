@@ -104,7 +104,15 @@ function verificationPlan(base) {
   add('layout',['windows/render-smoke.js'],{timeout:490000,kind:'synthetic-layout',requiresBuild:true});
   add('lifecycle',['windows/lifecycle.js'],{timeout:1200000,kind:'signed-source-window-attempt',requiresBuild:true});
   add('upgrade',['windows/upgrade-journey.js'],{timeout:1050000,kind:'signed-source-upgrade',requiresBuild:true});
-  return {commands,missing,features,excluded,powershell};
+  // Read both inputs independently of the CI record. The compiler only runs
+  // on Windows. Tools are sealed after the renderer step by writeManifest.
+  let shortcutBuild;
+  if (process.platform==='win32') {
+    const file=require('./toolset').linkAssembly;
+    const sha=name=>createHash('sha256').update(fs.readFileSync(path.join(base,name))).digest('hex');
+    shortcutBuild={file,source:sha('windows/HakimiLink.cs'),sha256:sha(file),exit:0};
+  }
+  return {commands,missing,features,excluded,powershell,shortcutBuild};
 }
 
 function commandGate(plan,report) {
@@ -165,6 +173,8 @@ function rawEvidence(plan,report,folder) {
   const read=name=>fs.readFileSync(path.join(folder,name));
   const json=name=>JSON.parse(read(name).toString('utf8'));
   check('powershell.json',()=>isDeepStrictEqual(json('powershell.json'),report.powershellSyntax));
+  if (plan.shortcutBuild) check('shortcut-build.json',()=>
+    isDeepStrictEqual(json('shortcut-build.json'),plan.shortcutBuild));
   check('lifecycle.json',()=>!!report.desktop && isDeepStrictEqual(json('lifecycle.json'),report.desktop));
   for (const [index,task] of plan.commands.entries()) {
     const row=report.commands[index];

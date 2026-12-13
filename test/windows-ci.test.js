@@ -101,10 +101,17 @@ test('Windows channel audit rereads desktop, PowerShell and TAP files without tr
   row.coverage=caseCoverage(plan,row.cases);
   const report={commands:[row],powershellSyntax:[{script:'demo.ps1',ok:true,errors:[]}],desktop:{launches:2}};
   const task={id:'demo',kind:'regression',plan};
-  const inspect=()=>rawEvidence({commands:[task]},report,folder);
+  const shortcutBuild={file:'windows/HakimiLink.exe',source:digest('source'),sha256:digest('exe'),exit:0};
+  const inspect=()=>rawEvidence({commands:[task],shortcutBuild},report,folder);
   put('demo.txt',tap);
   put('powershell.json',report.powershellSyntax);
   put('lifecycle.json',report.desktop);
+  assert.deepEqual(inspect().issues,['shortcut-build.json']);
+  for (const delta of [{file:'other.exe'},{exit:1},{source:digest('wrong')},{sha256:digest('changed')}]) {
+    put('shortcut-build.json',{...shortcutBuild,...delta});
+    assert.deepEqual(inspect().issues,['shortcut-build.json']);
+  }
+  put('shortcut-build.json',shortcutBuild);
   assert.deepEqual(inspect(),{complete:true,issues:[]});
   put('demo.txt',tap+'\n');
   assert.deepEqual(inspect().issues,['demo']);
