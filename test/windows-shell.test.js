@@ -203,7 +203,17 @@ test('hosted Windows terminal has a distinct console and keeps the project direc
     const fs=require('node:fs'),path=require('node:path');
     const cwd=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'独立终端 项目 & '));
     const dest=path.join(cwd,'observed.txt');
-    t.after(()=>fs.rmSync(cwd,{recursive:true,force:true,maxRetries:12,retryDelay:250}));
+    // The observation is written before the external console and its launcher
+    // release their working directory. Yield to both processes before retrying.
+    t.after(async ()=>{
+      for (let attempt=0;;attempt++) {
+        try { await fs.promises.rm(cwd,{recursive:true,force:true}); return; }
+        catch (error) {
+          if (attempt>=40 || !['EBUSY','EPERM','ENOTEMPTY'].includes(error.code)) throw error;
+          await new Promise(resolve=>setTimeout(resolve,125));
+        }
+      }
+    });
     const command=[
       'try {',
       '$terminal = ![Console]::IsInputRedirected -and ![Console]::IsOutputRedirected -and ![Console]::IsErrorRedirected',
