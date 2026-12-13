@@ -232,3 +232,27 @@ test('Windows keyboard tab moves send focus only to the selected view and never 
   assert.equal(moves(b).length,1);
   assert.equal(moves(a).length,1);
 });
+
+test('A late Windows focus event consumes keyboard navigation once and never after expiry or blur',()=>{
+  for (const scenario of ['focus','expired','blur']) {
+    let time=20;
+    const tabs=createWindowsTabs(()=>true,()=>time);
+    const config={mode:'all',alwaysShowTabBar:true};
+    const a=fixture(1,'A'),b=fixture(2,'B');
+    tabs.attach(a.win,false,config,a.view);
+    a.win.focus();
+    tabs.request(a.view,'list');
+    tabs.attach(b.win,false,config,b.view);
+    tabs.request(b.view,'list');
+    const focus=b.win.focus.bind(b.win);
+    b.win.focus=()=>{};
+    tabs.request(a.view,'navigate',2);
+    const requests=()=>b.messages.flat().filter(item=>item.focusTab).length;
+    assert.equal(requests(),0);
+    if (scenario==='expired') time+=1000;
+    if (scenario==='blur') b.win.emit('blur');
+    focus();
+    focus();
+    assert.equal(requests(),scenario==='focus'?1:0);
+  }
+});

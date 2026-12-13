@@ -1,8 +1,12 @@
 'use strict';
 
-function createWindowsTabs(current=()=>true) {
+function createWindowsTabs(current=()=>true,now=Date.now) {
   const members = new Map(); // BaseWindow lives longer than its main view.
   const hidden = new Set();
+  let keyboardTarget = null;
+  function forgetTarget(row) {
+    if (keyboardTarget?.row === row) keyboardTarget = null;
+  }
   let config = {mode:'off',alwaysShowTabBar:true};
   const alive = row => Boolean(row && !row.win.isDestroyed?.() && members.get(row.win) === row);
   const included = row => alive(row) && !row.detached &&
@@ -33,7 +37,7 @@ function createWindowsTabs(current=()=>true) {
     const next = candidates[Math.min(Math.max(0,preferredIndex),candidates.length-1)];
     if (next) restore(next);
   }
-  function publish(keyboardTarget = null) {
+  function publish(focusRow = null) {
     for (const row of members.values()) {
       if (!alive(row)) continue;
       if (!included(row)) restore(row);
@@ -43,7 +47,7 @@ function createWindowsTabs(current=()=>true) {
         const items = list(row);
         // Only one update to the selected visible view may move DOM focus.
         // A normal list, a title update or a Ctrl+Tab keeps editor focus.
-        if (row === keyboardTarget && row.win.isVisible() && row.win.isFocused()) {
+        if (row === focusRow && row.win.isVisible() && row.win.isFocused()) {
           const selected = items.find(item=>item.current);
           if (selected) selected.focusTab = true;
         }
@@ -54,6 +58,7 @@ function createWindowsTabs(current=()=>true) {
   function select(row,from,keyboard) {
     if (!eligible(row) || !eligible(from) || row === from) return;
     const win = row.win;
+    keyboardTarget = keyboard ? {row,view:row.view,until:now()+750} : null;
     if (win.isMinimized()) win.restore();
     if (!win.isFullScreen() && !from.win.isFullScreen()) {
       if (win.isMaximized()) win.unmaximize();
@@ -64,9 +69,9 @@ function createWindowsTabs(current=()=>true) {
     hidden.delete(row);
     win.show();
     win.focus();
-    reconcile(row,keyboard);
+    reconcile(row);
   }
-  function reconcile(row,keyboard = false) {
+  function reconcile(row) {
     if (!eligible(row) || !row.win.isVisible()) return;
     hidden.delete(row);
     for (const other of group()) {
@@ -75,10 +80,16 @@ function createWindowsTabs(current=()=>true) {
         other.win.hide();
       }
     }
-    publish(keyboard ? row : null);
+    const pending = keyboardTarget;
+    const focused = row.win.isFocused();
+    if (pending && (focused || pending.until < now())) keyboardTarget = null;
+    publish(focused && pending?.row === row && pending.view === row.view && now() <= pending.until ? row : null);
   }
   function configure(next) {
-    if (next) config = next;
+    if (next) {
+      if (next.mode !== config.mode) keyboardTarget = null;
+      config = next;
+    }
     const rows = group();
     const active = rows.find(r => r.win.isFocused() && r.win.isVisible()) || rows.find(r => r.win.isVisible());
     if (active) reconcile(active);
@@ -86,12 +97,14 @@ function createWindowsTabs(current=()=>true) {
   }
   function bindView(row,view) {
     if (row.view === view) return;
+    forgetTarget(row);
     row.cleanup?.();
     row.view = view;
     row.ready = false;
     if (!view || view.isDestroyed?.()) return;
     const onNavigation = (...args) => {
       if (row.view !== view || !require('./windows-sender').changesDocument(...args)) return;
+      forgetTarget(row);
       row.ready = false;
       publish();
     };
@@ -116,8 +129,10 @@ function createWindowsTabs(current=()=>true) {
       row = {win,ssh:!!ssh,detached:false,ready:false,view:null};
       members.set(win,row);
       win.on('focus', () => reconcile(row));
+      win.on('blur', () => forgetTarget(row));
       win.on('page-title-updated', () => setImmediate(publish));
       win.once('closed', () => {
+        forgetTarget(row);
         const index = [...members.keys()].indexOf(win);
         row.cleanup?.();
         hidden.delete(row);
@@ -145,6 +160,7 @@ function createWindowsTabs(current=()=>true) {
     if (!eligible(row)) return [];
     const dest = group().find(r => r.win.id === id);
     if (row.win.isFocused() && row.win.isVisible()) {
+      if (['select','navigate','detach','close','new'].includes(action)) keyboardTarget = null;
       if ((action === 'select' || action === 'navigate') && dest) select(dest,row,action === 'navigate');
       if (action === 'new' && !row.ssh) row.openLocal?.();
       if (action === 'close') { row.win.close(); return list(row); }

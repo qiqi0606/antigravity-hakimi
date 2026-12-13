@@ -308,6 +308,27 @@
         if (!tabs.length && current === sequence) draw([]);
       }
     };
+    let cancelFocus = null;
+    function focusOnActivation(id) {
+      cancelFocus?.();
+      const activate = () => {
+        if (state.disposed || document.hasFocus?.() === false ||
+            !tabs.some(item=>item.current && item.id === id)) return;
+        cancelFocus?.();
+        nav.querySelector('[role="tab"][aria-selected="true"]')?.focus?.({preventScroll:true});
+      };
+      if (document.hasFocus?.() !== false) { activate(); return; }
+      const stop = () => {
+        clearTimeout(timer);
+        window.removeEventListener('focus',activate);
+        for (const event of ['pointerdown','keydown','blur']) window.removeEventListener(event,stop,true);
+        cancelFocus = null;
+      };
+      const timer = setTimeout(stop,500);
+      cancelFocus = stop;
+      window.addEventListener('focus',activate);
+      for (const event of ['pointerdown','keydown','blur']) window.addEventListener(event,stop,true);
+    }
     function draw(items, keyboardFocus = false) {
       if (state.disposed) return;
       if (!Array.isArray(items)) items = [];
@@ -361,7 +382,9 @@
         nav.appendChild(add);
       }
       if (scrollLeft) nav.scrollLeft = scrollLeft;
-      if (focused || (keyboardFocus && document.hasFocus?.() !== false)) selected?.focus?.({preventScroll:true});
+      if (keyboardFocus && selected) focusOnActivation(items.find(item=>item.current).id);
+      else if (focused) selected?.focus?.({preventScroll:true});
+      else if (!selected) cancelFocus?.();
       if (selected && nav.scrollWidth>nav.clientWidth) {
         const bounds = nav.getBoundingClientRect();
         const box = selected.getBoundingClientRect();
@@ -389,6 +412,7 @@
     const dispose = () => {
       sequence++;
       unsubscribe();
+      cancelFocus?.();
       state.translateWindowsTabs = state.syncWindowsTabTheme = state.positionWindowsTabs = null;
       window.removeEventListener('keydown',cycle,true);
       bar.remove();
