@@ -31,7 +31,15 @@ function Invoke-HakimiVisibleButton($Element) {
     Start-Sleep -Milliseconds 500
     return $true
 }
-$meter = Find-HakimiVisibleControl @('会话与上下文统计', '工作階段與上下文統計', 'Session and context statistics')
+function Wait-HakimiControl([string[]]$Labels, [bool]$ButtonOnly = $false) {
+    for ($poll=0; $poll -lt 6; $poll++) {
+        $found = Find-HakimiVisibleControl $Labels $ButtonOnly
+        if ($null -ne $found) { return $found }
+        Start-Sleep -Milliseconds 200
+    }
+    return $null
+}
+$meter = Find-HakimiVisibleControl @('会话与上下文统计', '工作階段與上下文統計', 'Session and context statistics') $true
 $tokenLabels = @('Token 用量一览', 'Token 用量一覽', 'Token usage overview')
 $tokens = Find-HakimiVisibleControl $tokenLabels $true
 $moreLabels = @('更多统计指标', '更多統計指標', 'More metrics')
@@ -39,12 +47,25 @@ $more = Find-HakimiVisibleControl $moreLabels $true
 $heatLabels = @('热力图时间维度', '熱力圖時間維度', 'Heatmap time dimension')
 $remainingLabels = @('显示剩余额度', '顯示剩餘額度', 'Show remaining quota')
 $usedLabels = @('显示已用额度', '顯示已用額度', 'Show quota used')
-$remaining = Find-HakimiVisibleControl $remainingLabels
-$used = Find-HakimiVisibleControl $usedLabels
+$dot = Find-HakimiVisibleControl @('展开模型额度','展開模型額度','Expand model quota') $true
+$expanded = $false
+if ($null -ne $meter -and $null -ne $dot -and $env:HK_PROBE_MODE -in @('exercise','restore','tokens')) {
+    $expanded = Invoke-HakimiVisibleButton $dot
+}
+$remaining = Find-HakimiVisibleControl $remainingLabels $true
+$used = Find-HakimiVisibleControl $usedLabels $true
 $evidence = [ordered]@{
     # Fixed labels only. Never invoke an identity control or inspect form values.
     googleContinueVisible = $null -ne (Find-HakimiVisibleControl @('Continue with Google','通过 Google 继续','透過 Google 繼續'))
     signInVisible = $null -ne (Find-HakimiVisibleControl @('Log in','Sign In','Sign in','登录','登入') $true)
+    quotaDotVisible = $null -ne $dot
+    quotaDotInvoked = $expanded
+    meterInvoked = $false
+    tokenInvoked = $false
+    tabsVisible = $false
+    heatVisible = $false
+    contextCloseVisible = $false
+    tokenCloseVisible = $false
     meter = $null -ne $meter
     tokens = $null -ne $tokens
     tokenDirect = $null -ne $tokens
@@ -72,8 +93,11 @@ if ($null -ne $meter -and $env:HK_PROBE_MODE -eq 'exercise') {
         $evidence.toggled = $null -ne (Find-HakimiVisibleControl $usedLabels)
     }
     if (Invoke-HakimiVisibleButton $meter) {
-        $close = Find-HakimiVisibleControl @('收起详情', '收起詳情', 'Close panel')
+        $evidence.meterInvoked = $true
+        $close = Wait-HakimiControl @('收起详情', '收起詳情', 'Close panel') $true
         $tabs = Find-HakimiVisibleControl @('上下文面板分页', '上下文面板分頁', 'Context panel tabs')
+        $evidence.tabsVisible = $null -ne $tabs
+        $evidence.contextCloseVisible = $null -ne $close
         $evidence.panel = $null -ne $close -and $null -ne $tabs
         if ($evidence.panel -and (Invoke-HakimiVisibleButton $close)) {
             $evidence.closePanel = $null -eq (Find-HakimiVisibleControl @('上下文面板分页', '上下文面板分頁', 'Context panel tabs'))
@@ -97,8 +121,11 @@ if ($null -ne $meter -and $env:HK_PROBE_MODE -in @('exercise','restore','tokens'
         $tokens = Find-HakimiVisibleControl $tokenLabels $true
     }
     if ($null -ne $tokens -and (Invoke-HakimiVisibleButton $tokens)) {
-        $close = Find-HakimiVisibleControl @('收起详情', '收起詳情', 'Close panel') $true
-        $evidence.tokenPanel = $null -ne $close -and $null -ne (Find-HakimiVisibleControl $heatLabels)
+        $evidence.tokenInvoked = $true
+        $close = Wait-HakimiControl @('收起详情', '收起詳情', 'Close panel') $true
+        $evidence.tokenCloseVisible = $null -ne $close
+        $evidence.heatVisible = $null -ne (Wait-HakimiControl $heatLabels)
+        $evidence.tokenPanel = $evidence.tokenCloseVisible -and $evidence.heatVisible
         if ($evidence.tokenPanel -and (Invoke-HakimiVisibleButton $close)) {
             $evidence.tokenPanelClosed = $evidence.tokenPanel -and $null -eq (Find-HakimiVisibleControl $heatLabels)
         }
