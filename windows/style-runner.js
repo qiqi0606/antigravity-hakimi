@@ -244,6 +244,7 @@ async function main() {
     fs.mkdirSync(local);
     fs.mkdirSync(roaming);
     phase('runtime');
+    console.log('Visual runtime',process.version,require('./visual/node_modules/playwright-core/package.json').version);
     const {open}=require('./visual/runtime');
     phase('launch');
     visual=await open(edge,rasterFlags,{...childEnv,USERPROFILE:profile.dir,
@@ -254,4 +255,9 @@ async function main() {
     try {await visual?.close();} finally {profile.remove();}
   }
 }
-main().catch(error=>{console.error(error.code||error.name);process.exitCode=1;});
+main().catch(error=>{
+  // Only fixed project file names and line numbers may reach the public log.
+  const points=String(error.stack || '').match(/(?:style-runner|runtime|official|windows-state|browserType|chromium|registry)\.js:\d+:\d+/g);
+  console.error(error.code||error.name,points?.slice(0,5).join(',')||'');
+  process.exitCode=1;
+});

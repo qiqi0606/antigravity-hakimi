@@ -12,9 +12,29 @@ async function open(edge,flags,environment) {
   if (process.env.GITHUB_ACTIONS!=='true' || process.env.RUNNER_ENVIRONMENT!=='github-hosted' ||
       process.env.GITHUB_REPOSITORY!=='qiqi0606/antigravity-hakimi' || process.env.HK_PUBLIC!=='true' ||
       process.env.GITHUB_REF_NAME!=='windows-parity' || process.platform!=='win32') throw Error('Hosted comparison only');
-  const browser=await chromium.launch({executablePath:edge,headless:true,chromiumSandbox:true,
-    args:[...flags,'--disable-extensions','--disable-background-networking','--no-first-run','--no-default-browser-check'],
-    env:environment,timeout:30000});
+  let browser;
+  try {
+    // Use the installed stable Edge channel's launch defaults, including
+    // Playwright's private temporary profile and browser communication pipe.
+    if (!fs.existsSync(edge)) throw Error('ENOENT');
+    browser=await chromium.launch({channel:'msedge',headless:true,chromiumSandbox:true,
+      args:flags,
+      env:environment,timeout:30000});
+  } catch (error) {
+    const message=String(error?.message || '');
+    const failures=[
+      [/timeout/i,'EDGE_TIMEOUT'],[/executable doesn't exist|ENOENT/i,'EDGE_MISSING'],
+      [/EPERM|EACCES|access denied/i,'EDGE_ACCESS'],[/unknown option|unexpected argument|expected string/i,'EDGE_OPTIONS'],
+      [/invalid environment|env\[|env:|env\./i,'EDGE_ENVIRONMENT'],
+      [/browser .*not found|distribution|install msedge/i,'EDGE_CHANNEL'],
+      [/ECONNRESET|EPIPE|connection closed|protocol error/i,'EDGE_PIPE'],
+      [/closed|exitCode/i,'EDGE_EARLY_EXIT'],[/sandbox/i,'EDGE_SANDBOX']
+    ];
+    const code=failures.find(([re])=>re.test(message))?.[1] || 'EDGE_LAUNCH';
+    const exit=/exitCode=(-?\d{1,12})/.exec(message)?.[1];
+    console.error('Hosted Edge:',code,exit || 'no exit status');
+    throw Object.assign(Error('Hosted browser launch failed'),{code});
+  }
   return {
     version:browser.version(),
     close:()=>browser.close(),
