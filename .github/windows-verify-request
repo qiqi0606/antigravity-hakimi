@@ -1,2 +1,2 @@
-renderer
-Generate the target activation handoff and scope refresh for SSH and local cycle controls
+desktop
+Check window activation, local and SSH display settings, language switching, visual stability and lifecycle on the synchronized renderer
