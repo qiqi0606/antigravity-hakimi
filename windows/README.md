@@ -6,7 +6,7 @@
 
 ### 隔离验收包
 
-若本轮适用回归、安装器实操、两次真实窗口、上下文和 Token 弹层、资料隔离、升级回滚及原始证据复核都成功，且唯一缺项是未登录时的额度卡、默认显示及偏好跨重启保留，工作流可以单独保存七天的 `windows-isolated-check-<SHA>-<次数>`。它只供获准的隔离环境进一步验证，入口和依赖见下文。请先阅读包内 START-HERE.txt。此时完整工作流仍为失败，不能生成更新来源清单或已验收工具。该包未签名，不含 Google 客户端和用户资料。
+若本轮适用回归、安装器实操、两次真实窗口、上下文及热力图分页、合成历史刷新、资料隔离、升级回滚及原始证据复核都成功，且唯一缺项是未登录时的额度卡、默认显示及偏好跨重启保留，工作流可以单独保存七天的 `windows-isolated-check-<SHA>-<次数>`。它只供获准的隔离环境进一步验证，入口和依赖见下文。请先阅读包内 START-HERE.txt。此时完整工作流仍为失败，不能生成更新来源清单或已验收工具。该包未签名，不含 Google 客户端和用户资料。
 
 ### 图形安装入口
 
@@ -25,7 +25,7 @@
 
 - 在线准备使用 `node windows/official.js`。从官方清单下载到 LocalAppData 下的 HakimiDownloads，核对 SHA-512 和签名并解包，输出版本 ID。不会运行官方安装器。已验证的包在暂存完成后写入单槽缓存，旧包遭修改或被占用时保留原文件。`node windows/official.js --cached` 明确仅用本地缓存，`node windows/official.js --local` 只读使用默认安装位置的官方客户端。
 - 离线准备使用 `node windows/deploy.js stage "D:\Trusted Source\Antigravity"`。仅接受可信、获授权的完整 x64 程序目录。签名仅证明 EXE 来源，无法证明外置 ASAR 或 DLL 未遭改动。不要传入个人资料目录。
-- 安装使用 `node windows/deploy.js activate <版本ID>`，或使用 `node windows/deploy.js install "D:\Trusted Source\Antigravity"` 一次执行离线准备和激活。双击桌面“哈基米”快捷方式启动。程序版本在 LocalAppData 的 HakimiDesktop，Electron 参数指向 HakimiProfile。内置服务是否遵守独立资料目录尚待核对。
+- 安装使用 `node windows/deploy.js activate <版本ID>`，或使用 `node windows/deploy.js install "D:\Trusted Source\Antigravity"` 一次执行离线准备和激活。双击桌面“哈基米”快捷方式启动。程序版本在 LocalAppData 的 HakimiDesktop，Electron 参数指向 HakimiProfile。远端空环境已核实常用默认路径没有被创建。尚未在已有官方安装和真实账户环境核对。
 - 诊断使用 `node scripts/doctor.js` 或 `node windows/deploy.js doctor`，只读检查签名、目录和 ASAR 摘要、版本、模块入口、同路径进程与配套工具。可用 `node scripts/doctor.js --json --allow-missing` 查看安装前状况，或 `--from <官方程序目录>` 比较指定来源。缺少支持的模块或安装异常均不能证明实际渲染正常。运行时异常请先正常退出，使用 `node windows/deploy.js rollback` 切回上一次激活的版本。首次安装没有上一个版本。遇到文件占用不强杀进程。诊断发现切换中断时，正常退出后用 `node windows/deploy.js recover`，按已写入的安装记录修复快捷方式。安装、更新和换图标共用写锁，遇到冲突请等待当前操作结束。
 - 配置页可拖入或选择本地图片，居中裁剪，透明角或原图模式保留轮廓。HEIC 等格式取决于已安装的系统解码器，ICNS 仅支持内含方形 PNG 图层的文件。确认后更新窗口和桌面快捷方式的多尺寸图标，保留官方 EXE。也可使用 `node windows/deploy.js icon "D:\Images\app.ico"`，还原使用 `node windows/deploy.js icon default`。
 - `node windows/deploy.js uninstall` 解除激活并移除受管快捷方式，保留版本和数据以便回滚。确认不再需要该版本后，在完全退出应用的情况下使用 `node windows/deploy.js remove-version <版本ID>`。只有非活动且目录摘要一致的版本可删除，任何额外文件均会导致拒绝。不会清除配置、账号或下载缓存。
@@ -44,11 +44,15 @@
 
 切换账号后清除当前会话的速率和缓存读数，保留已汇总的历史。仅当前主机已绑定账号的周期摘要可以更新表单。切换 SSH 主机后，新主机可以立即读取历史。初始请求未就绪时，页面可见期间会在 2.5 秒、5 秒的间隔内重试，失败不计为同步成功。不会改读本机额度。打开 Token 面板可以重读统计，距上次读取达到 15 秒时会要求重新扫描。会话完成触发的服务端额度强刷仍执行上游 10 分钟冷却。
 
+### 真实窗口与合成用量
+
+两次空资料启动单独记录在 lifecycle.json 的 windows 字段。随后在缓存安装的受管目录创建两条仅含计量字段的合成历史记录。第一次打开 Token 面板核对 12,345，追加用量后等待正常刷新间隔再打开，核对 35,801，最后重启复核。三次都需看到对应的完整值、缩写和可关闭的面板。只有受管进程正常退出、两次都保持默认资料位置为空且合成源文件未被改动时，该项才合格。记录保存在同一文件的 history 字段，不会写入官方目录。它不证明已登录的实时额度或真实会话调用。
+
 ## 跨版本验收
 
 仅在获准的个人 fork Windows Actions 中运行。选取 [Google 历史版本](https://antigravity.google/releases/) 的 Windows x64 官方来源。[2.39.0 对象元数据](https://storage.googleapis.com/storage/v1/b/antigravity-public/o/antigravity-hub%2F2.39.0-6460267027103744%2Fwindows-x64%2FAntigravity-x64.exe?fields=name,size,generation,crc32c,updated) 和 [2.40.0 对象元数据](https://storage.googleapis.com/storage/v1/b/antigravity-public/o/antigravity-hub%2F2.40.0-5902526466359296%2Fwindows-x64%2FAntigravity-x64.exe?fields=name,size,generation,crc32c,updated) 用于固定对象代次、大小和 CRC32C。2.40.0 另比对[官方更新清单](https://antigravity-hub-auto-updater-974169037036.us-central1.run.app/manifest/latest-x64-win.yml)的 SHA-512。2.39.0 的 SHA-512 只能在下载时实测。两个来源均须通过 Google LLC 签名验证后再解包。
 
-独立的 upgrade 任务计划从 2.39.0 切换到 2.40.0，再回滚并移除两版。每次启动要观察响应窗口、正常退出和相同资料标记。切换后和回滚后暂存指针应消失。移除后不得残留版本、回执或未完成事务。分别记录 cross-version.json 和 upgrade-profile.json。对两个原始目录和下载文件复核到移除结束，随后清理托管机临时来源。只上传允许的证据和自有工具。
+独立的 upgrade 任务从 2.39.0 切换到 2.40.0，再回滚并移除两版。每次启动要观察响应窗口、正常退出和相同资料标记。切换后和回滚后暂存指针应消失。移除后不得残留版本、回执或未完成事务。分别记录 cross-version.json 和 upgrade-profile.json。三个阶段都用显式只读的 2.40.0 来源核对版本差异、Google 签名和来源 ASAR。对两个原始目录和下载文件复核到移除结束，随后清理托管机临时来源。只上传允许的证据和自有工具。
 
 本场景由更新助手发起，不验证应用内点击、账号、注册安装共存或真实会话。尚未执行。
 
