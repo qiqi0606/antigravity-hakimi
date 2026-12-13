@@ -1250,6 +1250,7 @@
       'sq.unread.jumpSingle': { 'zh-CN': '旁路提问已完成（点击直达）', 'zh-TW': '旁路提問已完成（點擊直達）', en: 'Side question finished (click to open)' },
       'sq.unread.jumpSingleWithTitle': { 'zh-CN': '旁路提问已完成：{title}（点击直达）', 'zh-TW': '旁路提問已完成：{title}（點擊直達）', en: 'Side question finished: {title} (click to open)' },
       'sq.unread.jumpMultiple': { 'zh-CN': '{count} 个旁路提问已完成（点击直达最新）', 'zh-TW': '{count} 個旁路提問已完成（點擊直達最新）', en: '{count} side questions finished (click to open latest)' },
+      'sq.saveFailed': { 'zh-CN': '未读标记未能保存，重启后可能不同。', 'zh-TW': '未讀標記未能儲存，重新啟動後可能不同。', en: 'Unread markers could not be saved. They may change after restart.' },
       'sq.running.single': { 'zh-CN': '旁路提问运行中', 'zh-TW': '旁路提問執行中', en: 'Side question running' },
       'sq.running.singleWithTitle': { 'zh-CN': '旁路提问运行中：{title}', 'zh-TW': '旁路提問執行中：{title}', en: 'Side question running: {title}' },
       'sq.running.multiple': { 'zh-CN': '{count} 个旁路提问运行中', 'zh-TW': '{count} 個旁路提問執行中', en: '{count} side questions running' },

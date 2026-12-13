@@ -108,24 +108,40 @@
     if (!useWindowsSqMarks || state.disposed) return;
     if (!Number.isSafeInteger(revision) || revision<=0) revision = 0;
     if (windowsSq?.revision === revision) return;
-    if (windowsSq) {
-      releaseAllSqWatches();
-      sqTracker.lastParentViewSec.clear();
-      sqTracker.lastParentMarkedUnread.clear();
-      sqTracker.lastActiveAtMs.clear();
-      sqTracker.unreadByParent.clear();
-      sqTracker.knownSqIds.clear();
-      sqTracker.initialized = false;
-    }
+    // This also applies to the very first binding. Activity seen before
+    // the account was confirmed cannot be attributed to its first owner.
+    releaseAllSqWatches();
+    sqTracker.lastParentViewSec.clear();
+    sqTracker.lastParentMarkedUnread.clear();
+    sqTracker.lastActiveAtMs.clear();
+    sqTracker.unreadByParent.clear();
+    sqTracker.knownSqIds.clear();
+    sqTracker.initialized = false;
     windowsSq = {revision,queried:new Set(),stored:new Map(),changed:new Set(),reading:false,writing:false};
     if (revision && sqTracker.store) onHostStoreChange();
     else if (sqTracker.hasRenderedBadges) scheduleSqRender();
   }
 
+  function trackWindowsSqReads(scope,st,graph) {
+    const summaries = st?.trajectorySummaries;
+    const stable = summaries?.hasLoadedInitialSummaries && !summaries.snapshotInFlight;
+    for (const hint of scope.pending || []) {
+      const {parent,side} = hint;
+      const sum = summaries?.summaries?.[parent] ?? summaries?.externalSummaries?.[parent];
+      const marked = Boolean(sum?.annotations?.markedAsUnread);
+      if ((stable && (!sum || graph.get(side)?.rootParentId !== parent)) || sum?.annotations?.archived ||
+          (hint.marked && !marked) || isSqCurrentlyViewed(st,parent,side)) {
+        hint.readAt = Date.now();
+      }
+      hint.marked = marked;
+    }
+  }
+
   async function readWindowsSqMarks(st,graph) {
     const scope = windowsSq;
-    if (!scope?.revision || scope.reading || state.disposed ||
-        !st.trajectorySummaries?.hasLoadedInitialSummaries || st.trajectorySummaries.snapshotInFlight) return;
+    if (!scope?.revision || state.disposed) return;
+    if (scope.reading) {trackWindowsSqReads(scope,st,graph); return;}
+    if (!st.trajectorySummaries?.hasLoadedInitialSummaries || st.trajectorySummaries.snapshotInFlight) return;
     const rows = [];
     for (const [side,info] of graph) {
       const parent = info.rootParentId;
@@ -135,30 +151,41 @@
     }
     if (!rows.length) return;
     scope.reading = true;
+    scope.pending = rows;
+    trackWindowsSqReads(scope,st,graph);
     try {
       for (let offset=0;offset<rows.length;offset+=128) {
-        const items = rows.slice(offset,offset+128);
+        const items = rows.slice(offset,offset+128).map(({parent,side})=>({parent,side}));
         const result = await window.contextMeterAPI.windowsSideMarks({revision:scope.revision,action:'read',items});
         if (scope !== windowsSq || state.disposed) return;
         if (!result?.ok || !Array.isArray(result.times) || result.times.length !== items.length) return;
         const latest = sqTracker.store?.getState?.();
-        if (!latest || latest.trajectorySummaries?.snapshotInFlight || !latest.trajectorySummaries?.hasLoadedInitialSummaries) return;
+        if (!latest) return;
         const {sqToParent} = collectSideQuestionGraph(latest);
+        trackWindowsSqReads(scope,latest,sqToParent);
+        let consumed = false;
         for (const [i,{parent,side}] of items.entries()) {
           const id = sqMarkId(parent,side);
           scope.queried.add(id);
           const at = result.times[i];
           const info = sqToParent.get(side);
-          if (!Number.isSafeInteger(at) || at<=0 || info?.rootParentId !== parent || scope.changed.has(id)) continue;
+          if (!Number.isSafeInteger(at) || at<=0 || scope.changed.has(id)) continue;
+          if (rows[offset+i].readAt >= at) {
+            scope.stored.set(id,{parent,side,at});
+            consumed = true;
+            continue;
+          }
+          if (info?.rootParentId !== parent) {scope.queried.delete(id); continue;}
           scope.stored.set(id,{parent,side,at});
           let unread = sqTracker.unreadByParent.get(parent);
           if (!unread) {unread = new Map(); sqTracker.unreadByParent.set(parent,unread);}
           if (!unread.has(side)) unread.set(side,{completedAt:at,title:info.title || ''});
         }
         reconcileSqReadAndPrune(latest,sqToParent);
+        if (consumed) void writeWindowsSqMarks();
         scheduleSqRender();
       }
-    } catch {} finally {scope.reading=false;}
+    } catch {} finally {scope.pending=null;scope.reading=false;}
   }
 
   async function writeWindowsSqMarks() {
@@ -178,13 +205,21 @@
     try {
       const items = changes.slice(0,128);
       const result = await window.contextMeterAPI.windowsSideMarks({revision:scope.revision,action:'write',items});
-      if (scope !== windowsSq || state.disposed || !result?.ok) return;
+      if (scope !== windowsSq || state.disposed) return;
+      if (!result?.ok) throw Error('Unread write failed');
+      scope.warned = false;
       for (const {parent,side,at,read} of items) {
         const id = sqMarkId(parent,side);
         if (read) scope.stored.delete(id);
         else scope.stored.set(id,{parent,side,at});
       }
-    } catch {return;} finally {scope.writing=false;}
+    } catch {
+      if (scope === windowsSq && !scope.warned && !state.disposed) {
+        scope.warned = true;
+        showModelSwitchToast(t('sq.saveFailed'));
+      }
+      return;
+    } finally {scope.writing=false;}
     // Recompute against current state so a read during a write is preserved.
     void writeWindowsSqMarks();
   }

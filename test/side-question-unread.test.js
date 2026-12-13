@@ -1163,3 +1163,41 @@ test('Windows changing identity during a pending badge restore cannot resurrect 
     assert.equal(reads.length,2);
   } finally {view.cleanup();}
 });
+
+test('Windows does not bind anonymous activity or revive a badge viewed while a restore was pending',async()=>{
+  const graph=ids=>({trajectorySummaries:{hasLoadedInitialSummaries:true,snapshotInFlight:false,summaries:{
+    [PARENT_A]:{annotations:{sideQuestionCascadeIds:ids}},[PARENT_B]:{annotations:{}}
+  },externalSummaries:{}},ephemeralFork:{forks:{}},sideQuestion:{states:{}},sidePanel:{conversationPanes:{}},
+    sidePanelV2:{conversationPanes:{}},conversation:{convoState:{type:'active',cascadeId:PARENT_B},startingConversations:[]}});
+  let finish;
+  const writes=[];
+  const h=mountRendererHarness({initialState:graph([]),pathname:'/c/'+PARENT_B,
+    windowsSideMarks:async request=>{
+      if (request.action==='read') return new Promise(resolve=>{finish=resolve;});
+      writes.push(...request.items);
+      return {ok:true};
+    }});
+  try {
+    const update=next=>h.runtime.store.setStateForTest(next);
+    const unread=()=>h.meter.getSideQuestionUnreadSnapshotForTest().unread[PARENT_A];
+    h.runtime.trajectoriesCtx.emitAgentStateForTest(SQ_1,{status:2,pendingAgentMessages:[]});
+    update(graph([SQ_1]));
+    h.runtime.trajectoriesCtx.emitAgentStateForTest(SQ_1,{status:1,pendingAgentMessages:[]});
+    assert.equal(unread()?.length,1);
+    h.meter.setTokenHistoryForTest({planStatus:{status:'identified',email:'first@example.invalid'},windowsSideRevision:1});
+    assert.equal(unread(),undefined);
+    assert.equal(writes.length,0);
+    const viewed=graph([SQ_1]);
+    viewed.conversation.convoState.cascadeId=PARENT_A;
+    viewed.sideQuestion.states[PARENT_A]={cascadeId:SQ_1,minimized:false};
+    h.loc.pathname='/c/'+PARENT_A;
+    update(viewed);
+    h.loc.pathname='/c/'+PARENT_B;
+    update(graph([SQ_1]));
+    const at=Date.now()-5000;
+    finish({ok:true,times:[at]});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(unread(),undefined);
+    assert.deepEqual(JSON.parse(JSON.stringify(writes)),[{parent:PARENT_A,side:SQ_1,at,read:true}]);
+  } finally {h.cleanup();}
+});
