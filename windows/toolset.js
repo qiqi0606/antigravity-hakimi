@@ -6,12 +6,12 @@ const path=require('node:path');
 const {WINDOWS_PAYLOAD_FILES}=require('../payload/dist/hakimi-asar-packer');
 const {digest}=require('../payload/dist/windows-integrity');
 const {regular,readJson,guard}=require('../payload/dist/windows-state');
-const linkAssembly='windows/HakimiLink.dll';
+const linkAssembly='windows/HakimiLink.exe';
 const files=Object.freeze([
   'windows/HakimiLink.cs',
   ...(process.platform==='win32'?[linkAssembly]:[]),
   ...WINDOWS_PAYLOAD_FILES.map(file=>'payload/dist/'+file.replace(/\\/g,'/')),
-  ...['cache.js','desktop.ps1','deploy.js','doctor.js','observe.js','official.js','publication.js','removal.js','setup.js','switch.js','toolset.js','source.js']
+  ...['cache.js','deploy.js','doctor.js','observe.js','official.js','publication.js','removal.js','setup.js','switch.js','toolset.js','source.js']
     .map(file=>'windows/'+file),
   'scripts/doctor.js','scripts/pack-hakimi-asar.js',
 ].sort());

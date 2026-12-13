@@ -204,7 +204,22 @@ function stage(root,source,toolRoot=path.resolve(__dirname,'..'),expected={}) {
 module.exports = { main,recoverySummary,recoverSwitch,shortcut,commitShortcut,treeDigest,removeBuild,checkSignature,guard,separate,versionPath,verify,verifyForActivation,digest,stage };
 
 function shortcut(root, record,verifyOnly=false) {
-  const desktop = powershell("[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); [Environment]::GetFolderPath('DesktopDirectory')",{});
+  const helper=path.join(__dirname,'HakimiLink.exe');
+  const tools=state.readJson(path.join(__dirname,'toolset.json'));
+  if (!state.regular(helper) || tools.sha256?.['windows/HakimiLink.exe']!==digest(helper)) {
+    throw Error('Shortcut helper verification failed');
+  }
+  const invoke=(args,vars)=>{
+    const result=spawnSync(helper,args,{windowsHide:true,shell:false,encoding:'utf8',timeout:30000,
+      cwd:__dirname,env:{...process.env,...vars},stdio:['ignore','pipe','ignore']});
+    if (result.error || result.signal || result.status!==0) {
+      const error=Error('Desktop shortcut operation failed ('+(result.status??'unavailable')+')');
+      if (result.status===37) error.code='EBUSY';
+      throw error;
+    }
+    return result.stdout;
+  };
+  const desktop=invoke(['--desktop'],{});
   if (!path.isAbsolute(desktop)) throw Error('Desktop directory unavailable');
   state.regular(path.join(desktop,'哈基米.lnk'));
   const target = record.active ? path.join(versionPath(root,record.active),exe) : '';
@@ -213,13 +228,7 @@ function shortcut(root, record,verifyOnly=false) {
   if (record.icon && !/^[a-f0-9]{64}\.ico$/.test(record.icon)) throw Error('Invalid icon');
   const icon = record.icon ? path.join(root,record.icon) : target;
   if (verifyOnly!=='preflight' && target && record.icon && (!state.regular(icon) || digest(icon)+'.ico'!==record.icon)) throw Error('Icon changed');
-  const library=path.join(__dirname,'HakimiLink.dll');
-  const tools=state.readJson(path.join(__dirname,'toolset.json'));
-  if (!state.regular(library) || tools.sha256?.['windows/HakimiLink.dll']!==digest(library)) {
-    throw Error('Shortcut library verification failed');
-  }
-  powershell(fs.readFileSync(path.join(__dirname,'desktop.ps1'),'utf8'),{
-    HK_LINK_ASSEMBLY:library,
+  invoke([],{
     HK_ROOT:root, HK_OWNER:marker, HK_TARGET:target, HK_PROFILE:profile,
     HK_DESKTOP:desktop, HK_MODE:verifyOnly==='preflight' ? 'preflight' : verifyOnly ? 'verify' : target ? 'install' : 'remove', HK_ICON:icon,
   });

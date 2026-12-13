@@ -8,7 +8,7 @@ node_modules/
 __pycache__/
 *.pyc
 /windows/toolset.json
-/windows/HakimiLink.dll
+/windows/HakimiLink.exe
 /artifacts/verify/ci/
 /artifacts/native-setup/
 /artifacts/windows-build-tools/

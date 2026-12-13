@@ -14,14 +14,15 @@ if ($Phase -in @('all','renderer')) {
     $locator = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
     $compiler = & $locator -latest -products '*' -find 'MSBuild\Current\Bin\Roslyn\csc.exe' | Select-Object -First 1
     $reference = Join-Path ${env:ProgramFiles(x86)} 'Reference Assemblies/Microsoft/Framework/.NETFramework/v4.8/mscorlib.dll'
-    $library = Join-Path $PSScriptRoot 'HakimiLink.dll'
+    $system = Join-Path (Split-Path -LiteralPath $reference) 'System.dll'
+    $library = Join-Path $PSScriptRoot 'HakimiLink.exe'
     $source = Join-Path $PSScriptRoot 'HakimiLink.cs'
-    if (!$compiler -or (Test-Path -LiteralPath $library)) { throw 'Missing compiler or unexpected shortcut library' }
-    & $compiler /nologo /noconfig /nostdlib+ /deterministic+ /target:library /platform:x64 /optimize+ /codepage:65001 "/reference:$reference" "/out:$library" $source
+    if (!$compiler -or (Test-Path -LiteralPath $library)) { throw 'Missing compiler or unexpected shortcut helper' }
+    & $compiler /nologo /noconfig /nostdlib+ /deterministic+ /target:exe /platform:x64 /optimize+ /codepage:65001 "/reference:$reference" "/reference:$system" "/out:$library" $source
     $compiled = $LASTEXITCODE
-    if ($compiled -ne 0) { throw "Windows shortcut library compilation failed ($compiled)" }
+    if ($compiled -ne 0) { throw "Windows shortcut helper compilation failed ($compiled)" }
     [pscustomobject]@{
-        file = 'windows/HakimiLink.dll'
+        file = 'windows/HakimiLink.exe'
         source = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant()
         sha256 = (Get-FileHash -LiteralPath $library -Algorithm SHA256).Hash.ToLowerInvariant()
         exit = $compiled

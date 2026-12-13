@@ -77,11 +77,11 @@ async function fetchVerifiedSource(destination,revision,branch,progress=()=>{},r
         // Check both immutable revisions. A subsequent edit on the branch
         // cannot silently reuse an earlier build record for different bytes.
         for (const commit of [proof.source,revision]) {
-          // Only the hosted compiler creates the shell library. Never fetch
+          // Only the hosted compiler creates the shell helper. Never fetch
           // executable bytes from a source revision. Its reviewed C# input
           // must match in both commits and the installed build as well.
           if (row.path===linkAssembly) {
-            const local=path.join(__dirname,'HakimiLink.dll');
+            const local=path.join(__dirname,'HakimiLink.exe');
             if (require('../payload/dist/windows-state').regular(local)?.size!==row.size) throw Error('安装的快捷方式组件不完整');
             data=fs.readFileSync(local);
           } else data=await publicBytes(request,commit,row.path,row.size);

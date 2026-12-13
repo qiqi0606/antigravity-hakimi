@@ -19,6 +19,8 @@ function powershell(body,extra={}) {
 
 test('Windows shortcut refuses unrelated desktop entries and cleans its own failed replacement',
   {skip:!hosted},()=>{
+    const started=Date.now();
+    const elapsed=stage=>console.log('shortcut',stage,Date.now()-started,'ms');
     const result=powershell("[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);[Environment]::GetFolderPath('DesktopDirectory')");
     assert.equal(result.status,0);
     const desktop=result.stdout.trim();
@@ -50,6 +52,7 @@ test('Windows shortcut refuses unrelated desktop entries and cleans its own fail
       assert.throws(()=>shortcut(root,first));
       assert.throws(()=>shortcut(root,inactive));
       assert.deepEqual(fs.readFileSync(link),sentinel);
+      elapsed('collision');
       fs.unlinkSync(link);
       fixture=false;
       shortcut(root,first);
@@ -70,16 +73,17 @@ test('Windows shortcut refuses unrelated desktop entries and cleans its own fail
       assert.deepEqual(readState(root),first);
       assert.equal(regular(journalFile(root)),undefined);
       shortcut(root,first,true);
+      elapsed('recovery');
       const original=digest(link);
-      const script=fs.readFileSync(path.resolve(__dirname,'../windows/desktop.ps1'),'utf8');
       const locked=powershell([
         "$ErrorActionPreference='Stop'",
         '$stream=[IO.File]::Open($env:HK_TEST_LINK,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite)',
-        'try { & {',script,'} } catch { if ($_.InvocationInfo.Line -like "*File*Replace*") {exit 37}; throw }',
+        'try { & $env:HK_LINK_HELPER; exit $LASTEXITCODE }',
         'finally { $stream.Dispose() }',
-      ].join('\n'),{HK_LINK_ASSEMBLY:path.resolve(__dirname,'../windows/HakimiLink.dll'),
+      ].join('\n'),{HK_LINK_HELPER:path.resolve(__dirname,'../windows/HakimiLink.exe'),
         HK_TEST_LINK:link,HK_ROOT:root,HK_OWNER:marker,HK_TARGET:exe(second),HK_ICON:exe(second),
         HK_PROFILE:path.join(env.LOCALAPPDATA,'HakimiProfile'),HK_DESKTOP:desktop,HK_MODE:'install'});
+      elapsed('locked');
       assert.equal(locked.status,37,'The replacement must fail at the locked file');
       assert.deepEqual(staged(),before);
       assert.equal(digest(link),original);
@@ -89,6 +93,7 @@ test('Windows shortcut refuses unrelated desktop entries and cleans its own fail
       shortcut(root,inactive);
       managed=false;
       shortcut(root,inactive,true);
+      elapsed('removed');
       assert.deepEqual(staged(),before);
     } finally {
       if (fixture && regular(link) && fs.readFileSync(link).equals(sentinel)) fs.unlinkSync(link);

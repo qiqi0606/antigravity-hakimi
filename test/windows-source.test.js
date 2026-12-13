@@ -65,7 +65,7 @@ function fixture(t) {
       return missing ? {status:404} : {status:200,buffer:Buffer.from(JSON.stringify(proof))};
     }
     assert.ok(files.includes(name));
-    assert.notEqual(name,'windows/HakimiLink.dll','Executable library must come from the verified local package');
+    assert.notEqual(name,'windows/HakimiLink.exe','Executable library must come from the verified local package');
     const buffer=fs.readFileSync(path.join(profile,name));
     if (corrupt===sha) buffer[0]^=1;
     return {status:200,buffer};
@@ -145,7 +145,8 @@ test('Windows downloadable bundle matches the installed manifest and excludes st
   const packaged=fs.readdirSync(target,{recursive:true})
     .filter(name=>fs.statSync(path.join(target,name)).isFile()).map(name=>name.split(path.sep).join('/')).sort();
   assert.deepEqual(packaged,[...files,'windows/toolset.json',...docs].sort());
-  assert.ok(!packaged.some(name=>/unlock|\.exe$|\.asar$|fixture\.js$/.test(name)));
+  assert.deepEqual(packaged.filter(name=>/\.exe$/i.test(name)),process.platform==='win32'?['windows/HakimiLink.exe']:[]);
+  assert.ok(!packaged.some(name=>/unlock|\.asar$|fixture\.js$/.test(name)));
   assert.equal(JSON.parse(fs.readFileSync(path.join(target,'package.json'),'utf8')).license,'MIT');
   assert.throws(()=>assemble(profile,target,source,branch));
 });
