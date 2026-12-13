@@ -83,6 +83,9 @@ function desktopGate(report) {
   if (!['themeInitialAuto','themeSelectedLight'].every(k=>first[k]===true) ||
       !['themeRestoredLight','themeSelectedDark','themeReturnedAuto'].every(k=>second[k]===true) ||
       windows?.[0]?.themeWritten!==true || windows?.[1]?.themeWritten!==true) missing.push('themeRestart');
+  if (!['languageSimplified','languageEnglish'].every(k=>first[k]===true) ||
+      !['languageRestoredEnglish','languageTraditional','languageReturnedSimplified'].every(k=>second[k]===true) ||
+      windows?.[0]?.languageWritten!==true || windows?.[1]?.languageWritten!==true) missing.push('languageRestart');
   if (first.savedSpeedTab!==true || second.panel!==true || second.closePanel!==true ||
       second.restoredSpeedTab!==true || second.restoredSessionTab!==true ||
       windows?.[0]?.contextTabWritten!==true || windows?.[1]?.contextTabWritten!==true) missing.push('contextRestart');

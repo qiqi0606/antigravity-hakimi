@@ -18,10 +18,12 @@ function desktopFixture(revision='b'.repeat(40)) {
   };
   const sample=mode=>({
     mode,verifiedLaunch:true,spawned:true,responding:true,cleanClose:true,closeExitCode:0,
-    isolatedDirectories:true,noProfileOverrides:true,preferenceWritten:true,themeWritten:true,presetWritten:true,contextTabWritten:true,
+    isolatedDirectories:true,noProfileOverrides:true,preferenceWritten:true,themeWritten:true,presetWritten:true,contextTabWritten:true,languageWritten:true,
     interaction:{available:true,meter:true,tokens:true,quota:true,defaultUsed:mode==='exercise',
       tokenDirect:mode==='exercise',tokenOverflow:mode==='restore',tokenMenuOpened:mode==='restore',
       tokenPanel:true,tokenPanelClosed:true,
+      languageSimplified:mode==='exercise',languageEnglish:mode==='exercise',
+      languageRestoredEnglish:mode==='restore',languageTraditional:mode==='restore',languageReturnedSimplified:mode==='restore',
       themeInitialAuto:mode==='exercise',themeSelectedLight:mode==='exercise',
       themeRestoredLight:mode==='restore',themeSelectedDark:mode==='restore',themeReturnedAuto:mode==='restore',
       presetOpened:true,presetClosed:true,presetInitialPurple:mode==='exercise',presetChangedBlue:mode==='exercise',

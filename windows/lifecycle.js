@@ -121,6 +121,7 @@ async function launch(id,mode,trial=null,append=null) {
       await waitForExit(()=>observe(dir).count===0,{timeout:20000});
       sample.cleanClose=true;
       if (!trial) {
+        sample.languageWritten=preferenceWritten(mode==='exercise'?'en':'zh-CN','panelLanguage');
         sample.contextTabWritten=preferenceWritten(mode==='exercise'?'speed':'session','contextTab');
         sample.themeWritten=preferenceWritten(mode==='exercise'?'light':'auto','themeMode');
         sample.presetWritten=preferenceWritten(mode==='exercise'?'blue':'purple','heatPreset');

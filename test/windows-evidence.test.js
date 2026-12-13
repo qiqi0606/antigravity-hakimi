@@ -28,6 +28,8 @@ test('window response alone cannot qualify a Windows source update',()=>{
   const [observed,restored]=complete.windows;
   const live=complete.interactions;
   for (const [gate,names,indices] of [
+    ['languageRestart',['languageSimplified','languageEnglish'],[0]],
+    ['languageRestart',['languageRestoredEnglish','languageTraditional','languageReturnedSimplified'],[1]],
     ['contextRestart',['savedSpeedTab'],[0]],
     ['contextRestart',['panel','closePanel','restoredSpeedTab','restoredSessionTab'],[1]],
     ['paletteRestart',['presetOpened','presetClosed'],[0,1]],
@@ -47,6 +49,9 @@ test('window response alone cannot qualify a Windows source update',()=>{
   assert.equal(desktopGate(complete).observed,true);
   for (const i of [0,1]) {
     const row=structuredClone(complete);
+    delete row.windows[i].languageWritten;
+    assert.deepEqual(desktopGate(row).missing,['languageRestart']);
+    row.windows[i].languageWritten=true;
     delete row.windows[i].contextTabWritten;
     assert.deepEqual(desktopGate(row).missing,['contextRestart']);
     row.windows[i].contextTabWritten=true;

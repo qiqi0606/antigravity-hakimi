@@ -118,6 +118,37 @@ function Test-HakimiHeatPreset([bool]$BlueOn, [bool]$Change = $false) {
         return $purpleState.Current.ToggleState -eq $on -and $blueState.Current.ToggleState -eq $off
     } catch { return $false }
 }
+# Scope language changes to the three explicitly named Hakimi panel controls.
+# The application language and the operating system remain untouched.
+$panelLanguageNames = @('插件面板语言','外掛面板語言','Panel language')
+$panelLanguageButtons = @('简体中文','繁體中文','English')
+$contextTabLabels = @('上下文面板分页','上下文面板分頁','Context panel tabs')
+function Test-HakimiLanguage([int]$Expected, [bool]$Change = $false) {
+    try {
+        $group = Find-HakimiVisibleControl $panelLanguageNames $false $window $true
+        if ($null -eq $group) { return $false }
+        $pattern = [System.Windows.Automation.TogglePattern]::Pattern
+        $on = [System.Windows.Automation.ToggleState]::On
+        $off = [System.Windows.Automation.ToggleState]::Off
+        if ($Change) {
+            $button = Find-HakimiVisibleControl @($panelLanguageButtons[$Expected]) $true $group
+            if ($null -eq $button -or !$button.Current.IsEnabled) { return $false }
+            $toggle = $button.GetCurrentPattern($pattern)
+            if ($toggle.Current.ToggleState -ne $off) { return $false }
+            $toggle.Toggle()
+            Start-Sleep -Milliseconds 450
+        }
+        $group = Find-HakimiVisibleControl @($panelLanguageNames[$Expected]) $false $window $true
+        if ($null -eq $group -or $null -eq (Find-HakimiVisibleControl @($contextTabLabels[$Expected]))) { return $false }
+        for ($i=0; $i -lt 3; $i++) {
+            $button = Find-HakimiVisibleControl @($panelLanguageButtons[$i]) $true $group
+            if ($null -eq $button -or !$button.Current.IsEnabled) { return $false }
+            $desired = if ($i -eq $Expected) { $on } else { $off }
+            if ($button.GetCurrentPattern($pattern).Current.ToggleState -ne $desired) { return $false }
+        }
+        return $true
+    } catch { return $false }
+}
 function Wait-HakimiControl([string[]]$Labels, [bool]$ButtonOnly = $false) {
     for ($poll=0; $poll -lt 6; $poll++) {
         $found = Find-HakimiVisibleControl $Labels $ButtonOnly
@@ -158,6 +189,11 @@ $evidence = [ordered]@{
     speedSelected = $false
     settingsSelected = $false
     sessionReturned = $false
+    languageSimplified = $false
+    languageEnglish = $false
+    languageRestoredEnglish = $false
+    languageTraditional = $false
+    languageReturnedSimplified = $false
     savedSpeedTab = $false
     restoredSpeedTab = $false
     restoredSessionTab = $false
@@ -221,18 +257,28 @@ if ($null -ne $meter -and $env:HK_PROBE_MODE -in @('exercise','restore','tokens'
             $sessions = @('当前会话','目前工作階段','Session')
             $speeds = @('速度对比','速度對比','Speed')
             if ($env:HK_PROBE_MODE -eq 'exercise') {
+                $evidence.languageSimplified = Test-HakimiLanguage 0
                 $evidence.initialSession = Select-HakimiTab $tabs $sessions $true
                 if ($evidence.initialSession) {
                     $evidence.speedSelected = Select-HakimiTab $tabs $speeds
                     $evidence.settingsSelected = Select-HakimiTab $tabs @('配置','setting')
                     $evidence.sessionReturned = Select-HakimiTab $tabs $sessions
                     if ($evidence.sessionReturned) { $evidence.savedSpeedTab = Select-HakimiTab $tabs $speeds }
+                    if ($evidence.savedSpeedTab -and $evidence.languageSimplified) {
+                        $evidence.languageEnglish = Test-HakimiLanguage 2 $true
+                    }
                 }
             } else {
+                $evidence.languageRestoredEnglish = Test-HakimiLanguage 2
                 $evidence.restoredSpeedTab = Select-HakimiTab $tabs $speeds $true
                 if ($evidence.restoredSpeedTab) { $evidence.restoredSessionTab = Select-HakimiTab $tabs $sessions }
+                if ($evidence.languageRestoredEnglish -and $evidence.restoredSessionTab) {
+                    $evidence.languageTraditional = Test-HakimiLanguage 1 $true
+                    if ($evidence.languageTraditional) { $evidence.languageReturnedSimplified = Test-HakimiLanguage 0 $true }
+                }
             }
         }
+        $close = Find-HakimiVisibleControl @('收起详情', '收起詳情', 'Close panel') $true
         if ($evidence.panel -and (Invoke-HakimiVisibleButton $close)) {
             $evidence.closePanel = $null -eq (Find-HakimiVisibleControl @('上下文面板分页', '上下文面板分頁', 'Context panel tabs'))
         }
