@@ -1,6 +1,6 @@
 # AC-4 独立评审记录
 
-**结论仍为未通过。** 用户已明确授权本会话的独立子代理做只读评审。十五轮均只读本地已提交源码和证据，未执行测试、编译、联网、读取凭据或修改项目。下表的修正提交由实施方登记。第十五轮截至 c9142bd，其后的改动尚待独立复核。
+**结论仍为未通过。** 用户已明确授权本会话的独立子代理做只读评审。十六轮均只读本地已提交源码和证据，未执行测试、编译、联网、读取凭据或修改项目。下表的修正提交由实施方登记。第十六轮截至 3ab335e，其后的改动尚待独立复核。
 
 ## 第一轮
 
@@ -182,6 +182,14 @@ d77a638 与 d2a9fd0 另增加 Windows 日志及崩溃目录隔离，以及安装
 - windows/qualification.js 103、132–134、164–168 纳入原生窗口、18 项观察和截图复核。
 - windows/package-tools.js 23–37、48–52 核对工具清单、安装程序和配置文件，复制后再比较摘要。
 - WPF 验收只触发状态、刷新、来源选择与选项变化。后台生命周期用例独立操作安装。两类观察不能证明用户点击安装后完成启动的全流程。
+
+## 第十六轮
+
+比较 f6ea50f 至 3ab335e。新用例在隔离的托管 Windows 机通过控件标识调用安装按钮，并将客户端响应与实际安装包摘要、清单、原始观察绑定。仍未在远端运行。
+
+- P0 windows/inspect-setup.ps1 48、78 直接对 SelectionPattern 调用 GetSelection，读取默认来源时将中断。2d08883 按 [Microsoft 的方法示例](https://learn.microsoft.com/en-us/dotnet/api/system.windows.automation.selectionpattern.selectionpatterninformation.getselection?view=windowsdesktop-9.0) 从 Current 获取集合。
+- 环境风险。工作流设置的 Node.js 和图形安装器从 Program Files 读取的 Node.js 可能不同。f00705e 增加实际路径、平台、架构、最低版本与 SHA-256 复核。不会在 runner 上另行安装或替换系统运行时。
+- 两项修正晚于本轮比较终点。没有声称窗口或客户端已经通过。
 
 ## 历史记录，独立进程未能启动评审
 
