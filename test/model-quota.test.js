@@ -1950,3 +1950,37 @@ test('Windows warns on a rejected appearance save and protects the unsaved swatc
   } finally {api.dispose();}
 });
 
+
+test('Windows remembers the context tabs on another origin and never saves a restored snapshot', async()=>{
+  const settings=contextTab=>({ok:true,uiPreferences:{contextTab}});
+  const selected=(doc,name)=>doc.getElementById('ag-context-meter').shadowRoot
+    .getElementById('tab-ctx-'+name).getAttribute('aria-selected')==='true';
+  const writes=[];
+  let complete;
+  const first=bootQuotaRendererFixture({platform:'Win32',bootSettings:settings('settings'),contextMeterAPI:{
+    getSettings:()=>new Promise(resolve=>{complete=resolve;}),
+    saveSettings:async payload=>{writes.push({...payload.uiPreferences});return {ok:true};}
+  }});
+  try {
+    assert.equal(selected(first.doc,'settings'),true);
+    assert.equal(writes.length,0);
+    first.api.switchContextTabForTest('speed');
+    complete(settings('session'));
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(selected(first.doc,'speed'),true);
+    assert.deepEqual(writes,[{contextTab:'speed'}]);
+  } finally {first.api.dispose();}
+  const next=bootQuotaRendererFixture({platform:'Win32',contextMeterAPI:{
+    getSettings:async()=>settings(writes[0].contextTab),
+    saveSettings:async payload=>{writes.push({...payload.uiPreferences});return {ok:true};}
+  }});
+  try {
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(selected(next.doc,'speed'),true);
+    assert.equal(next.sandbox.localStorage.getItem('ag_ctx_active_tab'),null);
+    assert.equal(writes.length,1);
+    next.api.switchContextTabForTest('session');
+    assert.deepEqual(writes[1],{contextTab:'session'});
+  } finally {next.api.dispose();}
+});
+

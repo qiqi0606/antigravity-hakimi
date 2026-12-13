@@ -82,6 +82,7 @@
   const windowsAppearance = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
   const heatSlots = Object.keys(COLOR_SLOTS).filter(key => key.startsWith('heat'));
   const appearanceEdits = new Map();
+  const appearanceValues = {};
   let appearanceRevision = 0;
   const pendingAppearance = new Set();
   let appearanceDrag = {};
@@ -110,6 +111,7 @@
   function saveWindowsAppearance(patch) {
     if (!windowsAppearance) return;
     const revision = ++appearanceRevision;
+    Object.assign(appearanceValues, patch);
     for (const key of Object.keys(patch)) appearanceEdits.set(key, revision);
     try {
       const boot = window.__AGContextMeterSettings;
@@ -262,14 +264,17 @@
     const patch = {};
     for (const [key, editedAt] of appearanceEdits) {
       if (editedAt > revision || pendingAppearance.has(key)) {
-        patch[key] = key === 'themeMode' ? currentThemeMode : key === 'heatPreset' ? heatPreset : customColors[key.slice(6)];
+        patch[key] = appearanceValues[key];
       }
     }
     return patch;
   }
+  function canRestoreAppearance(key, revision) {
+    return !pendingAppearance.has(key) && (appearanceEdits.get(key) || 0) <= revision;
+  }
   function hydrateWindowsAppearance(prefs, revision, repaint = true) {
     if (!windowsAppearance || !prefs || typeof prefs !== 'object') return;
-    const canApply = key => !pendingAppearance.has(key) && (appearanceEdits.get(key) || 0) <= revision;
+    const canApply = key => canRestoreAppearance(key, revision);
     if (canApply('themeMode') && ['light','dark','auto'].includes(prefs.themeMode)) {
       currentThemeMode = prefs.themeMode;
     }

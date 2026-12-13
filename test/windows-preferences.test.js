@@ -182,12 +182,12 @@ test('Failed Windows receipts keep their first observation across a login change
 
 test('Windows appearance IPC keeps only the supported palettes, modes and named hex swatches', () => {
   const {uiProjection}=require('../payload/dist/windows-preferences');
-  const expected={themeMode:'auto',heatPreset:'red',color_heatLvl0:'',color_panelBg:'#Fd3dA0'};
+  const expected={themeMode:'auto',contextTab:'settings',heatPreset:'red',color_heatLvl0:'',color_panelBg:'#Fd3dA0'};
   const invalid={color_remote:'#112233',color_speedText:'url(file:///x)',color_cacheText:['#ffffff'],
     color_ringUsed:'var(--host)',color_heatLvl7:'#123456',color_heatHigh:'#ffeeff00'};
   for (const remote of [false,true]) {
     assert.deepEqual(uiProjection({...expected,...invalid},remote),expected);
-    assert.deepEqual(uiProjection({...invalid,themeMode:'system',heatPreset:'constructor'},remote),{});
+    assert.deepEqual(uiProjection({...invalid,themeMode:'system',contextTab:'file',heatPreset:'constructor'},remote),{});
     for (const heatPreset of ['purple','green','blue','red','yellow']) {
       assert.deepEqual(uiProjection({heatPreset},remote),{heatPreset});
     }

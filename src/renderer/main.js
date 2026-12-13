@@ -493,6 +493,13 @@
       activeContextTab = savedTab;
     }
   } catch {}
+  function validContextTab(value) {
+    return value === 'session' || value === 'speed' || value === 'settings';
+  }
+  if (windowsAppearance && window.__AGContextMeterSettings?.ok) {
+    const bootTab = window.__AGContextMeterSettings.uiPreferences?.contextTab;
+    if (validContextTab(bootTab)) activeContextTab = bootTab;
+  }
   let isContextSettingsView = activeContextTab === 'settings';
   let needsRestartAfterApply = false;
   let restartTimeoutTimer = null;
@@ -788,15 +795,20 @@
 
   let prevTabBeforeSettings = 'session';
 
-  function switchContextTab(tabName) {
-    if (tabName !== 'session' && tabName !== 'speed' && tabName !== 'settings') return;
+  function switchContextTab(tabName, persist = true) {
+    if (!validContextTab(tabName)) return;
     if (activeContextTab !== 'settings') {
       prevTabBeforeSettings = activeContextTab;
     }
     activeContextTab = tabName;
     isContextSettingsView = tabName === 'settings';
-    try { localStorage?.setItem(CTX_ACTIVE_TAB_KEY, tabName); } catch {}
+    if (persist) {
+      try { localStorage?.setItem(CTX_ACTIVE_TAB_KEY, tabName); } catch {}
+      if (windowsAppearance) saveWindowsAppearance({ contextTab: tabName });
+    }
     applyContextViewVisibility();
+    // Restoring a closed panel must not trigger service or account reads.
+    if (!persist && el('panel')?.hidden) return;
     if (tabName === 'speed') {
       renderSpeedComparisonTab();
     } else if (tabName === 'settings') {
@@ -1547,7 +1559,14 @@
 
       // 若在网络等待期间有更新的恢复请求完成或用户发生了最新主动修改，丢弃旧回包！
       if (state.disposed || thisSeq < restoreRequestSeq) return;
-      if (settingsRes?.ok) hydrateWindowsAppearance(settingsRes.uiPreferences, startAppearance);
+      if (settingsRes?.ok) {
+        hydrateWindowsAppearance(settingsRes.uiPreferences, startAppearance);
+        const savedTab = settingsRes.uiPreferences?.contextTab;
+        if (windowsAppearance && validContextTab(savedTab) && savedTab !== activeContextTab &&
+            canRestoreAppearance('contextTab', startAppearance)) {
+          switchContextTab(savedTab, false);
+        }
+      }
       if (userActionSeq > startActionSeq) {
         return;
       }

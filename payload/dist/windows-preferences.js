@@ -22,6 +22,7 @@ function uiProjection(raw, remote = false) {
     savedHeatView:['daily','weekly','monthly','yearly','cum'],
     quotaDisplayMode:['used','remaining'],
     themeMode:['auto','light','dark'],
+    contextTab:['session','speed','settings'],
     heatPreset:['purple','yellow','green','blue','red']
   })) if (values.includes(raw[key])) ui[key] = raw[key];
   // A flat setting per swatch lets the collector merge edits across windows.
