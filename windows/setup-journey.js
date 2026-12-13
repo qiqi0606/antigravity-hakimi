@@ -113,13 +113,14 @@ const closeClient=[
   '} finally { $client.Dispose() }',
 ].join('\n');
 
-async function inspectClient(root,record,env,row,save) {
+async function inspectClient(root,record,env,row,save,{expectedPid,beforeClose}={}) {
   const dir=versionPath(root,record.active);
   const file=path.join(dir,'Antigravity.exe');
   const extra={HK_CLIENT_EXE:file};
   const owner=powershell(env,findClient,extra);
   requireResult(owner.status===0 && !owner.error && /^[1-9]\d{0,9}$/.test(owner.stdout.trim()),'setup_client_owner');
   const pid=Number(owner.stdout.trim());
+  if (expectedPid!==undefined) requireResult(expectedPid===pid,'setup_client_changed');
   await waitForWindow(()=>{
     const observed=observe(dir,pid);
     return {running:observed.count>0,responding:observed.responding};
@@ -127,11 +128,16 @@ async function inspectClient(root,record,env,row,save) {
   row.clientResponsive=true;
   save();
   requireResult(isDeepStrictEqual(record,readState(root)),'setup_record_changed');
+  if (beforeClose) {
+    await beforeClose(pid);
+    requireResult(isDeepStrictEqual(record,readState(root)),'setup_record_changed');
+  }
   const close=powershell(env,closeClient,{...extra,HK_CLIENT_PID:String(pid)},39000);
   requireResult(close.status===0 && !close.error && /^-?\d+$/.test(close.stdout.trim()),'setup_client_close');
   row.clientExit=Number(close.stdout.trim());
   requireResult(row.clientExit===0,'setup_client_exit');
-  await waitForExit(()=>profileIdle(root),{timeout:30000});
+  // After a prepared switch a different version can already be running.
+  await waitForExit(()=>beforeClose ? observe(dir).count===0 : profileIdle(root),{timeout:30000});
   row.fullyClosed=true;
   save();
 }
@@ -207,4 +213,4 @@ async function exerciseSetup({clean,original,report,save}) {
     throw Error('Native installation journey incomplete');
   }
 }
-module.exports={exerciseSetup,readInteraction,machineNode};
+module.exports={exerciseSetup,readInteraction,machineNode,inspectClient};

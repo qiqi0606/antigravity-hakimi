@@ -103,6 +103,7 @@ function verificationPlan(base) {
   add('native-setup',['windows/build-setup.js'],{timeout:165000,kind:'native-setup',requiresBuild:true});
   add('layout',['windows/render-smoke.js'],{timeout:490000,kind:'synthetic-layout',requiresBuild:true});
   add('lifecycle',['windows/lifecycle.js'],{timeout:1200000,kind:'signed-source-window-attempt',requiresBuild:true});
+  add('upgrade',['windows/upgrade-journey.js'],{timeout:1050000,kind:'signed-source-upgrade',requiresBuild:true});
   return {commands,missing,features,excluded,powershell};
 }
 
@@ -124,6 +125,11 @@ function commandGate(plan,report) {
         command.status!=='ok' || command.exit!==0 || command.error || command.signal) {
       issues.push(expected.id);
       continue;
+    }
+    if (expected.kind==='signed-source-upgrade') {
+      const {observedAt,runnerChecks}=require('./profile-observation');
+      if (!observedAt(report.upgradeDefaults,runnerChecks)) issues.push('upgradeProfile');
+      if (!require('./upgrade-evidence').upgradeGate(report.upgrade,report.commit)) issues.push('crossVersion');
     }
     if (expected.kind==='signed-source-window-attempt') {
       const {observedAt,runnerChecks}=require('./profile-observation');
@@ -162,6 +168,15 @@ function rawEvidence(plan,report,folder) {
   check('lifecycle.json',()=>!!report.desktop && isDeepStrictEqual(json('lifecycle.json'),report.desktop));
   for (const [index,task] of plan.commands.entries()) {
     const row=report.commands[index];
+    if (task.kind==='signed-source-upgrade') {
+      check('upgrade-profile.json',()=>{
+        const {observedAt,runnerChecks}=require('./profile-observation');
+        return observedAt(report.upgradeDefaults,runnerChecks) &&
+          isDeepStrictEqual(json('upgrade-profile.json'),report.upgradeDefaults);
+      });
+      check('cross-version.json',()=>require('./upgrade-evidence').upgradeGate(report.upgrade,report.commit) &&
+        isDeepStrictEqual(json('cross-version.json'),report.upgrade));
+    }
     if (task.kind==='signed-source-window-attempt') check('runner-profile.json',()=>
       isDeepStrictEqual(json('runner-profile.json'),report.runnerDefaults));
     if (task.kind==='signed-source-window-attempt') check('install-click.json',()=>

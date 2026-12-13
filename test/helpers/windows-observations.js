@@ -63,4 +63,21 @@ function nativeFixture(commit) {
     manifest:'4'.repeat(64),files:Object.fromEntries(deliverables.map((name,i)=>[name,String(i+1).repeat(64)])),
     screenshot:{width:624,height:592,bytes:75312,sha256:'3'.repeat(64)}};
 }
-module.exports={desktopFixture,layoutFixture,profileFixture,nativeFixture};
+function upgradeFixture(commit) {
+  const {releases}=require('../../windows/upgrade-reference');
+  const sources=releases.map((ref,index)=>({
+    version:ref.version,build:ref.build,generation:ref.generation,size:ref.size,crc32c:ref.crc32c,
+    installerSha512:ref.sha512||Buffer.alloc(64,1).toString('base64'),
+    digestSource:ref.sha512?'official-manifest':'measured',googleSigned:true,unchanged:true,
+    sourceSha256:String(index+1).repeat(64),identity:String(index+3).repeat(64),
+  }));
+  return {schema:1,commit,authenticated:false,sources,failure:null,
+    defaults:profileFixture(['before','installed','updated','rollback','removed']),
+    switch:{from:sources[0].identity,to:sources[1].identity,staged:true,workerVerified:true,
+      prepared:true,exit:0,result:'ready'},
+    windows:['initial','updated','rollback'].map((phase,index)=>{
+      const {version,identity}=sources[index===1?1:0];
+      return {phase,version,identity,shortcut:true,clientResponsive:true,clientExit:0,fullyClosed:true};
+    }),rollbackVerified:true,removed:true,profileRetained:true};
+}
+module.exports={desktopFixture,layoutFixture,profileFixture,nativeFixture,upgradeFixture};

@@ -42,6 +42,8 @@ function fixture(t) {
     rendererSha256:tools.sha256['payload/dist/meter-renderer.js'],rendererBuilt:true,commands,
     nativeSetup:require('./helpers/windows-observations').nativeFixture(source),
     layout:require('./helpers/windows-observations').layoutFixture(),
+    upgrade:require('./helpers/windows-observations').upgradeFixture(source),
+    upgradeDefaults:require('./helpers/windows-observations').profileFixture(['before','after']),
     runnerDefaults:require('./helpers/windows-observations').profileFixture(['before','after']),
     excluded:plan.excluded,missingSuites:[],powershellSyntax:plan.powershell.map(script=>({script,ok:true,errors:[]})),
     run:'https://github.com/'+repo+'/actions/runs/42/attempts/1',
@@ -81,6 +83,7 @@ test('only a confirmed Windows push with current renderer and real desktop inter
     {commands:[{status:'ok',exit:0}]},{commands:report.commands.slice(1)},{missingSuites:['windows-deploy']},
     {run:'another-job'},{powershellSyntax:[]},{runnerDefaults:[]},{excluded:[]},{rendererBuilt:false},
     {desktop:{...report.desktop,lifecycleComplete:false}},
+    {upgrade:null},{upgradeDefaults:[]},{upgrade:{...report.upgrade,rollbackVerified:false}},
     {desktop:{...report.desktop,installClick:null}},
     {nativeSetup:{...report.nativeSetup,manifest:'9'.repeat(64)}},
     {desktop:{...report.desktop,interactions:{}}},{rendererSha256:'0'.repeat(64)}]) {

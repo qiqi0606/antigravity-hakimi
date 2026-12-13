@@ -39,6 +39,9 @@ function snapshot() {
     '# Windows CI evidence',report.run,'','Commit '+report.commit+' on '+report.ref,
     report.image+' / '+report.platform+' / Node '+report.node+' / pwsh '+report.powerShell,
     '', 'This records command outcomes only. No Google sign-in or authenticated parity verdict.',
+    'Signed 2.39.0 → 2.40.0 → 2.39.0 transition · '+
+      (report.upgrade && require('./upgrade-evidence').upgradeGate(report.upgrade,report.commit) ?
+        '[observed](cross-version.json)' : 'unverified'),
     'Installer window and exact package digests · '+(report.nativeSetup?.windowExit===0 ? 'recorded' : 'unconfirmed'),
     'Renderer in branch equals CI output · '+(report.rendererCurrent===true ? 'yes' : 'unconfirmed'),
     '', '| Attempt | Exit | Applicable TAP passes | Skips and TODOs | Result |','|---|---|---|---|---|',
@@ -113,13 +116,16 @@ function run(id,args,{timeout=150000,plan,kind='tool',requiresBuild=false}={}) {
     snapshot();
     return false;
   }
-  const desktop=kind==='signed-source-window-attempt';
+  const upgrade=kind==='signed-source-upgrade';
+  const desktop=kind==='signed-source-window-attempt' || upgrade;
+  const locations=upgrade?'upgradeDefaults':'runnerDefaults';
+  const observations=upgrade?'upgrade-profile.json':'runner-profile.json';
   if (desktop) {
     // Only the enclosing process observes the real runner profile. Its
     // original location is not forwarded to the desktop or uploaded.
-    report.runnerDefaults=[observeDefaults(env,'before')];
-    write('runner-profile.json',report.runnerDefaults);
-    if (!allAbsent(report.runnerDefaults[0])) {
+    report[locations]=[observeDefaults(env,'before')];
+    write(observations,report[locations]);
+    if (!allAbsent(report[locations][0])) {
       entry.reason='runner_profile_not_empty_or_inaccessible';
       snapshot();
       return false;
@@ -151,9 +157,9 @@ function run(id,args,{timeout=150000,plan,kind='tool',requiresBuild=false}={}) {
     entry.error=error.code || 'execution_error';
   }
   if (desktop) {
-    report.runnerDefaults.push(observeDefaults(env,'after'));
-    write('runner-profile.json',report.runnerDefaults);
-    if (!observedAt(report.runnerDefaults,runnerChecks)) {
+    report[locations].push(observeDefaults(env,'after'));
+    write(observations,report[locations]);
+    if (!observedAt(report[locations],runnerChecks)) {
       entry.status='failed';
       entry.reason='runner_profile_changed_or_inaccessible';
     }
@@ -186,6 +192,15 @@ for (const task of plan.commands) {
     if (ok && !layoutGate(report.layout)) {
       report.commands.at(-1).status='failed';
       report.commands.at(-1).reason='incomplete_synthetic_captures';
+    }
+    snapshot();
+  }
+  if (task.kind==='signed-source-upgrade') {
+    try {report.upgrade=JSON.parse(read(path.join(output,'cross-version.json')));}
+    catch {report.upgrade=null;}
+    if (ok && !require('./upgrade-evidence').upgradeGate(report.upgrade,report.commit)) {
+      report.commands.at(-1).status='failed';
+      report.commands.at(-1).reason='incomplete_upgrade';
     }
     snapshot();
   }

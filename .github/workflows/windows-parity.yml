@@ -15,7 +15,7 @@ jobs:
     env:
       HK_PUBLIC: ${{ github.event.repository.private == false && 'true' || 'false' }}
     runs-on: windows-2022
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         env:

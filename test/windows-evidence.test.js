@@ -273,3 +273,27 @@ test('the setup machine runtime must be independently observed, supported and 64
     [{error:Error('private')},'setup_runtime_probe'],
   ]) assert.throws(()=>machineNode({...ok,...diff}),{code});
 });
+
+test('Windows upgrade evidence requires two signed generations, a real switch and exact previous identity on rollback',()=>{
+  const {upgradeFixture}=require('./helpers/windows-observations');
+  const {upgradeGate}=require('../windows/upgrade-evidence');
+  const commit='a'.repeat(40);
+  assert.equal(upgradeGate(upgradeFixture(commit),commit),true);
+  for(const mutate of [
+    x=>{x.commit='b'.repeat(40);},x=>{x.authenticated=true;},x=>{x.failure='wait-helper';},
+    x=>{x.sources[0].digestSource='official-manifest';},x=>{x.sources[1].generation='0';},
+    x=>{x.sources[0].googleSigned=false;},x=>{x.sources[1].installerSha512=Buffer.alloc(64).toString('base64');},
+    x=>{x.sources[0].unchanged=false;},x=>{x.sources[0].sourceSha256=x.sources[1].sourceSha256;},
+    x=>{x.sources.reverse();},x=>{x.switch.staged=false;},x=>{x.switch.workerVerified=false;},
+    x=>{x.switch.exit=null;},x=>{x.switch.prepared=false;},x=>{x.switch.result='switching';},
+    x=>{x.switch.from=x.switch.to;},x=>{x.windows.pop();},x=>{x.windows[0].clientResponsive=false;},
+    x=>{x.windows[1].clientExit=2;},x=>{x.windows[2].identity=x.sources[1].identity;},
+    x=>{x.windows[2].fullyClosed=false;},x=>{x.windows[2].shortcut=false;},
+    x=>{x.rollbackVerified=false;},x=>{x.removed=false;},x=>{x.profileRetained=false;},
+    x=>{x.defaults[2].installationAbsent=false;},x=>{x.defaults.reverse();},
+  ]) {
+    const sample=upgradeFixture(commit);
+    mutate(sample);
+    assert.equal(upgradeGate(sample,commit),false);
+  }
+});
