@@ -1193,6 +1193,7 @@
       ? String(plan?.email || '').trim().toLowerCase() : '';
     const changed = state.windowsPlanEmail !== email;
     state.windowsPlanEmail = email;
+    state.windowsPlanObservation = (state.windowsPlanObservation || 0) + 1;
     if (!changed && !payload.isAccountSwitched && !payload.forceReset) {
       // A manual account read can occur between two identical history polls.
       // Reconcile the separate read-only display even when totals stay valid.

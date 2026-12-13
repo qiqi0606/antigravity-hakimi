@@ -1667,6 +1667,16 @@ test('Windows account controls refresh only the current plan and clear it across
     assert.match(shadow.getElementById('accounts-settings-summary').textContent,/first@example\.invalid.*Pro/);
     api.applyTokenHistoryPayload({planStatus:{status:'identified',email:' FIRST@example.invalid '}});
     assert.equal(ui().currentEmailText,'first@example.invalid');
+    const laterThanRead=refresh();
+    api.applyTokenHistoryPayload({planStatus:{status:'identified',email:'first@example.invalid'}});
+    pending.shift()(result('other@example.invalid'));
+    await laterThanRead;
+    assert.doesNotMatch(ui().currentEmailText,/@/);
+    const matching=refresh();
+    api.applyTokenHistoryPayload({planStatus:{status:'identified',email:'first@example.invalid'}});
+    pending.shift()(result('first@example.invalid'));
+    await matching;
+    assert.equal(ui().currentEmailText,'first@example.invalid');
     const other=refresh();
     pending.shift()(result('other@example.invalid'));
     await other;
@@ -1680,6 +1690,11 @@ test('Windows account controls refresh only the current plan and clear it across
     await old;
     assert.doesNotMatch(ui().currentEmailText,/@/);
     assert.equal(ui().state.activeTierName,undefined);
+    const delayedArchive=refresh();
+    api.applyTokenHistoryPayload({planStatus:{email:'archive@example.invalid',isArchiveFallback:true}});
+    pending.shift()(result('other@example.invalid'));
+    await delayedArchive;
+    assert.doesNotMatch(ui().currentEmailText,/@/);
     const between=refresh();
     pending.shift()(result('other@example.invalid'));
     await between;
