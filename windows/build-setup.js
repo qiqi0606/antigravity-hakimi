@@ -76,7 +76,9 @@ function build(env) {
   }
   save();
   const probe=spawnSync(path.join(packageRoot,executable),['--verify-window'],{
-    cwd:packageRoot,shell:false,windowsHide:true,timeout:75000,stdio:'ignore',
+    // This is a WinExe on the isolated runner. Let WPF create its real
+    // non-activating window instead of hiding the first ShowWindow call.
+    cwd:packageRoot,shell:false,windowsHide:false,timeout:75000,stdio:'ignore',
     env:{...env,HK_SETUP_NODE:process.execPath},
   });
   record.windowExit=probe.status;

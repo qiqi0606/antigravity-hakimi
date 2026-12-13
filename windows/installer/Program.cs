@@ -24,6 +24,7 @@ namespace Hakimi.Setup {
                 if (args.Length != 0 && (!observe || !Hosted())) return 2;
                 var application = new Application();
                 var setup = new SetupWindow(observe);
+                if (!observe && Hosted()) setup.View.ShowActivated = false;
                 setup.View.Loaded += async delegate {
                     if (!observe) {
                         await setup.Execute("status");
