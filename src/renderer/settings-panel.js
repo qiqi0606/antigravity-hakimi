@@ -1916,6 +1916,10 @@
     if (bodyEl) {
       bodyEl.hidden = nextCollapsed;
     }
+    if (cardId === 'accounts-settings-card' && !nextCollapsed && typeof canReadWindowsAccount === 'function' &&
+        canReadWindowsAccount() && !accountsBusy) {
+      void refreshAccountsStatus({refreshLiveIdentity:true});
+    }
     if (cardId === 'accounts-settings-card' && nextCollapsed && typeof resetAccountsSettingsConfirm === 'function') {
       resetAccountsSettingsConfirm();
     }

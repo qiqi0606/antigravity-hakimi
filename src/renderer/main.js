@@ -1194,6 +1194,7 @@
     const changed = state.windowsPlanEmail !== email;
     state.windowsPlanEmail = email;
     if (!changed && !payload.isAccountSwitched && !payload.forceReset) return false;
+    invalidateWindowsAccount();
     state.windowsHistoryEpoch = (state.windowsHistoryEpoch || 0) + 1;
     state.windowsHistoryRetry = null;
     state.windowsHistoryUnavailable = false;
@@ -1641,6 +1642,7 @@
         if (!state.disposed && failed) {
           state.quotaSynced = false;
           state.windowsHistoryUnavailable = true;
+          invalidateWindowsAccount('unknown');
           renderModelQuota(true);
           // Use the normal visible tick, never a forced scan or a local fallback.
           const attempt = opts.retry || 0;
@@ -2454,6 +2456,7 @@
     if (id !== state.route || windowsHost !== (state.windowsHost ?? null)) {
       if (windowsHost !== (state.windowsHost ?? null)) {
         resetWindowsCycleBinding();
+        invalidateWindowsAccount();
         state.windowsPlanEmail = undefined;
         ANTIGRAVITY_TOKEN_DATA.planStatus = {status:'unidentified'};
         ANTIGRAVITY_TOKEN_DATA.rawPlanStatus = null;

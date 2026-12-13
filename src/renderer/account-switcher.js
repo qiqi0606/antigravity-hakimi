@@ -358,8 +358,63 @@
   } catch {}
   if (accDom.autoAgyChk) accDom.autoAgyChk.checked = accountsAutoManageAgy;
 
+  const windowsAccountWindow = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
+  let accountReadSequence = 0;
+  function canReadWindowsAccount() {
+    return windowsAccountWindow && accountsState?.statusOnly === true &&
+      typeof window.contextMeterAPI?.getAccountsStatus === 'function';
+  }
+  function windowsAccountText() {
+    const st = accountsState;
+    if (accountsBusy) return t('accounts.loading');
+    if (st?.identity === 'idle') return t('accounts.windows.prompt');
+    if (st?.identity !== 'current' || st.remoteHostId !== (getRemoteSshMeta()?.hostId ?? null)) {
+      return t('accounts.windows.unknown');
+    }
+    return st.activeEmail;
+  }
+  function invalidateWindowsAccount(identity = 'idle') {
+    if (!canReadWindowsAccount()) return;
+    accountReadSequence++;
+    accountsBusy = false;
+    accountsState = {ok:true,supported:false,statusOnly:true,identity,profiles:[]};
+    renderAccountsUI();
+  }
+  async function refreshWindowsAccount(readLiveStatus) {
+    const api = window.contextMeterAPI;
+    if (typeof api?.getAccountsStatus !== 'function') return null;
+    if (!readLiveStatus && canReadWindowsAccount()) {
+      renderAccountsUI();
+      return accountsState;
+    }
+    const seq = ++accountReadSequence;
+    const host = getRemoteSshMeta()?.hostId ?? null;
+    const epoch = state.windowsHistoryEpoch;
+    accountsBusy = readLiveStatus;
+    if (canReadWindowsAccount()) renderAccountsUI();
+    let res;
+    try { res = await api.getAccountsStatus({readLiveStatus}); } catch {}
+    if (seq !== accountReadSequence || state.disposed) return null;
+    accountsBusy = false;
+    if (readLiveStatus && (host !== (getRemoteSshMeta()?.hostId ?? null) || epoch !== state.windowsHistoryEpoch)) {
+      invalidateWindowsAccount();
+      return null;
+    }
+    const available = res?.statusOnly === true || canReadWindowsAccount();
+    const current = readLiveStatus && res?.ok === true && res.statusOnly === true && res.identity === 'current' &&
+      res.remoteHostId === host && res.scope === (host === null ? 'local' : 'ssh') &&
+      typeof res.activeEmail === 'string' && res.activeEmail.trim();
+    accountsState = {ok:available,supported:false,statusOnly:available,profiles:[],
+      identity:current ? 'current' : readLiveStatus ? 'unknown' : 'idle',
+      activeEmail:current ? res.activeEmail : '',remoteHostId:host,
+      activeTierName:current && typeof res.activeTierName === 'string' ? res.activeTierName : ''};
+    renderAccountsUI();
+    return accountsState;
+  }
+
   function getAccountRemoteMeta() {
     const winMeta = typeof getRemoteSshMeta === 'function' ? getRemoteSshMeta() : null;
+    if (windowsAccountWindow) return winMeta || null;
     if (winMeta) {
       return {
         hostId: String(accountsState?.remoteHostId || winMeta.hostId || ''),
@@ -376,6 +431,7 @@
   }
 
   function isAccountSwitcherAvailable() {
+    if (windowsAccountWindow) return false;
     if (accountsState && accountsState.supported === false) return false;
     return Boolean(typeof window !== 'undefined' && window.contextMeterAPI?.getAccountsStatus);
   }
@@ -392,6 +448,7 @@
   }
 
   async function invokeAccountsApi(action, payload = {}) {
+    if (windowsAccountWindow) return {ok:false,supported:false,error:t('accounts.windows.note')};
     const api = typeof window !== 'undefined' ? window.contextMeterAPI : null;
     if (!api) return { ok: false, supported: false, error: t('accounts.err.noBridge'), unavailable: true };
     const hint = getLiveAccountIdentityHint();
@@ -534,7 +591,7 @@
   function renderAccountsSettingsCard() {
     const card = el('accounts-settings-card');
     if (!card) return;
-    const available = isAccountSwitcherAvailable();
+    const available = canReadWindowsAccount() || isAccountSwitcherAvailable();
     card.hidden = !available;
     if (!available) return;
 
@@ -557,6 +614,29 @@
     const addGoBtn = el('btn-accounts-settings-add-go');
     const statusBox = el('accounts-settings-result');
     const statusText = el('accounts-settings-result-text');
+
+    if (canReadWindowsAccount()) {
+      const title = t('accounts.windows.title') + (isRemote ? ' · '+remoteLabel : '');
+      if (titleEl) titleEl.textContent = title;
+      if (descEl) descEl.textContent = t('accounts.windows.note');
+      if (badge) {
+        badge.textContent = t('accounts.windows.readOnly');
+        badge.className = 'key-pill pill-muted';
+      }
+      if (summaryEl) {
+        const email = windowsAccountText();
+        const tier = !accountsBusy && email === accountsState.activeEmail && accountsState.activeTierName;
+        summaryEl.textContent = tier ? email+' · '+tier : email;
+        summaryEl.setAttribute('aria-live','polite');
+      }
+      for (const control of [agyToggleWrap,saveBtn,addBtn,addConfirmBox,listEl]) {
+        if (control) control.hidden = true;
+      }
+      if (statusBox) statusBox.style.display = 'none';
+      const refresh = el('btn-accounts-settings-refresh');
+      if (refresh) refresh.disabled = accountsBusy;
+      return;
+    }
 
     if (titleEl) {
       titleEl.textContent = isRemote
@@ -737,7 +817,7 @@
   function syncQuotaCardAccountsButton() {
     syncLoginPageFallbackPill();
     if (typeof qDom === 'undefined' || !qDom?.accountsBtn) return;
-    const available = isAccountSwitcherAvailable();
+    const available = canReadWindowsAccount() || isAccountSwitcherAvailable();
     qDom.accountsBtn.hidden = !available;
     if (!available) return;
     const remoteMeta = getAccountRemoteMeta();
@@ -749,7 +829,9 @@
       ? (accountsState.hasActiveToken ? (accountsState.activeEmail || hint.currentEmail || '') : '')
       : (hint.currentEmail || '');
     let tip;
-    if (isRemote) {
+    if (canReadWindowsAccount()) {
+      tip = t('accounts.windows.title') + (isRemote ? ' · '+remoteLabel : '');
+    } else if (isRemote) {
       tip = count > 0
         ? t('accounts.ssh.btnTitleCount', { host: remoteLabel, email: email || t('accounts.ssh.notSignedIn'), n: count })
         : t('accounts.ssh.btnTitle', { host: remoteLabel });
@@ -770,6 +852,37 @@
     const isRemote = Boolean(remoteMeta);
     const remoteLabel = remoteMeta?.label || 'SSH';
     const st = accountsState;
+    if (canReadWindowsAccount()) {
+      const title = t('accounts.windows.title');
+      const email = windowsAccountText();
+      const tier = !accountsBusy && email === st.activeEmail && st.activeTierName;
+      accDom.popover.setAttribute('aria-label',title);
+      if (accDom.title) accDom.title.textContent = title;
+      if (accDom.hostPill) {
+        accDom.hostPill.hidden = !isRemote;
+        accDom.hostPill.textContent = isRemote ? remoteLabel : '';
+      }
+      if (accDom.currentLabel) accDom.currentLabel.textContent = t('accounts.currentLabel');
+      if (accDom.currentEmail) {
+        accDom.currentEmail.textContent = email;
+        accDom.currentEmail.setAttribute('aria-live','polite');
+      }
+      if (accDom.currentTier) {
+        accDom.currentTier.textContent = tier || '';
+        accDom.currentTier.hidden = !tier;
+      }
+      if (accDom.refreshBtn) {
+        accDom.refreshBtn.disabled = accountsBusy;
+        accDom.refreshBtn.setAttribute('title',t('models.btn.refreshStatus'));
+        accDom.refreshBtn.setAttribute('aria-label',t('models.btn.refreshStatus'));
+      }
+      if (accDom.footerNote) accDom.footerNote.textContent = t('accounts.windows.note');
+      for (const control of [accDom.currentPill,accDom.agyWarn,accDom.saveCurrentBtn,accDom.addBtn,
+        accDom.savedHeading,accDom.savedCount,accDom.list,accDom.switchConfirm,accDom.addConfirm,accDom.statusBox]) {
+        if (control) control.hidden = true;
+      }
+      return;
+    }
     const profiles = Array.isArray(st?.profiles) ? st.profiles : [];
     const hint = getLiveAccountIdentityHint();
     const activeEmail = st
@@ -1131,7 +1244,7 @@
   }
 
   function openAccountsPopover(anchorEl = null) {
-    if (!isAccountSwitcherAvailable()) return;
+    if (!isAccountSwitcherAvailable() && !canReadWindowsAccount()) return;
     if (typeof closeModelShortcutsPopover === 'function') closeModelShortcutsPopover();
     if (!ensureAccountsHostMounted()) return;
     syncAccountsTheme();
@@ -1152,6 +1265,7 @@
     positionAccountsPopover();
     const hint = getLiveAccountIdentityHint();
     const shouldRefreshLive = Boolean(
+      canReadWindowsAccount() ||
       !hint.currentEmail ||
       !accountsState ||
       accountsState.hasActiveToken === false ||
@@ -1217,6 +1331,7 @@
   }
 
   async function refreshAccountsStatus(opts = {}) {
+    if (windowsAccountWindow) return refreshWindowsAccount(opts.refreshLiveIdentity === true);
     if (!isAccountSwitcherAvailable()) {
       accountsState = { ok: false, supported: false, profiles: [] };
       renderAccountsUI();

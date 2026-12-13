@@ -709,6 +709,11 @@
       'accounts.title': { 'zh-CN': '账号冷切换', 'zh-TW': '帳號冷切換', en: 'Cold Account Switcher' },
       'accounts.loginPill': { 'zh-CN': '切换已保存账号', 'zh-TW': '切換已儲存帳號', en: 'Switch saved account' },
       'accounts.settingsTitle': { 'zh-CN': '👤 多账号冷切换（钥匙串）', 'zh-TW': '👤 多帳號冷切換（鑰匙圈）', en: '👤 Cold Account Switcher (Keychain)' },
+      'accounts.windows.title': { 'zh-CN': '账号状态', 'zh-TW': '帳號狀態', en: 'Account status' },
+      'accounts.windows.readOnly': { 'zh-CN': '只读', 'zh-TW': '唯讀', en: 'Read only' },
+      'accounts.windows.prompt': { 'zh-CN': '刷新以查看当前账号和订阅。', 'zh-TW': '重新整理以查看目前帳號和訂閱。', en: 'Refresh to see the current account and plan.' },
+      'accounts.windows.unknown': { 'zh-CN': '暂时无法确认当前账号，请稍后刷新。', 'zh-TW': '暫時無法確認目前帳號，請稍後重新整理。', en: 'Account unavailable. Refresh to try again.' },
+      'accounts.windows.note': { 'zh-CN': '仅显示当前会话。Windows 暂不支持保存或切换账号。', 'zh-TW': '僅顯示目前工作階段。Windows 暫不支援儲存或切換帳號。', en: 'Current session only. Saving and switching accounts are unavailable on Windows.' },
       'accounts.settingsDesc': {
         'zh-CN': '仅在 macOS 系统钥匙串内搬运登录快照（零明文落盘），切号时通过外部接力进程全冷停重启以防串号，并保留共享历史对话；添加新账号前自动备份当前账号且不吊销原 Token。',
         'zh-TW': '僅在 macOS 系統鑰匙圈內搬運登入快照（零明文落盤），切號時透過外部接力行程全冷停重啟以防串號，並保留共享歷史對話；新增帳號前自動備份目前帳號且不撤銷原 Token。',
