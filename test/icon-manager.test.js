@@ -506,6 +506,7 @@ test('applyCustomIcon hands off to detached hakimi-upgrade-helper with isolated 
     // Consuming lastResult via getIconStatus clears it
     iconManager.resetInFlightFlagForTest();
     const stAfter = iconManager.getIconStatus({
+      platform: 'darwin',
       targetAppPath: targetApp,
       stateDir,
       skipDefaultOfficialLookup: true,
