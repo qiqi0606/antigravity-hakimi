@@ -81,26 +81,26 @@
         <Border Style="{StaticResource Panel}" Margin="0,0,0,12">
           <StackPanel>
             <DockPanel>
-              <Button x:Name="Refresh" DockPanel.Dock="Right" Content="刷新" FontSize="13" Padding="11,4" MinHeight="30"/>
+              <Button x:Name="Refresh" AutomationProperties.AutomationId="HakimiRefresh" DockPanel.Dock="Right" Content="刷新" FontSize="13" Padding="11,4" MinHeight="30"/>
               <TextBlock FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" Text="本机安装"/>
             </DockPanel>
             <Grid Margin="0,9,0,11">
               <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
               <StackPanel>
                 <TextBlock Text="当前版本" Style="{StaticResource Detail}"/>
-                <TextBlock x:Name="Active" Text="正在读取" FontSize="15" Margin="0,3,0,0"/>
+                <TextBlock x:Name="Active" AutomationProperties.AutomationId="HakimiActive" Text="正在读取" FontSize="15" Margin="0,3,0,0"/>
               </StackPanel>
               <StackPanel Grid.Column="1" Margin="10,0,0,0">
                 <TextBlock Text="可回滚版本" Style="{StaticResource Detail}"/>
-                <TextBlock x:Name="Previous" Text="正在读取" FontSize="15" Margin="0,3,0,0"/>
+                <TextBlock x:Name="Previous" AutomationProperties.AutomationId="HakimiPrevious" Text="正在读取" FontSize="15" Margin="0,3,0,0"/>
               </StackPanel>
             </Grid>
             <WrapPanel>
-              <Button x:Name="Launch" Content="启动" Margin="0,3,8,3"/>
-              <Button x:Name="Doctor" Content="健康诊断" Margin="0,3,8,3"/>
-              <Button x:Name="Recover" Content="恢复安装" Margin="0,3,8,3" ToolTip="处理意外中断的操作，保留未知文件"/>
-              <Button x:Name="Rollback" Content="回滚" Margin="0,3,8,3"/>
-              <Button x:Name="Remove" Content="卸载" Foreground="#A53F35" Margin="0,3,0,3"
+              <Button x:Name="Launch" AutomationProperties.AutomationId="HakimiLaunch" Content="启动" Margin="0,3,8,3"/>
+              <Button x:Name="Doctor" AutomationProperties.AutomationId="HakimiDoctor" Content="健康诊断" Margin="0,3,8,3"/>
+              <Button x:Name="Recover" AutomationProperties.AutomationId="HakimiRecover" Content="恢复安装" Margin="0,3,8,3" ToolTip="处理意外中断的操作，保留未知文件"/>
+              <Button x:Name="Rollback" AutomationProperties.AutomationId="HakimiRollback" Content="回滚" Margin="0,3,8,3"/>
+              <Button x:Name="Remove" AutomationProperties.AutomationId="HakimiRemove" Content="卸载" Foreground="#A53F35" Margin="0,3,0,3"
                       ToolTip="移除桌面入口，保留个人资料和可恢复版本"/>
             </WrapPanel>
           </StackPanel>
@@ -111,17 +111,17 @@
                    Foreground="#18333C" Padding="0,0,0,10"/>
             <DockPanel>
               <Button x:Name="Browse" DockPanel.Dock="Right" Content="选择程序" Visibility="Collapsed" Margin="10,0,0,0"/>
-              <ComboBox x:Name="Source" SelectedIndex="0" MinHeight="36" Padding="10,5"
+              <ComboBox x:Name="Source" AutomationProperties.AutomationId="HakimiSource" SelectedIndex="0" MinHeight="36" Padding="10,5"
                         VerticalContentAlignment="Center" AutomationProperties.Name="安装来源">
-                <ComboBoxItem Tag="online" Content="官方最新版本"/>
-                <ComboBoxItem Tag="cached" Content="离线 · 已验证的安装包缓存"/>
-                <ComboBoxItem Tag="local" Content="离线 · 本机官方客户端"/>
-                <ComboBoxItem Tag="folder" Content="离线 · 指定程序目录"/>
+                <ComboBoxItem AutomationProperties.AutomationId="HakimiSourceOnline" Tag="online" Content="官方最新版本"/>
+                <ComboBoxItem AutomationProperties.AutomationId="HakimiSourceCached" Tag="cached" Content="离线 · 已验证的安装包缓存"/>
+                <ComboBoxItem AutomationProperties.AutomationId="HakimiSourceLocal" Tag="local" Content="离线 · 本机官方客户端"/>
+                <ComboBoxItem AutomationProperties.AutomationId="HakimiSourceFolder" Tag="folder" Content="离线 · 指定程序目录"/>
               </ComboBox>
             </DockPanel>
             <TextBlock x:Name="Location" TextTrimming="CharacterEllipsis" Visibility="Collapsed" Margin="0,9,0,0"/>
             <TextBlock x:Name="Hint" Style="{StaticResource Detail}" Margin="0,9,0,10"/>
-            <CheckBox x:Name="AutoOpen" Content="安装完成后启动哈基米" IsChecked="True" VerticalContentAlignment="Center"/>
+            <CheckBox x:Name="AutoOpen" AutomationProperties.AutomationId="HakimiAutoOpen" Content="安装完成后启动哈基米" IsChecked="True" VerticalContentAlignment="Center"/>
           </StackPanel>
         </Border>
         <TextBlock Style="{StaticResource Detail}" Margin="2,12,0,0" Text="为当前用户独立安装。保留官方客户端和原有资料，首次使用可能需要登录。"/>
@@ -129,12 +129,12 @@
     </ScrollViewer>
     <Border Grid.Row="1" Background="White" BorderBrush="#D7E3E5" BorderThickness="0,1,0,0" Padding="24,14,24,16">
       <DockPanel LastChildFill="True">
-        <Button x:Name="Install" DockPanel.Dock="Right" Content="安装哈基米" Foreground="White" FontWeight="SemiBold"
+        <Button x:Name="Install" AutomationProperties.AutomationId="HakimiInstall" DockPanel.Dock="Right" Content="安装哈基米" Foreground="White" FontWeight="SemiBold"
                 Background="#086F63" BorderBrush="#086F63" Padding="22,11" Margin="18,0,0,0" VerticalAlignment="Center"/>
         <StackPanel VerticalAlignment="Center">
-          <TextBlock x:Name="Message" Text="正在检查安装环境…" TextWrapping="Wrap" LineHeight="21"
+          <TextBlock x:Name="Message" AutomationProperties.AutomationId="HakimiMessage" Text="正在检查安装环境…" TextWrapping="Wrap" LineHeight="21"
                      AutomationProperties.LiveSetting="Polite"/>
-          <ProgressBar x:Name="Progress" Height="5" Margin="0,9,0,0" Foreground="#0C8271"
+          <ProgressBar x:Name="Progress" AutomationProperties.AutomationId="HakimiProgress" Height="5" Margin="0,9,0,0" Foreground="#0C8271"
                        Background="#E2EBEC" BorderThickness="0" IsIndeterminate="True" Visibility="Collapsed"/>
         </StackPanel>
       </DockPanel>
