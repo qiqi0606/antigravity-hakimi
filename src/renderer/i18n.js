@@ -436,6 +436,7 @@
     'colors.btn.preset': { 'zh-CN': '预设', 'zh-TW': '預設', en: 'Preset' },
     'colors.btn.restorePreset': { 'zh-CN': '恢复预设', 'zh-TW': '恢復預設', en: 'Reset Preset' },
     'colors.btn.restoreDefault': { 'zh-CN': '恢复默认', 'zh-TW': '恢復預設', en: 'Default' },
+    'tokens.colors.toggleAria': { 'zh-CN': '热力图色阶与面板外观', 'zh-TW': '熱力圖色階與面板外觀', en: 'Heatmap palette and panel appearance' },
     'theme.saveFailed': { 'zh-CN': '外观设置未保存，重启后可能恢复旧设置。', 'zh-TW': '外觀設定未儲存，重新啟動後可能恢復舊設定。', en: 'Appearance could not be saved. Restarting may restore the previous settings.' },
     'theme.auto': { 'zh-CN': '跟随宿主', 'zh-TW': '跟隨宿主', en: 'Follow IDE' },
     'theme.light': { 'zh-CN': '浅色', 'zh-TW': '淺色', en: 'Light' },

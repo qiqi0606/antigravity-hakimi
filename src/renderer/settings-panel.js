@@ -2067,6 +2067,10 @@
 
   // 二级抽屉 2（面板 A 内就近设置）: 热力图色阶与面板外观自定义抽屉折叠展开
   const btnTokenColors = el('btn-toggle-token-colors');
+  if (windowsAppearance && btnTokenColors) {
+    btnTokenColors.setAttribute('data-i18n-aria','tokens.colors.toggleAria');
+    btnTokenColors.setAttribute('aria-controls','token-color-drawer-body');
+  }
   const tokenColorDrawerBody = el('token-color-drawer-body');
   const tokenColorDrawerArrow = el('token-color-drawer-arrow');
   function toggleTokenColorsDrawer(forceOpen) {
