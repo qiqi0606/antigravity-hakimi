@@ -1894,7 +1894,7 @@
       <span class="overflow-item-label"><span class="cache-icon"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="8" cy="3.75" rx="5.25" ry="2.1"></ellipse><path d="M2.75 3.75v4.1c0 1.16 2.35 2.1 5.25 2.1s5.25-.94 5.25-2.1v-4.1"></path><path d="M2.75 7.85v4.1c0 1.16 2.35 2.1 5.25 2.1s5.25-.94 5.25-2.1v-4.1"></path></svg></span><span data-i18n="overflow.cache">缓存命中率</span></span>
       <span id="overflow-cache-val" class="overflow-item-val">--%</span>
     </button>
-    <button id="overflow-tokens-btn" class="overflow-item" type="button">
+    <button id="overflow-tokens-btn" class="overflow-item" type="button" aria-label="Token 用量一览" data-i18n-aria="badge.tokens.aria" aria-describedby="overflow-tokens-val">
       <span class="overflow-item-label"><span class="token-fire-dot"></span><span data-i18n="overflow.tokens">Token 用量一览</span></span>
       <span id="overflow-tokens-val" class="overflow-item-val">--</span>
     </button>
@@ -2219,6 +2219,8 @@
             <div id="cli-unlock-meta" class="ctx-client-lang-note">—</div>
             <div class="ctx-settings-card-actions">
               <button id="btn-cli-unlock-apply" class="unlock-btn unlock-btn-primary" type="button" data-i18n="settings.cliUnlock.applyBtn">一键应用 agy CLI 地区解锁</button>
+              <button id="btn-windows-cli-docs" class="unlock-btn unlock-btn-primary" type="button" hidden>CLI</button>
+              <button id="btn-windows-extension-docs" class="unlock-btn unlock-btn-secondary" type="button" hidden>VS Code</button>
               <button id="btn-cli-unlock-refresh" class="unlock-btn unlock-btn-secondary" type="button" data-i18n="models.btn.refreshStatus">刷新状态</button>
             </div>
             <div id="cli-unlock-result" class="unlock-result-box" style="display:none;">
@@ -3218,6 +3220,7 @@
     'sleepBlocker.keepDisplayAwakeSub': { 'zh-CN': '默认关闭（允许自动熄屏，仅防系统休眠）；开启后恢复官方常亮模式', 'zh-TW': '預設關閉（允許自動熄屏，僅防系統休眠）；開啟後恢復官方常亮模式', en: 'Off by default (allows display sleep, prevents system sleep); turn on to restore display-awake mode' },
     'sleepBlocker.badgeAllowSleep': { 'zh-CN': '允许熄屏', 'zh-TW': '允許熄屏', en: 'Allow display sleep' },
     'sleepBlocker.badgeKeepAwake': { 'zh-CN': '保持常亮', 'zh-TW': '保持常亮', en: 'Keep display awake' },
+    'sleepBlocker.statusUnknown': { 'zh-CN': 'Windows 暂时无法确认防休眠是否生效。', 'zh-TW': 'Windows 暫時無法確認防止休眠是否生效。', en: 'Windows could not confirm whether sleep prevention is active.' },
     'sleepBlocker.statusActiveAllow': { 'zh-CN': '当前生效：原生防休眠已开启，正在以「允许熄屏」模式运行（prevent-app-suspension）。', 'zh-TW': '目前生效：原生防休眠已開啟，正以「允許熄屏」模式運行（prevent-app-suspension）。', en: 'Active: Native Keep computer awake is ON, running in allow-display-sleep mode (prevent-app-suspension).' },
     'sleepBlocker.statusActiveKeep': { 'zh-CN': '当前生效：原生防休眠已开启，正在以「保持常亮」模式运行（prevent-display-sleep）。', 'zh-TW': '目前生效：原生防休眠已開啟，正以「保持常亮」模式運行（prevent-display-sleep）。', en: 'Active: Native Keep computer awake is ON, running in keep-display-awake mode (prevent-display-sleep).' },
     'sleepBlocker.statusNativeOff': { 'zh-CN': '原生「保持电脑处于唤醒状态」当前未开启；开启后将自动按此策略生效。', 'zh-TW': '原生「保持電腦處於喚醒狀態」目前未開啟；開啟後將自動按此策略生效。', en: 'Native "Keep computer awake" is currently off; this policy will apply automatically once enabled.' },
@@ -3521,6 +3524,8 @@
 
       'quota.label': { 'zh-CN': '模型额度', 'zh-TW': '模型額度', en: 'Model quota' },
       'quota.unavailable': { 'zh-CN': '暂无额度数据', 'zh-TW': '暫無額度資料', en: 'Quota unavailable' },
+      'quota.stale': { 'zh-CN': '未同步，显示上次额度', 'zh-TW': '未同步，顯示上次額度', en: 'Not synced · Last known quota' },
+      'quota.syncFailed': { 'zh-CN': '暂时无法同步额度', 'zh-TW': '暫時無法同步額度', en: 'Quota sync unavailable' },
       'quota.windowUsed': { 'zh-CN': '{window}已用 {percent}%', 'zh-TW': '{window}已用 {percent}%', en: '{window} · {percent}% used' },
       'quota.window.5h': { 'zh-CN': '5 小时', 'zh-TW': '5 小時', en: '5h' },
       'quota.window.daily': { 'zh-CN': '每日', 'zh-TW': '每日', en: 'Daily' },
@@ -3593,6 +3598,11 @@
       'accounts.title': { 'zh-CN': '账号冷切换', 'zh-TW': '帳號冷切換', en: 'Cold Account Switcher' },
       'accounts.loginPill': { 'zh-CN': '切换已保存账号', 'zh-TW': '切換已儲存帳號', en: 'Switch saved account' },
       'accounts.settingsTitle': { 'zh-CN': '👤 多账号冷切换（钥匙串）', 'zh-TW': '👤 多帳號冷切換（鑰匙圈）', en: '👤 Cold Account Switcher (Keychain)' },
+      'accounts.windows.title': { 'zh-CN': '账号状态', 'zh-TW': '帳號狀態', en: 'Account status' },
+      'accounts.windows.readOnly': { 'zh-CN': '只读', 'zh-TW': '唯讀', en: 'Read only' },
+      'accounts.windows.prompt': { 'zh-CN': '刷新以查看当前账号和订阅。', 'zh-TW': '重新整理以查看目前帳號和訂閱。', en: 'Refresh to see the current account and plan.' },
+      'accounts.windows.unknown': { 'zh-CN': '暂时无法确认当前账号，请稍后刷新。', 'zh-TW': '暫時無法確認目前帳號，請稍後重新整理。', en: 'Account unavailable. Refresh to try again.' },
+      'accounts.windows.note': { 'zh-CN': '仅显示当前会话。Windows 暂不支持保存或切换账号。', 'zh-TW': '僅顯示目前工作階段。Windows 暫不支援儲存或切換帳號。', en: 'Current session only. Saving and switching accounts are unavailable on Windows.' },
       'accounts.settingsDesc': {
         'zh-CN': '仅在 macOS 系统钥匙串内搬运登录快照（零明文落盘），切号时通过外部接力进程全冷停重启以防串号，并保留共享历史对话；添加新账号前自动备份当前账号且不吊销原 Token。',
         'zh-TW': '僅在 macOS 系統鑰匙圈內搬運登入快照（零明文落盤），切號時透過外部接力行程全冷停重啟以防串號，並保留共享歷史對話；新增帳號前自動備份目前帳號且不撤銷原 Token。',
@@ -4197,6 +4207,74 @@
       'fileMenu.revealFailed': { 'zh-CN': '在 Finder 中显示失败', 'zh-TW': '在 Finder 中顯示失敗', en: 'Failed to reveal in Finder' },
       'fileMenu.openFailed': { 'zh-CN': '打开文件失败', 'zh-TW': '開啟檔案失敗', en: 'Failed to open file' }
   };
+
+  if (typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform)) {
+    Object.assign(PANEL_I18N, {
+      'qc.changed': { 'zh-CN': "账号或窗口已变化，请刷新额度后重试", 'zh-TW': "帳號或視窗已變更，請重新整理額度後重試", en: "Account or window changed. Refresh quota and try again." },
+      'quota.shortcuts.recordingHint': { 'zh-CN': "按 Ctrl、Alt 或 Win 加另一个键，或按 F1–F12。Esc 取消，Backspace 清空", 'zh-TW': "按 Ctrl、Alt 或 Win 加另一個鍵，或按 F1–F12。Esc 取消，Backspace 清空", en: "Press Ctrl, Alt or Win with another key, or use F1–F12. Esc cancels and Backspace clears." },
+      'quota.shortcuts.errNeedModifier': { 'zh-CN': "请配合 Ctrl、Alt 或 Win 使用，或按 F1–F12，以免影响正常输入", 'zh-TW': "請配合 Ctrl、Alt 或 Win 使用，或按 F1–F12，以免影響正常輸入", en: "Use Ctrl, Alt or Win with another key, or choose F1–F12 to avoid typing conflicts." },
+      'windowTabs.newWindow': { 'zh-CN': "新建本机窗口", 'zh-TW': "新增本機視窗", en: "New local window" },
+      'icon.meta.previewIcns': { 'zh-CN': "{name} · ICNS\n使用最大的 PNG 图层生成多尺寸 Windows 图标", 'zh-TW': "{name} · ICNS\n使用最大的 PNG 圖層產生多尺寸 Windows 圖示", en: "{name} · ICNS\nUse the largest PNG layer for a multi-size Windows icon" },
+      'upgrade.stage.source_check': { 'zh-CN': "核对 Windows 分支和 CI 结果", 'zh-TW': "核對 Windows 分支與 CI 結果", en: "Checking Windows branch and CI results" },
+      'upgrade.stage.source_download': { 'zh-CN': "下载并核对哈基米文件", 'zh-TW': "下載並核對哈基米檔案", en: "Downloading and verifying Hakimi files" },
+      'upgrade.stage.manifest': { 'zh-CN': "检查官方清单", 'zh-TW': "檢查官方清單", en: "Checking the official manifest" },
+      'upgrade.stage.cache': { 'zh-CN': "验证本地底包", 'zh-TW': "驗證本機底包", en: "Verifying cached installer" },
+      'upgrade.stage.download': { 'zh-CN': "下载官方客户端", 'zh-TW': "下載官方用戶端", en: "Downloading the official client" },
+      'upgrade.stage.signature': { 'zh-CN': "校验摘要和数字签名", 'zh-TW': "驗證摘要與數位簽章", en: "Verifying digest and digital signature" },
+      'upgrade.stage.extract': { 'zh-CN': "解包官方客户端", 'zh-TW': "解壓縮官方用戶端", en: "Extracting the official client" },
+      'upgrade.stage.pack': { 'zh-CN': "在独立目录准备新版", 'zh-TW': "在獨立目錄準備新版", en: "Preparing a separate installation" },
+      'upgrade.stage.promote': { 'zh-CN': "保存已验证的缓存", 'zh-TW': "儲存已驗證的快取", en: "Saving the verified cache" },
+      'upgrade.stage.complete': { 'zh-CN': "新版已准备好", 'zh-TW': "新版已準備好", en: "Update prepared" },
+      'upgrade.sync.localDev': { 'zh-CN': "保留当前本地提交。需要替换时，请手动同步 Windows 分支。", 'zh-TW': "保留目前本機提交。如需取代，請手動同步 Windows 分支。", en: "Kept the local commit. Use Sync Windows branch to replace it." },
+      'upgrade.previous.preflight': { 'zh-CN': "上次更新未通过安装校验。", 'zh-TW': "上次更新未通過安裝驗證。", en: "The previous update failed verification." },
+      'upgrade.previous.handshake': { 'zh-CN': "上次更新未收到退出确认。", 'zh-TW': "上次更新未收到結束確認。", en: "No confirmation was received for the last update." },
+      'upgrade.previous.exit_timeout': { 'zh-CN': "上次更新等待退出超时。", 'zh-TW': "上次更新等待結束逾時。", en: "The last update timed out waiting for the app to close." },
+      'upgrade.previous.activate': { 'zh-CN': "上次更新未能切换桌面入口。", 'zh-TW': "上次更新無法切換桌面捷徑。", en: "Could not switch the desktop shortcut." },
+      'upgrade.previous.launch': { 'zh-CN': "新版未能启动。", 'zh-TW': "新版無法啟動。", en: "The new version could not start." },
+      'upgrade.previous.early_exit': { 'zh-CN': "新版启动后异常退出。", 'zh-TW': "新版啟動後意外結束。", en: "The new version exited during startup." },
+      'upgrade.previous.no_window': { 'zh-CN': "新版未显示可响应的窗口。", 'zh-TW': "新版未顯示可回應的視窗。", en: "The new version did not show a responsive window." },
+      'upgrade.previous.switching': { 'zh-CN': "切换尚未确认完成。若持续出现，请运行诊断。", 'zh-TW': "切換尚未確認完成。若持續出現，請執行診斷。", en: "The switch has not been confirmed. Run diagnostics if this persists." },
+      'upgrade.recovery.unchanged': { 'zh-CN': "保留原版本。", 'zh-TW': "保留原版本。", en: "Kept the original version." },
+      'upgrade.recovery.restored': { 'zh-CN': "已重新打开上一版本。", 'zh-TW': "已重新開啟上一版本。", en: "Reopened the previous version." },
+      'upgrade.recovery.close_first': { 'zh-CN': "请正常退出所有窗口，再从桌面打开上一版本。", 'zh-TW': "請正常結束所有視窗，再從桌面開啟上一版本。", en: "Close all windows normally, then open the previous version from the desktop." },
+      'upgrade.recovery.state_changed': { 'zh-CN': "安装记录已改变，请运行诊断。", 'zh-TW': "安裝記錄已變更，請執行診斷。", en: "Installation state changed. Run diagnostics." },
+      'upgrade.recovery.manual': { 'zh-CN': "自动恢复未完成，请运行诊断。", 'zh-TW': "自動還原未完成，請執行診斷。", en: "Automatic recovery did not complete. Run diagnostics." },
+      'settings.cliUnlock.title': { 'zh-CN': '⌨️ agy CLI / VS Code', 'zh-TW': '⌨️ agy CLI / VS Code', en: '⌨️ agy CLI / VS Code' },
+      'settings.cliUnlock.desc': { 'zh-CN': '检查默认安装位置。下方按钮可打开官方安装说明。账号与地区限制仍由官方服务决定。', 'zh-TW': '檢查預設安裝位置。下方按鈕可開啟官方安裝說明。帳號與地區限制仍由官方服務決定。', en: 'Checks the default installation folders. Use the buttons for official setup instructions. Service restrictions still apply.' },
+      'windows.products.missing': { 'zh-CN': '未检测到', 'zh-TW': '未偵測到', en: 'Not detected' },
+      'windows.products.found': { 'zh-CN': '已检测到', 'zh-TW': '已偵測到', en: 'Detected' },
+      'fileMenu.revealInFinder': { 'zh-CN': '在文件资源管理器中显示', 'zh-TW': '在檔案總管中顯示', en: 'Show in Explorer' },
+      'fileMenu.finder': { 'zh-CN': '文件资源管理器', 'zh-TW': '檔案總管', en: 'File Explorer' },
+      'fileMenu.revealFailed': { 'zh-CN': '无法在文件资源管理器中显示', 'zh-TW': '無法在檔案總管中顯示', en: 'Unable to reveal in Explorer' },
+      'windowTabs.title': { 'zh-CN': '🗂️ 窗口标签页', 'zh-TW': '🗂️ 視窗分頁', en: '🗂️ Window Tabs' },
+      'windowTabs.desc': { 'zh-CN': '按 Ctrl+Tab 切换窗口，拖出当前标签可拆分窗口。关闭远端标签将断开连接。', 'zh-TW': '按 Ctrl+Tab 切換視窗，拖出目前分頁即可拆分視窗。關閉遠端分頁會中斷連線。', en: 'Switch windows with Ctrl+Tab. Drag out the active tab to detach it. Closing a remote tab disconnects it.' },
+      'windowTabs.statusUnpatched': { 'zh-CN': '当前版本未挂载窗口标签页，请检查应用版本。', 'zh-TW': '目前版本未掛載視窗分頁，請檢查應用程式版本。', en: 'Window tabs are unavailable in this build. Check the application version.' },
+      'windowTabs.close': { 'zh-CN': '关闭窗口', 'zh-TW': '關閉視窗', en: 'Close window' },
+      'network.desc': { 'zh-CN': '为客户端和后台模型服务设置代理。保存并重启后生效，后续从桌面打开时自动沿用。', 'zh-TW': '為用戶端和背景模型服務設定代理伺服器。儲存後重新啟動即可生效。', en: 'Set the proxy for the app and local model service. Save and restart to apply it on future launches.' },
+      'sleepBlocker.statusUnpatched': { 'zh-CN': '未找到防休眠模块，请检查应用版本。', 'zh-TW': '未找到防休眠模組，請檢查應用程式版本。', en: 'Sleep control is unavailable in this build.' },
+      'client.restart.triggered': { 'zh-CN': '已请求重启。若未自动启动，请从桌面重新打开哈基米。', 'zh-TW': '已要求重新啟動。若未自動啟動，請從桌面重新開啟哈基米。', en: 'Restart requested. If necessary, use the Hakimi desktop shortcut to reopen.' },
+      'client.restart.manualNote': { 'zh-CN': '请完全退出哈基米后从桌面重新打开，再刷新状态。', 'zh-TW': '請完全結束哈基米後從桌面重新開啟，再重新整理狀態。', en: 'Quit Hakimi, reopen it from the desktop and refresh the status.' },
+      'codeRun.menuTerminalDesc': { 'zh-CN': '适合交互输入或会重启客户端的脚本', 'zh-TW': '適合互動輸入或會重新啟動用戶端的指令碼', en: 'For interactive commands and scripts that restart the client' },
+      'versionSync.mismatch': { 'zh-CN': '官方客户端已更新至 v{officialVer}，当前哈基米基于 v{hakimiVer}。请在配置页检查更新。', 'zh-TW': '官方用戶端已更新至 v{officialVer}，目前哈基米基於 v{hakimiVer}。請在設定頁檢查更新。', en: 'The official app is on v{officialVer}. Hakimi is on v{hakimiVer}. Check for updates in Settings.' },
+      'mod.zh.descNeedInject': { 'zh-CN': '已开启简体中文，但缺少汉化资源。请重新构建 Windows 版本。', 'zh-TW': '已開啟簡體中文，但缺少漢化資源。請重新建置 Windows 版本。', en: 'Chinese is enabled but its resources are missing. Rebuild the Windows version.' },
+      'icon.card.desc': { 'zh-CN': '选择或拖入 PNG、JPEG、WebP、HEIC 或 ICNS 等本地图标，预览后应用到窗口和桌面快捷方式。部分格式需要系统解码器。', 'zh-TW': '選取或拖入 PNG、JPEG、WebP、HEIC 或 ICNS 等本機圖示，預覽後套用到視窗和桌面捷徑。部分格式需要系統解碼器。', en: 'Pick or drop a local image such as PNG, JPEG, WebP, HEIC or ICNS to preview it on windows and the desktop shortcut. Some formats require a system codec.' },
+      'icon.maskLabel': { 'zh-CN': '添加圆角和留白', 'zh-TW': '加入圓角和留白', en: 'Add rounded corners and padding' },
+      'icon.btn.apply': { 'zh-CN': '应用图标', 'zh-TW': '套用圖示', en: 'Apply icon' },
+      'icon.modal.applyTitle': { 'zh-CN': '替换图标', 'zh-TW': '替換圖示', en: 'Replace icon' },
+      'icon.modal.applyBody': { 'zh-CN': '更新窗口和桌面快捷方式图标？', 'zh-TW': '更新視窗和桌面捷徑圖示？', en: 'Change the window and shortcut icon?' },
+      'icon.modal.restoreTitle': { 'zh-CN': '恢复默认图标', 'zh-TW': '還原預設圖示', en: 'Restore default icon' },
+      'icon.modal.restoreBody': { 'zh-CN': '恢复窗口和桌面快捷方式图标？', 'zh-TW': '還原視窗和桌面捷徑圖示？', en: 'Restore the window and shortcut icon?' },
+      'icon.modal.staging': { 'zh-CN': '正在更新图标…', 'zh-TW': '正在更新圖示…', en: 'Updating icon…' },
+      'icon.meta.previewMasked': { 'zh-CN': '{name} · {w}×{h} · 圆角留白', 'zh-TW': '{name} · {w}×{h} · 圓角留白', en: '{name} · {w}×{h} · Rounded with padding' },
+      'icon.badge.unsupported': { 'zh-CN': '未找到受管快捷方式', 'zh-TW': '未找到受管理的捷徑', en: 'Managed shortcut not found' },
+      'upgrade.badge.unsupported': { 'zh-CN': '非受管安装', 'zh-TW': '非受管理的安裝', en: 'Unmanaged installation' },
+      'upgrade.card.desc': { 'zh-CN': '检查官方客户端和哈基米 Windows 分支。新版会在独立目录准备，确认后退出并切换。', 'zh-TW': '檢查官方用戶端和哈基米 Windows 分支。新版會在獨立目錄準備，確認後結束並切換。', en: 'Checks the official client and Hakimi Windows branch. Builds are staged separately and activated after confirmation.' },
+      'upgrade.btn.forceMain': { 'zh-CN': '同步 Windows 分支', 'zh-TW': '同步 Windows 分支', en: 'Sync Windows branch' },
+      'upgrade.meta.localDevNote': { 'zh-CN': '本地版本有尚未推送的更改，不会自动降级。', 'zh-TW': '本機版本有尚未推送的變更，不會自動降級。', en: 'Local changes detected. Automatic downgrade is disabled.' },
+      'upgrade.diag.body': { 'zh-CN': '失败阶段 {stage}，原因 {err}。测试提交 {commit}。', 'zh-TW': '失敗階段 {stage}，原因 {err}。測試提交 {commit}。', en: 'Stage {stage}. Reason {err}. Build {commit}.' },
+      'upgrade.modal.body': { 'zh-CN': '{summary}\n\n确认后将退出客户端并切换到独立的新版本，保留上一版本供回滚。', 'zh-TW': '{summary}\n\n確認後將結束用戶端並切換到獨立的新版本，保留上一版本供還原。', en: '{summary}\n\nQuit the client and activate the staged version? The previous version will be retained for rollback.' },
+    });
+  }
 
   function t(key, vars = null) {
     const entry = PANEL_I18N[key];
@@ -7296,6 +7374,11 @@
     return /^F([1-9]|1[0-2])$/.test(String(token || ''));
   }
 
+  function reservedModelShortcut(combo) {
+    return combo === 'Meta+KeyQ' || (combo === 'Alt+F4' &&
+      typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform));
+  }
+
   function normalizeShortcutCombo(raw) {
     if (typeof raw !== 'string') return '';
     const parts = raw.split('+').map(s => s.trim()).filter(Boolean);
@@ -7324,8 +7407,13 @@
     if (hasShift) out.push('Shift');
     out.push(keyToken);
     const combo = out.join('+');
-    if (combo === 'Meta+KeyQ') return '';
+    if (reservedModelShortcut(combo)) return '';
     return combo;
+  }
+
+  function windowsTextComposition(e) {
+    return typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform) &&
+      (e?.isComposing || e?.keyCode === 229 || e?.key === 'Process' || e?.getModifierState?.('AltGraph'));
   }
 
   function eventToShortcutCombo(e) {
@@ -7362,7 +7450,7 @@
     if (hasShift) parts.push('Shift');
     parts.push(token);
     const combo = parts.join('+');
-    if (combo === 'Meta+KeyQ') {
+    if (reservedModelShortcut(combo)) {
       return { combo: '', valid: false, reason: 'reserved' };
     }
     return { combo, valid: true, reason: '' };
@@ -7646,7 +7734,9 @@
       border-radius:999px;background:var(--ag-quota-bg);cursor:pointer;
       transition:transform .15s ease,border-color .15s ease,background-color .15s ease;
     }
-    #model-quota-dot[hidden]{display:none!important}
+    #model-quota-dot[hidden],#model-quota-sync[hidden]{display:none!important}
+    #model-quota-sync{font-size:11px;line-height:1.35;color:var(--ag-quota-warn);overflow-wrap:anywhere}
+    :host([data-unsynced]) #model-quota-dot{border:1px dashed var(--ag-quota-warn)}
     :host([data-dock="fixed"]) #model-quota-dot{
       background:var(--ag-quota-fixed-bg);
       backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
@@ -7743,6 +7833,7 @@
         </span>
       </div>
     </div>
+    <div id="model-quota-sync" hidden role="status" aria-live="polite"></div>
     <span id="model-quota-description" class="sr-only" data-i18n="quota.label">模型额度用量</span>
     <div id="model-quota-row-primary" class="quota-row" data-state="normal">
       <div class="quota-row-meta">
@@ -7984,6 +8075,7 @@
   const msEl = id => shortcutsShadow.getElementById(id);
   const qDom = {
     card: qEl('model-quota'),
+    sync: qEl('model-quota-sync'),
     dotBtn: qEl('model-quota-dot'),
     dotOuterRing: qEl('model-quota-dot-outer-ring'),
     dotInnerTrack: qEl('model-quota-dot-inner-track'),
@@ -8047,6 +8139,19 @@
     clearAllBtn: msEl('ms-btn-clear-all'),
     toast: msEl('model-switch-toast')
   };
+  const windowsShortcuts = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
+  if (windowsShortcuts && msDom.popover && msDom.statusNote) {
+    // Keep recording instructions and reassignment warnings outside the
+    // scrolling list on a short or scaled Windows display.
+    const footer = msDom.footerHint?.parentElement;
+    if (footer?.parentElement === msDom.popover) {
+      msDom.popover.insertBefore(msDom.statusNote,footer);
+      msDom.statusNote.style.margin = '0 11px 7px';
+      msDom.statusNote.style.flexShrink = '0';
+    }
+    msDom.statusNote.setAttribute('role','status');
+    msDom.statusNote.setAttribute('aria-live','polite');
+  }
 
   function qSetText(node, text) {
     if (node && node.textContent !== text) node.textContent = text;
@@ -8620,6 +8725,11 @@
           left = Math.max(10, Math.min(vw - popWidth - 10, Math.round(rect.left)));
           bottom = Math.max(12, Math.round(vh - rect.top + 8));
         }
+        if (windowsShortcuts) {
+          if (vh - bottom < 252) bottom = 12;
+          msDom.popover.style.boxSizing = 'border-box';
+          msDom.popover.style.maxHeight = Math.max(0,Math.min(460,vh - bottom - 12)) + 'px';
+        }
         msDom.popover.style.left = `${Math.round(left)}px`;
         msDom.popover.style.bottom = `${Math.max(10, Math.min(vh - 140, bottom))}px`;
       } else {
@@ -8672,7 +8782,7 @@
   }
 
   function onModelShortcutsKeydown(e) {
-    if (state.disposed || !e) return;
+    if (state.disposed || !e || windowsTextComposition(e)) return;
     if (shortcutRecordingTarget) {
       e.preventDefault?.();
       e.stopPropagation?.();
@@ -9187,6 +9297,7 @@
       configuredShortcutCount,
       shortcutsPopoverOpen ? 'pop1' : 'pop0',
       state.quotaSynced ? '1' : '0',
+      state.windowsHistoryUnavailable ? 'stale' : '',
       show5hQuota ? '5h1' : '5h0',
       quotaDisplayMode,
       effectiveMinimized ? 'min1' : 'min0',
@@ -9253,7 +9364,7 @@
     const has5hToggle = Boolean(secondary5hBucket);
     const show5h = Boolean(secondary5hBucket && show5hQuota);
 
-    if (!hasPrimary && !state.quotaSynced) {
+    if (!hasPrimary && !state.quotaSynced && !state.windowsHistoryUnavailable) {
       quotaHost.hidden = true;
       if (shortcutsPopoverOpen) closeModelShortcutsPopover();
       if (typeof syncQuotaCardAccountsButton === 'function') syncQuotaCardAccountsButton();
@@ -9286,6 +9397,13 @@
     if (effectiveMinimized && typeof closeAccountsPopover === 'function') closeAccountsPopover();
     if (typeof syncQuotaCardAccountsButton === 'function') syncQuotaCardAccountsButton();
     qSetText(qDom.label, model);
+    const syncNotice = state.windowsHistoryUnavailable
+      ? t(hasPrimary ? 'quota.stale' : 'quota.syncFailed') : '';
+    qSetText(qDom.sync, syncNotice);
+    qSetHidden(qDom.sync, !syncNotice);
+    qSetAttr(quotaHost, 'data-unsynced', syncNotice ? 'true' : null);
+    qSetAttr(qDom.primary.progress, 'aria-describedby', 'model-quota-amount' + (syncNotice ? ' model-quota-sync' : ''));
+    qSetAttr(qDom.fiveHour.progress, 'aria-describedby', 'model-quota-5h-amount' + (syncNotice ? ' model-quota-sync' : ''));
 
     // 快捷切换设置按钮与已配置指示点
     if (qDom.shortcutsBtn) {
@@ -9397,7 +9515,7 @@
       ? `${model} (${switcherInfo.effortLabel})`
       : (selected.rawText || model);
     const tooltipParts = [
-      modelDispForTip,
+      modelDispForTip, syncNotice,
       hasPrimary ? formatQuotaTooltipEntry(primaryBucket, primaryPercent) : t('quota.unavailable')
     ];
     if (secondary5hBucket) tooltipParts.push(formatQuotaTooltipEntry(secondary5hBucket, percent5h));
@@ -9406,7 +9524,7 @@
     if (qDom.dotBtn) {
       const dotTip = `${tooltip} · ${t('quota.expand')}`;
       if (qDom.dotBtn.title !== dotTip) qDom.dotBtn.title = dotTip;
-      qSetAttr(qDom.dotBtn, 'aria-label', t('quota.expand'));
+      qSetAttr(qDom.dotBtn, 'aria-label', syncNotice ? dotTip : t('quota.expand'));
     }
 
     if (shortcutsPopoverOpen) {
@@ -9665,6 +9783,8 @@
   async function copyQuotaCycleReport() {
     const text = buildQuotaCycleCopyText(currentQuotaCycleSummary);
     if (!text) return false;
+    const action = captureQcAction();
+    if (!action.valid()) return false;
     lastCopiedQuotaCycleReport = text;
     let copied = false;
     try {
@@ -9673,6 +9793,7 @@
         copied = true;
       }
     } catch {}
+    if (!action.valid()) return false;
     if (!copied && typeof document !== 'undefined' && typeof document.execCommand === 'function') {
       try {
         const ta = document.createElement('textarea');
@@ -9761,6 +9882,67 @@
     }
   }
 
+  // The Windows IPC handler independently checks the current live account.
+  // Keep one UI context across save + calibrate and reject a late result
+  // even when the user has switched away and back to the original account.
+  const windowsCycle = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
+  let qcBinding = null;
+  function qcEmail(summary) {
+    return String(summary?.accountEmail || '').trim().toLowerCase();
+  }
+  function resetWindowsCycleBinding() {
+    if (!windowsCycle) return;
+    qcBinding = null;
+    currentQuotaCycleSummary = null;
+    ANTIGRAVITY_TOKEN_DATA.quotaCycleSummary = null;
+    qcConfigDrawerOpen = false;
+    qcConfigHydratedSig = '';
+    lastCopiedQuotaCycleReport = '';
+    clearQcResetConfirm();
+    showQcFeedback('');
+    if (qcCopyBtnTimer) { clearTimeout(qcCopyBtnTimer); qcCopyBtnTimer = null; }
+    if (qcBtnCopy) qcBtnCopy.textContent = t('qc.btn.copy');
+    if (qcCardEl) qcCardEl.hidden = true;
+    if (qcConfigDrawerEl) qcConfigDrawerEl.hidden = true;
+    qcBtnConfig?.setAttribute('aria-expanded','false');
+    qcCfgGroupsEl?.replaceChildren();
+    qcGroupsEl?.replaceChildren();
+    for (const input of [qcInputWIn,qcInputWOut,qcInputWCache]) if (input) input.value = '';
+  }
+  function acceptWindowsCycleSummary(payload) {
+    const summary = payload.quotaCycleSummary;
+    if (!windowsCycle) return summary;
+    const host = getRemoteSshMeta()?.hostId ?? null;
+    const email = qcEmail(summary);
+    const explicit = Object.hasOwn(payload,'planStatus') || Object.hasOwn(payload,'rawPlanStatus');
+    if (qcBinding && (payload.isAccountSwitched || payload.forceReset ||
+        host !== qcBinding.host || state.windowsPlanEmail !== qcBinding.email)) {
+      resetWindowsCycleBinding();
+    }
+    // A summary without a plan can refresh an existing binding. It must never
+    // establish ownership, invalidate another account's form or revive a logout.
+    if (!explicit && (!qcBinding || !email || email !== qcBinding.email)) return undefined;
+    if (summary === undefined) return undefined;
+    if (!summary?.ready || summary.supported === false || !email ||
+        email !== state.windowsPlanEmail || host !== (state.windowsHost ?? null)) {
+      if (qcBinding) resetWindowsCycleBinding();
+      return null;
+    }
+    if (!qcBinding) qcBinding = {host,email};
+    return summary;
+  }
+  function captureQcAction() {
+    const binding = qcBinding;
+    const accountEmail = currentQuotaCycleSummary?.accountEmail || undefined;
+    return {
+      accountEmail,
+      valid: summary => !windowsCycle || Boolean(binding && binding === qcBinding && !state.disposed &&
+        binding.host === (getRemoteSshMeta()?.hostId ?? null) &&
+        binding.email === qcEmail(currentQuotaCycleSummary) && (!summary || qcEmail(summary) === binding.email)),
+      stale: () => ({ok:false,error:t('qc.changed')})
+    };
+  }
+
   function applyUpdatedQuotaCycleSummary(nextSummary) {
     if (!nextSummary || typeof nextSummary !== 'object') return;
     currentQuotaCycleSummary = nextSummary;
@@ -9779,6 +9961,8 @@
       showQcFeedback(t('msg.noHostBridge'), 'warn');
       return { ok: false, error: t('msg.noHostBridge') };
     }
+    const action = captureQcAction();
+    if (!action.valid()) return action.stale();
     const weights = {
       input: Number(qcInputWIn?.value),
       output: Number(qcInputWOut?.value),
@@ -9808,10 +9992,11 @@
     }
     try {
       let lastRes = await saveApi({
-        accountEmail: currentQuotaCycleSummary?.accountEmail || undefined,
+        accountEmail: action.accountEmail,
         weights,
         groups
       });
+      if (!action.valid(lastRes?.summary)) return action.stale();
       if (!lastRes?.ok) {
         showQcFeedback(lastRes?.error || t('msg.unknownErr'), 'warn');
         return lastRes || { ok: false };
@@ -9819,10 +10004,11 @@
       if (pendingActualCalibrations.length && typeof calApi === 'function') {
         for (const item of pendingActualCalibrations) {
           const calRes = await calApi({
-            accountEmail: currentQuotaCycleSummary?.accountEmail || undefined,
+            accountEmail: action.accountEmail,
             groupKey: item.groupKey,
             actualPct: item.actualPct
           });
+          if (!action.valid(calRes?.summary)) return action.stale();
           if (!calRes?.ok) {
             if (lastRes.summary) applyUpdatedQuotaCycleSummary(lastRes.summary);
             showQcFeedback(calRes?.error || t('msg.unknownErr'), 'warn', 4200);
@@ -9835,6 +10021,7 @@
       showQcFeedback(t('qc.cfg.saved'), 'ok');
       return lastRes;
     } catch (err) {
+      if (!action.valid()) return action.stale();
       showQcFeedback(err?.message || t('msg.unknownErr'), 'warn');
       return { ok: false, error: err?.message };
     }
@@ -9846,11 +10033,14 @@
       showQcFeedback(t('msg.noHostBridge'), 'warn');
       return { ok: false, error: t('msg.noHostBridge') };
     }
+    const action = captureQcAction();
+    if (!action.valid()) return action.stale();
     try {
       const res = await apiFn({
-        accountEmail: currentQuotaCycleSummary?.accountEmail || undefined,
+        accountEmail: action.accountEmail,
         groupKey: groupKey || null
       });
+      if (!action.valid(res?.summary)) return action.stale();
       clearQcResetConfirm();
       if (!res?.ok) {
         showQcFeedback(res?.error || t('msg.unknownErr'), 'warn');
@@ -9860,6 +10050,7 @@
       showQcFeedback(t('qc.cfg.resetDone'), 'ok');
       return res;
     } catch (err) {
+      if (!action.valid()) return action.stale();
       clearQcResetConfirm();
       showQcFeedback(err?.message || t('msg.unknownErr'), 'warn');
       return { ok: false, error: err?.message };
@@ -9872,12 +10063,16 @@
       showQcFeedback(t('msg.noHostBridge'), 'warn');
       return { ok: false, error: t('msg.noHostBridge') };
     }
+    const action = captureQcAction();
+    if (!action.valid()) return action.stale();
     try {
       const res = await apiFn({
-        accountEmail: currentQuotaCycleSummary?.accountEmail || undefined,
+        accountEmail: action.accountEmail,
         groupKey,
-        ...(extra && typeof extra === 'object' ? extra : {})
+        ...(extra && typeof extra === 'object' ? extra : {}),
+        ...(windowsCycle ? {accountEmail:action.accountEmail} : {})
       });
+      if (!action.valid(res?.summary)) return action.stale();
       if (!res?.ok) {
         showQcFeedback(res?.error || t('msg.unknownErr'), 'warn', 4200);
         return res || { ok: false };
@@ -9886,6 +10081,7 @@
       showQcFeedback(extra?.clearReference ? t('qc.cfg.cleared') : t('qc.cfg.calibrated'), 'ok', 3600);
       return res;
     } catch (err) {
+      if (!action.valid()) return action.stale();
       showQcFeedback(err?.message || t('msg.unknownErr'), 'warn');
       return { ok: false, error: err?.message };
     }
@@ -10155,6 +10351,7 @@
   }
 
   function disposeQuotaCycle() {
+    qcBinding = null;
     if (qcFeedbackTimer) { clearTimeout(qcFeedbackTimer); qcFeedbackTimer = null; }
     if (qcCopyBtnTimer) { clearTimeout(qcCopyBtnTimer); qcCopyBtnTimer = null; }
     if (qcResetConfirmTimer) { clearTimeout(qcResetConfirmTimer); qcResetConfirmTimer = null; }
@@ -10521,8 +10718,63 @@
   } catch {}
   if (accDom.autoAgyChk) accDom.autoAgyChk.checked = accountsAutoManageAgy;
 
+  const windowsAccountWindow = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
+  let accountReadSequence = 0;
+  function canReadWindowsAccount() {
+    return windowsAccountWindow && accountsState?.statusOnly === true &&
+      typeof window.contextMeterAPI?.getAccountsStatus === 'function';
+  }
+  function windowsAccountText() {
+    const st = accountsState;
+    if (accountsBusy) return t('accounts.loading');
+    if (st?.identity === 'idle') return t('accounts.windows.prompt');
+    if (st?.identity !== 'current' || st.remoteHostId !== (getRemoteSshMeta()?.hostId ?? null)) {
+      return t('accounts.windows.unknown');
+    }
+    return st.activeEmail;
+  }
+  function invalidateWindowsAccount(identity = 'idle') {
+    if (!canReadWindowsAccount()) return;
+    accountReadSequence++;
+    accountsBusy = false;
+    accountsState = {ok:true,supported:false,statusOnly:true,identity,profiles:[]};
+    renderAccountsUI();
+  }
+  async function refreshWindowsAccount(readLiveStatus) {
+    const api = window.contextMeterAPI;
+    if (typeof api?.getAccountsStatus !== 'function') return null;
+    if (!readLiveStatus && canReadWindowsAccount()) {
+      renderAccountsUI();
+      return accountsState;
+    }
+    const seq = ++accountReadSequence;
+    const host = getRemoteSshMeta()?.hostId ?? null;
+    const epoch = state.windowsHistoryEpoch;
+    accountsBusy = readLiveStatus;
+    if (canReadWindowsAccount()) renderAccountsUI();
+    let res;
+    try { res = await api.getAccountsStatus({readLiveStatus}); } catch {}
+    if (seq !== accountReadSequence || state.disposed) return null;
+    accountsBusy = false;
+    if (readLiveStatus && (host !== (getRemoteSshMeta()?.hostId ?? null) || epoch !== state.windowsHistoryEpoch)) {
+      invalidateWindowsAccount();
+      return null;
+    }
+    const available = res?.statusOnly === true || canReadWindowsAccount();
+    const current = readLiveStatus && res?.ok === true && res.statusOnly === true && res.identity === 'current' &&
+      res.remoteHostId === host && res.scope === (host === null ? 'local' : 'ssh') &&
+      typeof res.activeEmail === 'string' && res.activeEmail.trim();
+    accountsState = {ok:available,supported:false,statusOnly:available,profiles:[],
+      identity:current ? 'current' : readLiveStatus ? 'unknown' : 'idle',
+      activeEmail:current ? res.activeEmail : '',remoteHostId:host,
+      activeTierName:current && typeof res.activeTierName === 'string' ? res.activeTierName : ''};
+    renderAccountsUI();
+    return accountsState;
+  }
+
   function getAccountRemoteMeta() {
     const winMeta = typeof getRemoteSshMeta === 'function' ? getRemoteSshMeta() : null;
+    if (windowsAccountWindow) return winMeta || null;
     if (winMeta) {
       return {
         hostId: String(accountsState?.remoteHostId || winMeta.hostId || ''),
@@ -10539,6 +10791,7 @@
   }
 
   function isAccountSwitcherAvailable() {
+    if (windowsAccountWindow) return false;
     if (accountsState && accountsState.supported === false) return false;
     return Boolean(typeof window !== 'undefined' && window.contextMeterAPI?.getAccountsStatus);
   }
@@ -10555,6 +10808,7 @@
   }
 
   async function invokeAccountsApi(action, payload = {}) {
+    if (windowsAccountWindow) return {ok:false,supported:false,error:t('accounts.windows.note')};
     const api = typeof window !== 'undefined' ? window.contextMeterAPI : null;
     if (!api) return { ok: false, supported: false, error: t('accounts.err.noBridge'), unavailable: true };
     const hint = getLiveAccountIdentityHint();
@@ -10697,7 +10951,7 @@
   function renderAccountsSettingsCard() {
     const card = el('accounts-settings-card');
     if (!card) return;
-    const available = isAccountSwitcherAvailable();
+    const available = canReadWindowsAccount() || isAccountSwitcherAvailable();
     card.hidden = !available;
     if (!available) return;
 
@@ -10720,6 +10974,29 @@
     const addGoBtn = el('btn-accounts-settings-add-go');
     const statusBox = el('accounts-settings-result');
     const statusText = el('accounts-settings-result-text');
+
+    if (canReadWindowsAccount()) {
+      const title = t('accounts.windows.title') + (isRemote ? ' · '+remoteLabel : '');
+      if (titleEl) titleEl.textContent = title;
+      if (descEl) descEl.textContent = t('accounts.windows.note');
+      if (badge) {
+        badge.textContent = t('accounts.windows.readOnly');
+        badge.className = 'key-pill pill-muted';
+      }
+      if (summaryEl) {
+        const email = windowsAccountText();
+        const tier = !accountsBusy && email === accountsState.activeEmail && accountsState.activeTierName;
+        summaryEl.textContent = tier ? email+' · '+tier : email;
+        summaryEl.setAttribute('aria-live','polite');
+      }
+      for (const control of [agyToggleWrap,saveBtn,addBtn,addConfirmBox,listEl]) {
+        if (control) control.hidden = true;
+      }
+      if (statusBox) statusBox.style.display = 'none';
+      const refresh = el('btn-accounts-settings-refresh');
+      if (refresh) refresh.disabled = accountsBusy;
+      return;
+    }
 
     if (titleEl) {
       titleEl.textContent = isRemote
@@ -10900,7 +11177,7 @@
   function syncQuotaCardAccountsButton() {
     syncLoginPageFallbackPill();
     if (typeof qDom === 'undefined' || !qDom?.accountsBtn) return;
-    const available = isAccountSwitcherAvailable();
+    const available = canReadWindowsAccount() || isAccountSwitcherAvailable();
     qDom.accountsBtn.hidden = !available;
     if (!available) return;
     const remoteMeta = getAccountRemoteMeta();
@@ -10912,7 +11189,9 @@
       ? (accountsState.hasActiveToken ? (accountsState.activeEmail || hint.currentEmail || '') : '')
       : (hint.currentEmail || '');
     let tip;
-    if (isRemote) {
+    if (canReadWindowsAccount()) {
+      tip = t('accounts.windows.title') + (isRemote ? ' · '+remoteLabel : '');
+    } else if (isRemote) {
       tip = count > 0
         ? t('accounts.ssh.btnTitleCount', { host: remoteLabel, email: email || t('accounts.ssh.notSignedIn'), n: count })
         : t('accounts.ssh.btnTitle', { host: remoteLabel });
@@ -10933,6 +11212,37 @@
     const isRemote = Boolean(remoteMeta);
     const remoteLabel = remoteMeta?.label || 'SSH';
     const st = accountsState;
+    if (canReadWindowsAccount()) {
+      const title = t('accounts.windows.title');
+      const email = windowsAccountText();
+      const tier = !accountsBusy && email === st.activeEmail && st.activeTierName;
+      accDom.popover.setAttribute('aria-label',title);
+      if (accDom.title) accDom.title.textContent = title;
+      if (accDom.hostPill) {
+        accDom.hostPill.hidden = !isRemote;
+        accDom.hostPill.textContent = isRemote ? remoteLabel : '';
+      }
+      if (accDom.currentLabel) accDom.currentLabel.textContent = t('accounts.currentLabel');
+      if (accDom.currentEmail) {
+        accDom.currentEmail.textContent = email;
+        accDom.currentEmail.setAttribute('aria-live','polite');
+      }
+      if (accDom.currentTier) {
+        accDom.currentTier.textContent = tier || '';
+        accDom.currentTier.hidden = !tier;
+      }
+      if (accDom.refreshBtn) {
+        accDom.refreshBtn.disabled = accountsBusy;
+        accDom.refreshBtn.setAttribute('title',t('models.btn.refreshStatus'));
+        accDom.refreshBtn.setAttribute('aria-label',t('models.btn.refreshStatus'));
+      }
+      if (accDom.footerNote) accDom.footerNote.textContent = t('accounts.windows.note');
+      for (const control of [accDom.currentPill,accDom.agyWarn,accDom.saveCurrentBtn,accDom.addBtn,
+        accDom.savedHeading,accDom.savedCount,accDom.list,accDom.switchConfirm,accDom.addConfirm,accDom.statusBox]) {
+        if (control) control.hidden = true;
+      }
+      return;
+    }
     const profiles = Array.isArray(st?.profiles) ? st.profiles : [];
     const hint = getLiveAccountIdentityHint();
     const activeEmail = st
@@ -11294,7 +11604,7 @@
   }
 
   function openAccountsPopover(anchorEl = null) {
-    if (!isAccountSwitcherAvailable()) return;
+    if (!isAccountSwitcherAvailable() && !canReadWindowsAccount()) return;
     if (typeof closeModelShortcutsPopover === 'function') closeModelShortcutsPopover();
     if (!ensureAccountsHostMounted()) return;
     syncAccountsTheme();
@@ -11315,6 +11625,7 @@
     positionAccountsPopover();
     const hint = getLiveAccountIdentityHint();
     const shouldRefreshLive = Boolean(
+      canReadWindowsAccount() ||
       !hint.currentEmail ||
       !accountsState ||
       accountsState.hasActiveToken === false ||
@@ -11380,6 +11691,7 @@
   }
 
   async function refreshAccountsStatus(opts = {}) {
+    if (windowsAccountWindow) return refreshWindowsAccount(opts.refreshLiveIdentity === true);
     if (!isAccountSwitcherAvailable()) {
       accountsState = { ok: false, supported: false, profiles: [] };
       renderAccountsUI();
@@ -11756,7 +12068,7 @@
     'c', 'h', 'cpp', 'cc', 'cxx', 'hpp', 'cs', 'csharp', 'rb', 'ruby', 'php', 'perl',
     'lua', 'r', 'dart', 'scala', 'elixir', 'erlang', 'haskell', 'zig', 'proto', 'protobuf',
     'dockerfile', 'docker', 'makefile', 'cmake', 'gradle', 'groovy', 'mermaid', 'csv', 'tsv',
-    'powershell', 'ps1', 'pwsh', 'bat', 'cmd', 'dos'
+    'powershell', 'ps1', 'pwsh', 'bat', 'cmd', 'dos', 'batch'
   ]);
   const CODE_RUN_EXCLUDED_SEL = [
     '#ag-context-meter',
@@ -12031,6 +12343,8 @@
 
   function isShellLanguage(lang) {
     const norm = normalizeCodeLangToken(lang);
+    if (typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform) &&
+        ['powershell','ps1','pwsh','bat','cmd','dos','batch'].includes(norm)) return true;
     return Boolean(norm && CODE_RUN_SHELL_LANGS.has(norm));
   }
 
@@ -12377,6 +12691,7 @@
     try {
       const res = await window.contextMeterAPI.runCodeBlock({
         command,
+        language: detectCodeBlockLanguage(record.targetEl, record.wrapperEl),
         cascadeId,
         workspaceUriHint: readWorkspaceUriHintFromLocation(),
         mode
@@ -12688,6 +13003,7 @@
   // 零全局 MutationObserver，仅通过事件委托监听 contextmenu，严格排除网页链接、
   // 代码块、媒体与编辑器，Remote SSH 窗口自动禁用。
   // =========================================================================
+  const fileMenuWindows = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
   const FILE_MENU_ID = 'ag-file-context-menu';
   const FILE_SUBMENU_ID = 'ag-file-open-with-submenu';
   const FILE_TOAST_ID = 'ag-file-action-toast';
@@ -12731,6 +13047,7 @@
 
   const FILE_EXPLICIT_LINK_SEL = '[data-uri^="file://"], a[href^="file://"], [data-file-path], [data-local-path]';
 
+  const FILE_WINDOWS_PATH_RE = /^(?:[a-z]:[\\/]|\\\\|~\\)/i;
   const FILE_ABS_PATH_RE = /^(?:file:\/\/|\/(?:Users|Applications|System|Library|Volumes|opt|var|etc|tmp|private|home|mnt|srv|usr)\/|~\/)/i;
   const FILE_KNOWN_BARE_EXT_RE = /^[\p{L}\p{M}\p{N}._-]+\.(?:js|mjs|cjs|ts|tsx|jsx|json|jsonc|md|mdx|sh|zsh|bash|py|go|rs|java|kt|swift|c|h|cc|cpp|hpp|css|scss|sass|less|html|htm|xml|svg|yml|yaml|toml|ini|conf|cfg|txt|sql|graphql|proto|plist|icns|png|jpg|jpeg|webp|gif|pdf|csv|tsv|lock|rb|php|lua|dart|gradle|cmake|dockerfile|gitignore|editorconfig)(?:(?::\d+(?::\d+)?(?:-\d+(?::\d+)?)?)|(?:#L?\d+(?:(?:C|:)\d+)?(?:-L?\d+(?:(?:C|:)\d+)?)?))?$/iu;
   const FILE_KNOWN_BARE_NAMES = new Set([
@@ -12819,7 +13136,14 @@
     let column = null;
     const hadFile = /^file:\/\//i.test(text);
     if (hadFile) {
-      text = text.replace(/^file:\/\/(?:localhost|127\.0\.0\.1)?/i, '');
+      if (fileMenuWindows) {
+        try {
+          const url = new URL(text);
+          if (/%(?:2f|5c)/i.test(url.pathname)) return null;
+          const share = url.hostname && !/^(?:localhost|127\.0\.0\.1)$/i.test(url.hostname);
+          text = (share ? '//' + url.hostname : '') + url.pathname + url.hash;
+        } catch { return null; }
+      } else text = text.replace(/^file:\/\/(?:localhost|127\.0\.0\.1)?/i, '');
     }
 
     const hashIdx = text.indexOf('#');
@@ -12832,14 +13156,15 @@
         if (Number.isInteger(ln) && ln > 0) line = ln;
         if (Number.isInteger(cl) && cl > 0) column = cl;
       }
-      text = text.slice(0, hashIdx);
+      if (hadFile || !fileMenuWindows || hm) text = text.slice(0, hashIdx);
     }
 
     const qIdx = text.indexOf('?');
+    if (qIdx >= 0 && fileMenuWindows) return null;
     if (qIdx >= 0) text = text.slice(0, qIdx);
 
     if (hadFile || /%[0-9a-fA-F]{2}/.test(text)) {
-      try { text = decodeURIComponent(text); } catch { text = text.replace(/%20/g, ' '); }
+      try { text = decodeURIComponent(text); } catch { if (fileMenuWindows) return null; text = text.replace(/%20/g, ' '); }
     }
 
     if (line === null) {
@@ -12855,10 +13180,11 @@
       }
     }
 
+    if (fileMenuWindows) text = text.replace(/^\/([a-z]:)/i, '$1').replace(/\\/g, '/');
     const clean = text.replace(/\/+$/, '') || text;
     const parts = clean.split('/').filter(Boolean);
     const displayName = parts.length ? parts[parts.length - 1] : clean;
-    const isRelative = !hadFile && !clean.startsWith('/') && !clean.startsWith('~/') && clean !== '~';
+    const isRelative = !hadFile && !(fileMenuWindows && /^[a-z]:\//i.test(clean)) && !clean.startsWith('/') && !clean.startsWith('~/') && clean !== '~';
     return {
       rawUri: raw,
       cleanPath: text,
@@ -12871,19 +13197,20 @@
 
   function looksLikeAbsoluteLocalPath(raw) {
     const s = String(raw || '').trim();
-    if (!s || s.length > 1024 || /[\r\n\x00]/.test(s)) return false;
-    if (!FILE_ABS_PATH_RE.test(s)) return false;
+    if (!s || s.length > (fileMenuWindows ? 32766 : 1024) || /[\r\n\x00]/.test(s)) return false;
+    if (!FILE_ABS_PATH_RE.test(s) && !(fileMenuWindows && FILE_WINDOWS_PATH_RE.test(s))) return false;
     if (!/^file:\/\//i.test(s) && /(?:\s-[A-Za-z-]|\s[|&;><])/.test(s)) return false;
     return true;
   }
 
   function looksLikeInlineFilePath(raw) {
     const s = String(raw || '').trim();
-    if (!s || s.length < 3 || s.length > 520 || /[\r\n\x00]/.test(s)) return false;
+    if (!s || s.length < 3 || s.length > (fileMenuWindows ? 32766 : 520) || /[\r\n\x00]/.test(s)) return false;
     if (/^(?:https?|mailto|tel|javascript|data|ws|wss|ftp):/i.test(s)) return false;
     if (looksLikeAbsoluteLocalPath(s)) return true;
     // Reject obvious CLI flags, commands, or prose containing spaces for relative paths
-    if (/\s/.test(s)) return false;
+    const relativeWithSpaces = fileMenuWindows && /^(?:\.{1,2}|[\p{L}\p{N}_.-]+)[\\/][\p{L}\p{M}\p{N}._~\/\\ @+-]+\.[a-z0-9]{1,12}(?::\d+(?::\d+)?)?$/iu.test(s);
+    if (/\s/.test(s) && !relativeWithSpaces) return false;
     if (/^[<>|&$!*?`'"();=]/.test(s) || /^--?[A-Za-z]/.test(s)) return false;
     if (FILE_JS_EXPR_FALSE_POSITIVES.has(s.toLowerCase())) return false;
 
@@ -12894,7 +13221,7 @@
     // Relative path containing a directory separator, e.g. src/renderer/main.js or ./build-hakimi.sh
     if (clean.includes('/')) {
       if (clean.includes('//') || clean.startsWith('http:') || clean.startsWith('https:')) return false;
-      if (!/^[\p{L}\p{M}\p{N}._~/@+-]+$/u.test(clean)) return false;
+      if (!relativeWithSpaces && !/^[\p{L}\p{M}\p{N}._~/@+-]+$/u.test(clean)) return false;
       const segs = clean.split('/').filter(Boolean);
       if (segs.length < 2) return false;
       const last = segs[segs.length - 1];
@@ -13138,6 +13465,7 @@
     closeFileContextMenu();
     if (!target) return;
     let copyVal = target.cleanPath || target.rawUri;
+    if (fileMenuWindows) copyVal = copyVal.replace(/\//g, '\\');
     if (target.isRelative && typeof window?.contextMeterAPI?.resolveLocalFile === 'function') {
       try {
         const res = await window.contextMeterAPI.resolveLocalFile(buildFileActionPayload(target));
@@ -15861,15 +16189,16 @@
   function renderPlanDetail(ps) {
     if (!ps) return;
     const sumTxt = el('plan-summary-text');
+    const tier = ps.tierName || (windowsCycle ? '—' : 'Pro');
     if (sumTxt) {
       const modeTxt = ps.status === 'identified'
         ? t('plan.summary.identified')
         : t('plan.summary.unknown');
-      sumTxt.textContent = `${ps.tierName || 'Pro'} · ${modeTxt} · ${t('plan.summary.justNow')}`;
+      sumTxt.textContent = `${tier} · ${modeTxt} · ${t('plan.summary.justNow')}`;
     }
 
     const detName = el('p-det-name');
-    if (detName) detName.textContent = ps.tierName || 'Google AI Pro';
+    if (detName) detName.textContent = windowsCycle ? tier : (ps.tierName || 'Google AI Pro');
     const detAcc = el('p-det-account');
     if (detAcc) detAcc.textContent = ps.email || t('plan.account.unknown');
 
@@ -15882,9 +16211,13 @@
 
     const pPrompt = el('p-det-prompt-credits');
     const pFlow = el('p-det-flow-credits');
+    if (windowsCycle) {
+      if (pPrompt && !ps.promptCredits) (el('p-det-credits') || pPrompt).textContent = '—';
+      if (pFlow && !ps.flowCredits) pFlow.textContent = '—';
+    }
     if (pPrompt && ps.promptCredits) {
       const promptTxt = `Prompt Credits: ${t('plan.credits.avail', { avail: ps.promptCredits.available ?? '—', monthly: ps.promptCredits.monthly ?? '—' })}`;
-      pPrompt.textContent = promptTxt;
+      if (!windowsCycle || !el('p-det-credits')) pPrompt.textContent = promptTxt;
       const pLegacy = el('p-det-credits');
       if (pLegacy) pLegacy.textContent = promptTxt;
     }
@@ -15923,7 +16256,7 @@
     syncTokenSourcePills(valid);
 
     if (ANTIGRAVITY_TOKEN_DATA.rawPayload) {
-      applyTokenHistoryPayload(ANTIGRAVITY_TOKEN_DATA.rawPayload);
+      applyTokenHistoryPayload(ANTIGRAVITY_TOKEN_DATA.rawPayload, {sourceOnly:windowsCycle});
     } else {
       const bySrc = ANTIGRAVITY_TOKEN_DATA.dailyMapBySource || {};
       const srcMap = Object.prototype.hasOwnProperty.call(bySrc, valid)
@@ -17012,8 +17345,14 @@
         sleepBlockerStatusNote.textContent = t('settings.common.reading');
       } else if (sleepBlockerState.patched === false) {
         sleepBlockerStatusNote.textContent = t('sleepBlocker.statusUnpatched');
+      } else if (sleepBlockerState.powerStateUnconfirmed) {
+        sleepBlockerStatusNote.textContent = t('sleepBlocker.statusUnknown');
       } else if (sleepBlockerState.nativeKeepAwakeActive) {
-        sleepBlockerStatusNote.textContent = keepDisplayAwake
+        // The switch shows the saved choice. The note describes the actual
+        // Electron request, including a previous mode still being released.
+        const displayActive = sleepBlockerState.activeBlockerType
+          ? sleepBlockerState.activeBlockerType === 'prevent-display-sleep' : keepDisplayAwake;
+        sleepBlockerStatusNote.textContent = displayActive
           ? t('sleepBlocker.statusActiveKeep')
           : t('sleepBlocker.statusActiveAllow');
       } else {
@@ -17043,6 +17382,7 @@
         mode: res.data.mode || (res.data.keepDisplayAwake ? 'prevent-display-sleep' : 'prevent-app-suspension'),
         nativeKeepAwakeActive: res.data.nativeKeepAwakeActive === true,
         activeBlockerType: res.data.activeBlockerType || null,
+        powerStateUnconfirmed: res.data.powerStateUnconfirmed === true,
         patched: res.data.patched !== false,
       };
       sleepBlockerLoaded = true;
@@ -17074,6 +17414,7 @@
         mode: res.data.mode || (res.data.keepDisplayAwake ? 'prevent-display-sleep' : 'prevent-app-suspension'),
         nativeKeepAwakeActive: res.data.nativeKeepAwakeActive === true,
         activeBlockerType: res.data.activeBlockerType || null,
+        powerStateUnconfirmed: res.data.powerStateUnconfirmed === true,
         patched: res.data.patched !== false,
       };
       sleepBlockerLoaded = true;
@@ -17090,6 +17431,75 @@
   // -------------------------------------------------------------
   // 模块 1.3: macOS 原生窗口标签页（自动合并 SSH 窗口）
   // -------------------------------------------------------------
+  function initWindowsTabs() {
+    if (typeof navigator === 'undefined' || !/^Win/i.test(navigator.platform)) return;
+    const api = window.contextMeterAPI;
+    if (!api?.windowsTabs || !api.onWindowsTabs) return;
+    const bar = document.createElement('div');
+    bar.id = 'hakimi-windows-tabs';
+    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:env(titlebar-area-height,32px);max-width:70vw;z-index:2147482000;-webkit-app-region:no-drag';
+    const root = bar.attachShadow({mode:'open'});
+    const style = document.createElement('style');
+    style.textContent = ':host{color-scheme:light dark}nav{display:flex;overflow:auto;max-width:70vw;border-radius:8px;background:Canvas;box-shadow:0 1px 5px #0003}button{background:none;color:CanvasText;border:0;max-width:180px;min-width:32px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;padding:6px 10px;font:12px "Segoe UI",sans-serif}button:hover,button[aria-selected=true]{background:Highlight;color:HighlightText}';
+    const nav = document.createElement('nav');
+    nav.setAttribute('role','tablist');
+    root.append(style,nav);
+    document.body.appendChild(bar);
+    let tabs = [];
+    const send = (action,id) => api.windowsTabs(action,id).then(draw).catch(() => draw([]));
+    function draw(items) {
+      if (state.disposed) return;
+      if (!Array.isArray(items)) items = [];
+      tabs = items;
+      nav.replaceChildren();
+      bar.hidden = !items.length;
+      for (const item of items) {
+        const button = document.createElement('button');
+        button.textContent = button.title = item.title;
+        button.setAttribute('role','tab');
+        button.setAttribute('aria-selected',String(item.current));
+        button.onclick = () => send('select',item.id);
+        if (item.current) {
+          button.draggable = true;
+          button.ondragend = event => {
+            const rect = bar.getBoundingClientRect();
+            if (event.clientY > rect.bottom + 25 || event.clientY < rect.top - 25) send('detach');
+          };
+        }
+        nav.appendChild(button);
+        if (item.current) {
+          const close = document.createElement('button');
+          close.textContent = '×';
+          close.title = t('windowTabs.close');
+          close.setAttribute('aria-label', close.title);
+          close.onclick = () => send('close');
+          nav.appendChild(close);
+        }
+      }
+      if (items.some(item=>item.current && item.canCreate)) {
+        const add = document.createElement('button');
+        add.textContent = '+';
+        add.title = t('windowTabs.newWindow');
+        add.setAttribute('aria-label',add.title);
+        add.onclick = () => send('new');
+        nav.appendChild(add);
+      }
+    }
+    function cycle(e) {
+      if (tabs.length < 2 || e.defaultPrevented || windowsTextComposition(e) ||
+          !e.ctrlKey || e.key !== 'Tab' || e.altKey || e.metaKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const index = tabs.findIndex(item => item.current);
+      send('select', tabs[(index + (e.shiftKey ? -1 : 1) + tabs.length) % tabs.length].id);
+    }
+    const unsubscribe = api.onWindowsTabs(draw);
+    window.addEventListener('keydown',cycle,true);
+    send('list');
+    const dispose = () => { unsubscribe(); window.removeEventListener('keydown',cycle,true); bar.remove(); };
+    dispose.refresh = () => send('list');
+    return dispose;
+  }
   const windowTabsCard = el('window-tabs-card');
   const windowTabsBadge = el('window-tabs-badge');
   const windowTabsStatusNote = el('window-tabs-status-note');
@@ -17399,7 +17809,7 @@
     } catch {}
     try {
       if (typeof applyTokenHistoryPayload === 'function' && ANTIGRAVITY_TOKEN_DATA) {
-        applyTokenHistoryPayload(ANTIGRAVITY_TOKEN_DATA.rawPayload || ANTIGRAVITY_TOKEN_DATA);
+        applyTokenHistoryPayload(ANTIGRAVITY_TOKEN_DATA.rawPayload || ANTIGRAVITY_TOKEN_DATA, {sourceOnly:windowsCycle});
       }
     } catch {}
     try {
@@ -17660,6 +18070,32 @@
   const cliUnlockResultBox = el('cli-unlock-result');
   const cliUnlockResultText = el('cli-unlock-result-text');
 
+  const windowsProducts = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
+  if (windowsProducts) {
+    if (btnCliUnlockApply) btnCliUnlockApply.hidden = true;
+    const links = [
+      ['btn-windows-cli-docs', 'https://antigravity.google/docs/cli/getting-started/'],
+      ['btn-windows-extension-docs', 'https://antigravity.google/docs/ide/extensions/vscode/'],
+    ];
+    for (const [id, url] of links) {
+      const button = el(id);
+      if (!button) continue;
+      button.hidden = false;
+      button.addEventListener('click', async () => {
+        if (getRemoteSshMeta()) return;
+        try {
+          const res = await window.contextMeterAPI?.openExternal?.(url);
+          if (!res?.ok) throw Error(res?.error || t('msg.noHostBridge'));
+        } catch (err) {
+          if (cliUnlockResultText && cliUnlockResultBox) {
+            cliUnlockResultText.textContent = err.message;
+            cliUnlockResultBox.style.display = 'block';
+          }
+        }
+      });
+    }
+  }
+
   let currentCliUnlockStatus = null;
   let isCliUnlockBusy = false;
 
@@ -17675,6 +18111,23 @@
 
   function renderCliUnlockState(res = currentCliUnlockStatus) {
     if (!cliUnlockBadge || !cliUnlockMeta) return;
+    if (windowsProducts) {
+      const card = el('cli-unlock-card');
+      if (card) card.hidden = Boolean(getRemoteSshMeta() || res?.scope === 'ssh');
+      if (res?.ok && res.data?.status === 'windows_products') {
+        const { cli, vscode, insiders } = res.data;
+        const count = Number(cli) + Number(Boolean(vscode || insiders));
+        cliUnlockBadge.className = 'key-pill ' + (count === 2 ? 'pill-ok' : 'pill-muted');
+        cliUnlockBadge.textContent = count + ' / 2';
+        const missing = t('windows.products.missing');
+        cliUnlockMeta.textContent = [
+          'agy CLI · ' + (cli ? t('windows.products.found') : missing),
+          'VS Code · ' + (vscode || missing),
+          ...(insiders ? ['Insiders · ' + insiders] : []),
+        ].join('   /   ');
+        return;
+      }
+    }
     if (!res || !res.ok || !res.data) {
       cliUnlockBadge.textContent = t('status.badge.unavailable');
       cliUnlockBadge.className = 'key-pill pill-muted';
@@ -17851,6 +18304,18 @@
 
     const status = st?.status || 'idle';
     const isReady = Boolean(st && st.ok && st.supported !== false && status === 'ready' && st.staged);
+    const previous = st?.windows && st.lastUpgradeResult;
+    const switchFeedback = previous && !previous.ok
+      ? [t('upgrade.previous.' + previous.reason), previous.recovery && t('upgrade.recovery.' + previous.recovery)].filter(Boolean).join(' ')
+      : '';
+    if (isHakimiUpgradeInstallBusy && st?.windows && st.coldInstalling===false && switchFeedback) {
+      isHakimiUpgradeInstallBusy = false;
+      if (btnModalUpgradeConfirm) btnModalUpgradeConfirm.disabled = false;
+      if (modalUpgradeFeedback) {
+        modalUpgradeFeedback.textContent = switchFeedback;
+        modalUpgradeFeedback.hidden = false;
+      }
+    }
 
     if (btnHakimiUpgradeOfficialOnly) {
       const checked = String(officialOnlyUpgradeNotice);
@@ -17920,7 +18385,14 @@
         if (status === 'local_dev') {
           lines.push(t('upgrade.meta.localDevNote'));
         }
-        if (status === 'error' && st.lastError) {
+        if (st.windows && status === 'staging' && st.progress?.phase) {
+          const {phase,percent,bytes}=st.progress;
+          const amount=Number.isFinite(percent) ? ' · '+percent+'%' :
+            Number.isFinite(bytes) && bytes>0 ? ' · '+(bytes/1048576).toFixed(1)+' MiB' : '';
+          lines.push(t('upgrade.stage.' + phase) + amount);
+        }
+        if (switchFeedback) lines.push(switchFeedback);
+        if ((status === 'error' || st.windows) && st.lastError) {
           lines.push(st.lastError);
         }
         hakimiUpgradeMeta.textContent = lines.join('\n');
@@ -17942,11 +18414,11 @@
       }
     }
 
-    const busy = isHakimiUpgradeSyncBusy || Boolean(st?.busy);
+    const busy = isHakimiUpgradeSyncBusy || Boolean(st?.busy || st?.coldInstalling);
     const unsupported = st?.supported === false;
     if (btnHakimiUpgradeInstall) {
       btnHakimiUpgradeInstall.hidden = !isReady;
-      btnHakimiUpgradeInstall.disabled = isHakimiUpgradeInstallBusy || !isReady;
+      btnHakimiUpgradeInstall.disabled = busy || isHakimiUpgradeInstallBusy || !isReady;
     }
     if (btnHakimiUpgradeSync) {
       btnHakimiUpgradeSync.disabled = busy || unsupported || isHakimiUpgradeInstallBusy;
@@ -18023,6 +18495,8 @@
         showHakimiUpgradeResult(false, res?.error || t('msg.unknownErr'));
       } else if (res.status === 'ready') {
         showHakimiUpgradeResult(true, t('upgrade.sync.readyNow'));
+      } else if (res.windows && res.status === 'local_dev') {
+        showHakimiUpgradeResult(true, t('upgrade.sync.localDev'));
       } else if (res.status === 'idle' || res.status === 'local_dev') {
         showHakimiUpgradeResult(true, t('upgrade.sync.upToDate'));
       } else if (res.status === 'error' && res.lastError) {
@@ -18375,8 +18849,8 @@
     }
     try {
       const pick = await window.contextMeterAPI.pickHakimiIconFile();
-      if (!pick || pick.canceled || !pick.filePath) return;
-      if (pick.ok === false) {
+      if (!pick || pick.canceled) return;
+      if (pick.ok === false || !pick.filePath) {
         showHakimiIconResult(false, pick.error || t('msg.unknownErr'));
         return;
       }
@@ -18388,6 +18862,7 @@
 
   function clearPendingHakimiIcon() {
     iconPreviewSeq++;
+    if (typeof window !== 'undefined') void window.contextMeterAPI?.clearHakimiIconSelection?.();
     pendingIconFilePath = null;
     pendingIconPreview = null;
     isHakimiIconPreviewBusy = false;
@@ -18471,6 +18946,15 @@
           ? { inputPath: pendingIconFilePath, rawIcon: pendingIconRawMode }
           : {};
       const res = await invokeFn(payload);
+      if (res?.ok && res.applied) {
+        isHakimiIconApplyBusy = false;
+        if (btnModalIconConfirm) btnModalIconConfirm.disabled = false;
+        if (btnModalIconCancel) btnModalIconCancel.disabled = false;
+        closeHakimiIconModal();
+        clearPendingHakimiIcon();
+        await refreshHakimiIconStatus();
+        return;
+      }
       if (res && res.ok && res.coldSwapping) {
         if (modalIconFeedback) {
           modalIconFeedback.textContent = t('icon.modal.swapping');
@@ -18572,12 +19056,14 @@
       const file = e.dataTransfer?.files?.[0];
       if (!file) return;
       let droppedPath = '';
+      const guardedDrop = typeof window !== 'undefined' && typeof window.contextMeterAPI?.clearHakimiIconSelection === 'function';
       try {
         if (typeof window !== 'undefined' && typeof window.contextMeterAPI?.getFilePathForDrop === 'function') {
-          droppedPath = String(window.contextMeterAPI.getFilePathForDrop(file) || '').trim();
+          const selected = guardedDrop ? window.contextMeterAPI.getFilePathForDrop() : window.contextMeterAPI.getFilePathForDrop(file);
+          droppedPath = String(selected || '').trim();
         }
       } catch {}
-      if (!droppedPath && typeof file.path === 'string') {
+      if (!guardedDrop && !droppedPath && typeof file.path === 'string') {
         droppedPath = file.path.trim();
       }
       if (!droppedPath) {
@@ -18618,6 +19104,10 @@
     }
     if (bodyEl) {
       bodyEl.hidden = nextCollapsed;
+    }
+    if (cardId === 'accounts-settings-card' && !nextCollapsed && typeof canReadWindowsAccount === 'function' &&
+        canReadWindowsAccount() && !accountsBusy) {
+      void refreshAccountsStatus({refreshLiveIdentity:true});
     }
     if (cardId === 'accounts-settings-card' && nextCollapsed && typeof resetAccountsSettingsConfirm === 'function') {
       resetAccountsSettingsConfirm();
@@ -19165,19 +19655,58 @@
     clearSshSyncFollowUpTimer();
   }
 
+  // A plan-only refresh may not have a daily map. Invalidate before any
+  // "keep existing history" return, including an intervening offline archive.
+  function updateWindowsHistoryScope(payload) {
+    if (typeof navigator === 'undefined' || !/^Win/i.test(navigator.platform)) return;
+    const plan = payload.planStatus || payload.rawPlanStatus;
+    if (!plan && !Object.hasOwn(payload,'planStatus') && !Object.hasOwn(payload,'rawPlanStatus') &&
+        !payload.isAccountSwitched && !payload.forceReset) return;
+    const email = !plan?.isArchiveFallback && !payload.rawPlanStatus?.isArchiveFallback
+      ? String(plan?.email || '').trim().toLowerCase() : '';
+    const changed = state.windowsPlanEmail !== email;
+    state.windowsPlanEmail = email;
+    if (!changed && !payload.isAccountSwitched && !payload.forceReset) return false;
+    invalidateWindowsAccount();
+    state.windowsHistoryEpoch = (state.windowsHistoryEpoch || 0) + 1;
+    state.windowsHistoryRetry = null;
+    state.windowsHistoryUnavailable = false;
+    state.modelQuotaGroups = [];
+    state.modelQuotaConfigs = [];
+    state.cascadeModelConfigs = [];
+    if (state.windowsReceipts || state.requestBusy || state.routeHydrated || state.latest || state.requestError) {
+      // Only tick consumes a changed URL. It must still close the old panel
+      // and notify Side Question if navigation races an account refresh.
+      resetSessionObservations(state.route);
+      hideContextTooltip();
+      hideTopbarActionTooltip(true);
+      render();
+    }
+    return true;
+  }
+
   function applyTokenHistoryPayload(payload, opts = {}) {
     if (!payload || typeof payload !== 'object') return false;
     if (payload.loading) {
       if (Number(ANTIGRAVITY_TOKEN_DATA.summary?.grandTotalTokens) > 0) return false;
     }
 
-    if (Array.isArray(payload.speedRecords)) {
+    const scopeChanged = !payload.loading && !opts.sourceOnly && updateWindowsHistoryScope(payload);
+    if (windowsCycle && !opts.sourceOnly && !payload.loading &&
+        (scopeChanged || Object.hasOwn(payload,'planStatus') || Object.hasOwn(payload,'rawPlanStatus'))) {
+      // Partial status refreshes may omit all daily rows. Keep the historical
+      // counters, never the previous account's plan, credits or cycle controls.
+      const planStatus = payload.planStatus || payload.rawPlanStatus || {status:'unidentified'};
+      payload = {...payload,planStatus};
+      if (scopeChanged && !Array.isArray(payload.speedRecords)) payload.speedRecords = [];
+    }
+    if (!opts.sourceOnly && Array.isArray(payload.speedRecords)) {
       ANTIGRAVITY_TOKEN_DATA.speedRecords = payload.speedRecords;
       if (!el('panel')?.hidden && !isContextSettingsView && activeContextTab === 'speed') {
         renderSpeedComparisonTab();
       }
     }
-    if (Array.isArray(payload.cascadeModelConfigs) && payload.cascadeModelConfigs.length > 0) {
+    if (!opts.sourceOnly && Array.isArray(payload.cascadeModelConfigs) && payload.cascadeModelConfigs.length > 0) {
       const hasExisting = Array.isArray(state.cascadeModelConfigs) && state.cascadeModelConfigs.length > 0;
       const incomingHasCaps = payload.cascadeModelConfigs.some(c => Number.isFinite(c?.maxTokens) && c.maxTokens > 0);
       const existingHasCaps = hasExisting && state.cascadeModelConfigs.some(c => Number.isFinite(c?.maxTokens) && c.maxTokens > 0);
@@ -19186,13 +19715,13 @@
       }
     }
 
-    if (!payload.loading) {
-      let quotaUpdated = false;
+    if (!payload.loading && !opts.sourceOnly) {
+      let quotaUpdated = Boolean(scopeChanged);
       if (Array.isArray(payload.cascadeModelConfigs) && payload.cascadeModelConfigs.length > 0) {
         state.modelQuotaConfigs = payload.cascadeModelConfigs;
         quotaUpdated = true;
       }
-      if (Array.isArray(payload.rawPlanStatus?.modelQuotaGroups)) {
+      if (Array.isArray(payload.rawPlanStatus?.modelQuotaGroups) && !(windowsCycle && payload.planStatus?.isArchiveFallback)) {
         state.modelQuotaGroups = payload.rawPlanStatus.modelQuotaGroups;
         quotaUpdated = true;
       }
@@ -19200,10 +19729,11 @@
         state.quotaSynced = true;
         quotaUpdated = true;
       }
-      if (payload.quotaCycleSummary !== undefined) {
-        ANTIGRAVITY_TOKEN_DATA.quotaCycleSummary = payload.quotaCycleSummary;
+      const cycleSummary = acceptWindowsCycleSummary(payload);
+      if (cycleSummary !== undefined) {
+        ANTIGRAVITY_TOKEN_DATA.quotaCycleSummary = cycleSummary;
         if (typeof renderQuotaCycleCard === 'function') {
-          renderQuotaCycleCard(payload.quotaCycleSummary);
+          renderQuotaCycleCard(cycleSummary);
         }
         quotaUpdated = true;
       }
@@ -19215,7 +19745,17 @@
     const incomingTotal = Number(payload.summary?.grandTotalTokens) || incomingKeys.reduce((acc, k) => acc + (Number(payload.dailyMap[k]?.total) || 0), 0);
     const hasIncomingPayloadContent = incomingKeys.length > 0 || incomingTotal > 0;
     if (hasExistingData && !hasIncomingPayloadContent && !payload.isAccountSwitched && !payload.forceReset) {
-      return false;
+      if (!windowsCycle || opts.sourceOnly || payload.loading ||
+          (!payload.planStatus && payload.quotaCycleSummary === undefined)) return false;
+      const retained = {...(ANTIGRAVITY_TOKEN_DATA.rawPayload || ANTIGRAVITY_TOKEN_DATA)};
+      delete retained.rawPayload;
+      for (const name of ['planStatus','rawPlanStatus','customPlanSettings','cascadeModelConfigs',
+          'modelCapabilitiesById','remoteTokenSync','speedRecords']) {
+        if (Object.hasOwn(payload,name)) retained[name] = payload[name];
+        else if (scopeChanged) delete retained[name];
+      }
+      retained.quotaCycleSummary = ANTIGRAVITY_TOKEN_DATA.quotaCycleSummary;
+      payload = retained;
     }
 
     const effectiveRawPayload = payload !== ANTIGRAVITY_TOKEN_DATA
@@ -19301,7 +19841,7 @@
       };
     }
 
-    if (payload.planStatus) {
+    if (payload.planStatus && !opts.sourceOnly) {
       const prevPlanEmail = ANTIGRAVITY_TOKEN_DATA.planStatus?.email || '';
       const prevPlanTier = ANTIGRAVITY_TOKEN_DATA.planStatus?.tierName || '';
       const prevPlanFallback = Boolean(ANTIGRAVITY_TOKEN_DATA.planStatus?.isArchiveFallback);
@@ -19384,12 +19924,14 @@
 
 
   async function recordModelCallsRemote(calls) {
-    if (!calls || !calls.length) return;
+    if (!calls || !calls.length) return false;
     let changed = false;
+    let accepted = false;
     const hasFinalCall = calls.some(c => c?.status === 'final' && !c?.isHydratedBackfill);
     try {
       if (typeof window !== 'undefined' && typeof window.contextMeterAPI?.recordCalls === 'function') {
         const res = await window.contextMeterAPI.recordCalls(calls);
+        accepted = res?.ok === true;
         if (res && res.ok === false) {
           console.warn('Context Meter: 记录调用入账失败', res.error);
         } else if (res?.changed) {
@@ -19406,6 +19948,7 @@
           console.warn(`Context Meter: 实时通道 record-calls 响应异常 HTTP ${resp.status}`);
         } else {
           const res = await resp.json().catch(() => null);
+          accepted = res?.ok === true;
           if (res && res.ok === false) {
             console.warn('Context Meter: 实时通道 record-calls 失败', res.error);
           } else if (res?.changed) {
@@ -19419,6 +19962,7 @@
     } catch (err) {
       console.warn('Context Meter: 调用入账发生异常', err);
     }
+    return accepted;
   }
 
   async function restoreSettingsFromHost() {
@@ -19502,35 +20046,50 @@
     } catch {}
   }
 
-  let historySyncBusy = false;
-  let pendingHistoryForce = false;
-  let pendingHistorySync = false;
+  const WINDOWS_HISTORY_RETRY_MS = [2500,5000];
+  let historyFlight = null;
   async function syncTokenHistoryFromHost(force = false, opts = {}) {
     if (state.disposed) return;
-    if (historySyncBusy) {
-      if (force) {
-        pendingHistoryForce = true;
-      } else if (opts?.followUp) {
-        pendingHistorySync = true;
-      }
+    const host = windowsCycle ? (getRemoteSshMeta()?.hostId ?? null) : null;
+    const epoch = windowsCycle ? state.windowsHistoryEpoch : undefined;
+    if (historyFlight && historyFlight.host === host && historyFlight.epoch === epoch) {
+      if (force) historyFlight.force = true;
+      else if (opts?.followUp) historyFlight.followUp = true;
       return;
     }
-    historySyncBusy = true;
+    // A slow SSH request may outlive its window. Let the new owner refresh
+    // immediately, without inheriting the previous owner's queued actions.
+    const flight = {host,epoch,force:false,followUp:false};
+    if (windowsCycle) state.windowsHistoryRetry = null;
+    historyFlight = flight;
+    let attempted = false;
+    let received = false;
+    const staleHistory = () => {
+      if (state.disposed || historyFlight !== flight) return true;
+      if (!windowsCycle || (host === (getRemoteSshMeta()?.hostId ?? null) &&
+          epoch === state.windowsHistoryEpoch)) return false;
+      flight.force = true;
+      return true;
+    };
     lastHistorySync = Date.now();
     try {
-      if (typeof window !== 'undefined' && window.__AGContextMeterHistory) {
+      if (!windowsCycle && typeof window !== 'undefined' && window.__AGContextMeterHistory) {
         if (!ANTIGRAVITY_TOKEN_DATA.updatedAt && !ANTIGRAVITY_TOKEN_DATA.summary?.grandTotalTokens) {
           applyTokenHistoryPayload(window.__AGContextMeterHistory);
         }
       }
       if (typeof window !== 'undefined' && typeof window.contextMeterAPI?.getTokenHistory === 'function') {
+        attempted = true;
         const res = await window.contextMeterAPI.getTokenHistory(Boolean(force));
+        if (staleHistory()) return;
         if (res?.ok && res.data) {
-          if (typeof window !== 'undefined') window.__AGContextMeterHistory = res.data;
+          if (!windowsCycle && typeof window !== 'undefined') window.__AGContextMeterHistory = res.data;
           applyTokenHistoryPayload(res.data);
+          received = !res.data.loading;
         }
       } else if (typeof window !== 'undefined' && window.__AGContextMeterLive?.port) {
         const live = window.__AGContextMeterLive;
+        attempted = true;
         const r = await fetch(`http://127.0.0.1:${live.port}/token-history`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-AG-Context-Token': live.token },
@@ -19538,26 +20097,39 @@
         });
         if (r.ok) {
           const j = await r.json();
+          if (staleHistory()) return;
           if (j?.ok && j.data) {
-            if (typeof window !== 'undefined') window.__AGContextMeterHistory = j.data;
+            if (!windowsCycle && typeof window !== 'undefined') window.__AGContextMeterHistory = j.data;
             applyTokenHistoryPayload(j.data);
+            received = !j.data.loading;
           }
         }
       }
-    } catch {}
-    finally {
-      historySyncBusy = false;
-      if (!state.disposed && !state.quotaSynced) {
-        state.quotaSynced = true;
-        renderModelQuota(true);
-      }
-      if (pendingHistoryForce) {
-        pendingHistoryForce = false;
-        pendingHistorySync = false;
-        void syncTokenHistoryFromHost(true);
-      } else if (pendingHistorySync) {
-        pendingHistorySync = false;
-        void syncTokenHistoryFromHost(false);
+    } catch {
+      // A rejected IPC promise can also belong to the previous login.
+      staleHistory();
+    } finally {
+      if (historyFlight === flight) {
+        const failed = windowsCycle && attempted && !received && !staleHistory();
+        historyFlight = null;
+        if (!state.disposed && failed) {
+          state.quotaSynced = false;
+          state.windowsHistoryUnavailable = true;
+          invalidateWindowsAccount('unknown');
+          renderModelQuota(true);
+          // Use the normal visible tick, never a forced scan or a local fallback.
+          const attempt = opts.retry || 0;
+          if (host !== null && attempt < WINDOWS_HISTORY_RETRY_MS.length) {
+            state.windowsHistoryRetry = {host,epoch,attempt:attempt+1,
+              at:Date.now()+WINDOWS_HISTORY_RETRY_MS[attempt]};
+          }
+        } else if (!state.disposed && (!windowsCycle || received) &&
+            (!state.quotaSynced || state.windowsHistoryUnavailable)) {
+          state.windowsHistoryUnavailable = false;
+          state.quotaSynced = true;
+          renderModelQuota(true);
+        }
+        if (flight.force || flight.followUp) void syncTokenHistoryFromHost(flight.force);
       }
     }
   }
@@ -20872,12 +21444,62 @@
     renderCacheSummarySection(d);
   }
 
+  // Keep only metadata for the active Windows conversation. Retain failures
+  // outside the host's three-row lookback until the next successful receipt.
+  function queueWindowsReceipts(calls, generation, hostId) {
+    if (state.disposed || generation !== state.generation || route() !== state.route ||
+        (getRemoteSshMeta()?.hostId ?? null) !== hostId) return;
+    let queue = state.windowsReceipts;
+    if (!queue || queue.generation !== generation || queue.hostId !== hostId) {
+      queue = {generation,hostId,pending:new Map(),accepted:new Map(),busy:false,retryAt:0,delay:REQUEST_POLL_VISIBLE_MS};
+      state.windowsReceipts = queue;
+    }
+    function score(call) {
+      const output = Number(call.outputTokens) || 0;
+      const total = (Number(call.inputTokens) || 0) + output + (Number(call.cacheReadTokens ?? call.cacheTokens) || 0);
+      return {output,total};
+    }
+    for (const call of calls) {
+      // Permanent schema errors must never poison the retry batch. The host
+      // independently applies this same check to every IPC submission.
+      if (call?.status !== 'final' || !__AGContextMeterCore.validWindowsReceiptId(call.callId)) continue;
+      const current = score(call);
+      const previous = queue.pending.get(call.callId)?.score || queue.accepted.get(call.callId);
+      if (!previous || current.output > previous.output ||
+          (current.output === previous.output && current.total > previous.total)) {
+        queue.pending.set(call.callId,{call,score:current});
+      }
+    }
+    if (!queue.pending.size || queue.busy || Date.now() < queue.retryAt) return;
+    queue.busy = true;
+    const batch = Array.from(queue.pending.values());
+    void recordModelCallsRemote(batch.map(item=>item.call)).then(accepted=>{
+      if (state.disposed || generation !== state.generation || state.windowsReceipts !== queue) return;
+      queue.busy = false;
+      if (!accepted) {
+        queue.retryAt = Date.now()+queue.delay;
+        queue.delay = Math.min(queue.delay*2,60000);
+        return;
+      }
+      queue.delay = REQUEST_POLL_VISIBLE_MS;
+      queue.retryAt = 0;
+      for (const item of batch) {
+        const id = item.call.callId;
+        queue.accepted.set(id,item.score);
+        if (queue.pending.get(id) === item) queue.pending.delete(id);
+      }
+      if (queue.pending.size) queueWindowsReceipts([],generation,hostId);
+    });
+  }
+
   async function requestPoll(generation, id) {
     state.requestBusy = true;
     const controller = new AbortController(); state.controllers.add(controller);
     let timeout = null;
     try {
       const offset = Math.max(0, state.count - 3);
+      const windowsHistory = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
+      const requestHost = windowsHistory ? (getRemoteSshMeta()?.hostId ?? null) : null;
       let data = null;
       const hasIpcMeta = typeof window !== 'undefined' && typeof window.contextMeterAPI?.getSessionMetadata === 'function';
       if (hasIpcMeta) {
@@ -20921,9 +21543,11 @@
         data = await response.json();
       }
       if (generation !== state.generation || state.disposed) return;
+      if (windowsHistory && requestHost !== (getRemoteSshMeta()?.hostId ?? null)) return;
       const rows = data.generatorMetadata || [];
       const isInitialRouteHydration = !state.routeHydrated && offset === 0;
-      if (rows.length > 0) state.routeHydrated = true;
+      // A successful empty poll establishes a baseline for a new Windows chat.
+      if (rows.length > 0 || (windowsHistory && Array.isArray(data.generatorMetadata))) state.routeHydrated = true;
       state.count = rows.length ? offset + rows.length : 0;
       if (!state.sessionCallsMap) state.sessionCallsMap = new Map();
       const parsedEntries = [];
@@ -20932,13 +21556,21 @@
       let timelessInitialFinalCount = 0;
       for (let i = 0; i < rows.length; i++) {
         const rawRow = rows[i];
-        const call = parseGeneratorCall ? parseGeneratorCall(rawRow, id, callSource, { cascadeModelConfigs: modelConfigsList }) : null;
+        const call = parseGeneratorCall ? parseGeneratorCall(rawRow, id, callSource, {
+          cascadeModelConfigs: modelConfigsList, windowsModelIdentity: windowsHistory
+        }) : null;
         if (call && call.callId) {
           const hasExplicitRowTs = Boolean(
             rawRow && (rawRow.created_at || rawRow.createdAt || rawRow.timestamp || rawRow.date)
           );
           if (isInitialRouteHydration && call.status === 'final' && !hasExplicitRowTs) {
             timelessInitialFinalCount++;
+          }
+          // A short or timestamped conversation can also be an old account's
+          // history. Repeated polls can correct its usage without proving ownership.
+          if (windowsHistory && ((isInitialRouteHydration && call.status === 'final') ||
+              state.sessionCallsMap.get(call.callId)?.isHydratedBackfill)) {
+            call.isHydratedBackfill = true;
           }
           state.sessionCallsMap.set(call.callId, call);
           parsedEntries.push({ call, hasExplicitRowTs });
@@ -20955,7 +21587,9 @@
       }
       const parsedCalls = parsedEntries.map(entry => entry.call);
       state.sessionCalls = Array.from(state.sessionCallsMap.values());
-      if (parsedCalls.length) {
+      if (windowsHistory) {
+        queueWindowsReceipts(parsedCalls,generation,requestHost);
+      } else if (parsedCalls.length) {
         if (!state.reportedFinalCallIds) state.reportedFinalCallIds = new Set();
         if (!state.reportedFinalCallOutputs) state.reportedFinalCallOutputs = new Map();
         const callsToReport = [];
@@ -20993,6 +21627,28 @@
 
   let lastHistorySync = 0;
 
+  function resetSessionObservations(id) {
+    state.windowsReceipts = null;
+    for (const controller of state.controllers) controller.abort();
+    state.controllers.clear();
+    state.generation++;
+    state.sessionCallsMap?.clear();
+    state.reportedFinalCallIds.clear();
+    state.reportedFinalCallOutputs.clear();
+    Object.assign(state, {
+      route: id, routeHydrated: false, count: 0, latest: null, sessionCalls: [],
+      requestAt: 0, requestError: '', requestBusy: false, requestNext: 0
+    });
+  }
+
+  function historyNeedsCatchUp() {
+    // The visible tick owns pending SSH retries. Resuming or changing chats
+    // must not reset the retry delay or reopen an exhausted retry window.
+    if (state.windowsHistoryRetry) return false;
+    return (!state.quotaSynced && !state.windowsHistoryUnavailable) ||
+      Date.now() - lastHistorySync >= HISTORY_RESUME_STALE_MS;
+  }
+
   function tick() {
     if (!state.disposed && !host.isConnected) {
       ensureHostDocked();
@@ -21002,24 +21658,54 @@
       renderModelQuota();
     }
     const id = route();
-    if (id !== state.route) {
-      for (const controller of state.controllers) controller.abort(); state.controllers.clear(); state.generation++;
-      if (state.sessionCallsMap) state.sessionCallsMap.clear();
-      if (state.reportedFinalCallIds) state.reportedFinalCallIds.clear();
-      if (state.reportedFinalCallOutputs) state.reportedFinalCallOutputs.clear();
-      Object.assign(state, {
-        route: id, routeHydrated: false, count: 0, latest: null, sessionCalls: [],
-        requestAt: 0, requestError: '', requestBusy: false, requestNext: 0,
-        reportedFinalCallIds: state.reportedFinalCallIds || new Set(),
-        reportedFinalCallOutputs: state.reportedFinalCallOutputs || new Map()
-      });
+    const windowsHost = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform)
+      ? (getRemoteSshMeta()?.hostId ?? null) : null;
+    if (id !== state.route || windowsHost !== (state.windowsHost ?? null)) {
+      if (windowsHost !== (state.windowsHost ?? null)) {
+        resetWindowsCycleBinding();
+        invalidateWindowsAccount();
+        state.windowsPlanEmail = undefined;
+        ANTIGRAVITY_TOKEN_DATA.planStatus = {status:'unidentified'};
+        ANTIGRAVITY_TOKEN_DATA.rawPlanStatus = null;
+        ANTIGRAVITY_TOKEN_DATA.speedRecords = [];
+        const raw = ANTIGRAVITY_TOKEN_DATA.rawPayload;
+        if (raw) {
+          // Keep aggregate day/source counters, not per-window plan and sync
+          // state that language/source changes can render before IPC returns.
+          const retained = {...raw};
+          for (const key of ['planStatus','rawPlanStatus','quotaCycleSummary','customPlanSettings',
+              'cascadeModelConfigs','modelCapabilitiesById','speedRecords','remoteTokenSync']) delete retained[key];
+          ANTIGRAVITY_TOKEN_DATA.rawPayload = retained;
+        }
+        reconcileSshSyncFollowUp(null);
+        renderSshRemoteContextBanners();
+        renderSshTokenSyncMeta(ANTIGRAVITY_TOKEN_DATA.rawPayload);
+        renderPlanDetail(ANTIGRAVITY_TOKEN_DATA.planStatus);
+        state.windowsHistoryEpoch = (state.windowsHistoryEpoch || 0) + 1;
+        state.windowsHistoryRetry = null;
+        state.windowsHistoryUnavailable = false;
+        state.modelQuotaGroups = [];
+        state.modelQuotaConfigs = [];
+        state.cascadeModelConfigs = [];
+        state.quotaSynced = false;
+        renderModelQuota(true);
+      }
+      state.windowsHost = windowsHost;
+      resetSessionObservations(id);
       toggle(false); hideContextTooltip(); hideTopbarActionTooltip(true); render();
       if (typeof notifySideQuestionRouteChange === 'function') notifySideQuestionRouteChange();
-      if (!state.quotaSynced || Date.now() - lastHistorySync >= HISTORY_RESUME_STALE_MS) {
+      if (historyNeedsCatchUp()) {
         void syncTokenHistoryFromHost(false);
       }
     }
     if (id && !state.requestBusy && Date.now() >= state.requestNext) void requestPoll(state.generation, id);
+    const retry = state.windowsHistoryRetry;
+    if (!isHidden && retry && Date.now() >= retry.at) {
+      state.windowsHistoryRetry = null;
+      if (retry.host === windowsHost && retry.epoch === state.windowsHistoryEpoch) {
+        void syncTokenHistoryFromHost(false,{retry:retry.attempt});
+      }
+    }
     if (lastHistorySync === 0 || (!isHidden && Date.now() - lastHistorySync >= HISTORY_IDLE_SYNC_INTERVAL_MS)) {
       lastHistorySync = Date.now();
       void syncTokenHistoryFromHost(false);
@@ -21029,7 +21715,7 @@
   const onVisibilityChange = () => {
     if (state.disposed || typeof document === 'undefined' || document.hidden) return;
     state.requestNext = 0;
-    if (!state.quotaSynced || Date.now() - lastHistorySync >= HISTORY_RESUME_STALE_MS) {
+    if (historyNeedsCatchUp()) {
       void syncTokenHistoryFromHost(false);
     }
     renderModelQuota();
@@ -21037,10 +21723,12 @@
   try { document.addEventListener?.('visibilitychange', onVisibilityChange); } catch {}
 
   const timer = setInterval(tick, 500);
+  const disposeWindowsTabs = initWindowsTabs();
   globalThis.__AGContextMeter = {
     version: typeof METER_VERSION !== 'undefined' ? METER_VERSION : '0.8.3',
     ensureAlive: () => {
       if (state.disposed) return false;
+      disposeWindowsTabs?.refresh?.();
       ensureHostDocked();
       render();
       return true;
@@ -21179,6 +21867,7 @@
     snapshot: () => ({ route: state.route, count: state.count, latest: state.latest, requestError: state.requestError, layoutMode: state.layoutMode, sessionCalls: state.sessionCalls }),
     dispose() {
       state.disposed = true;
+      state.windowsReceipts = null;
       for (const controller of state.controllers) controller.abort();
       clearInterval(timer);
       if (topbarTipFeedbackTimer) {
@@ -21205,6 +21894,7 @@
       document.removeEventListener('keydown', escape);
       try { document.getElementById('ag-wco-spacer')?.remove?.(); } catch {}
       try { document.getElementById('ag-topbar-host-fix')?.remove?.(); } catch {}
+      disposeWindowsTabs?.();
       disposeModelQuota();
       if (typeof disposeQuotaCycle === 'function') disposeQuotaCycle();
       if (typeof disposeAccountSwitcher === 'function') disposeAccountSwitcher();
