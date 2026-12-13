@@ -31,8 +31,14 @@ function desktopFixture(revision='b'.repeat(40)) {
     'markdown','updater','tabs','power','startup'].map(id=>({id,level:'OK'}));
   const actions=[['activate','initial'],['activate','cached'],['rollback','initial'],['uninstall','none']]
     .map(([action,target])=>({action,target,verified:true}));
+  const reading=first=>({available:true,tokenInvoked:true,tokenPanel:true,tokenPanelClosed:true,
+    initialTotal:first,updatedTotal:!first});
+  const history={source:'synthetic-transcripts',authenticated:false,commit:revision,unchanged:true,
+    expectedTotals:[12345,35801,35801],defaults:profileFixture(['historyClosed','historyRestartClosed']),
+    windows:[{...sample('history'),interaction:reading(true),refresh:reading(false)},
+      {...sample('historyRestart'),interaction:reading(false)}]};
   return {
-    revision,sourceSha256,officialVersion,installClick,
+    revision,sourceSha256,officialVersion,installClick,history,
     deploymentComplete:true,lifecycleComplete:true,profileInitiallyAbsent:true,
     defaultLocations:profileFixture(['before','staged','exerciseClosed','relaunchClosed','uninstalled']),
     doctor:{ok:true,checks},

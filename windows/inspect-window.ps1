@@ -113,6 +113,8 @@ $evidence = [ordered]@{
     cumulativeSelected = $false
     dailyReturned = $false
     heatVisible = $false
+    initialTotal = $false
+    updatedTotal = $false
     contextCloseVisible = $false
     tokenCloseVisible = $false
     meter = $null -ne $meter
@@ -167,7 +169,7 @@ if ($null -ne $meter -and $env:HK_PROBE_MODE -eq 'restore' -and $null -ne $used)
 }
 # Follow the visible route. An unavailable token entry in ring-only mode
 # remains unverified. Never invoke off-screen or hidden controls.
-if ($null -ne $meter -and $env:HK_PROBE_MODE -in @('exercise','restore','tokens')) {
+if ($null -ne $meter -and $env:HK_PROBE_MODE -in @('exercise','restore','tokens','history','historyRefresh','historyRestart')) {
     if ($evidence.tokenOverflow -and !$evidence.tokenDirect) {
         $more = Find-HakimiVisibleControl $moreLabels $true
         if (Invoke-HakimiVisibleButton $more $true) {
@@ -185,7 +187,15 @@ if ($null -ne $meter -and $env:HK_PROBE_MODE -in @('exercise','restore','tokens'
         $heat = Wait-HakimiControl $heatLabels
         $evidence.heatVisible = $null -ne $heat
         $evidence.tokenPanel = $evidence.tokenCloseVisible -and $evidence.heatVisible
-        if ($evidence.tokenPanel) {
+        if ($evidence.tokenPanel -and $env:HK_PROBE_MODE -in @('history','historyRefresh','historyRestart')) {
+            # The only data labels queried are constants from the isolated fixture.
+            $expected = if ($env:HK_PROBE_MODE -eq 'history') { '12,345 Tokens' } else { '35,801 Tokens' }
+            $null = Wait-HakimiControl @($expected)
+            $evidence.initialTotal = $null -ne (Find-HakimiVisibleControl @('12,345 Tokens')) -and
+                $null -ne (Find-HakimiVisibleControl @('12.3K'))
+            $evidence.updatedTotal = $null -ne (Find-HakimiVisibleControl @('35,801 Tokens')) -and
+                $null -ne (Find-HakimiVisibleControl @('35.8K'))
+        } elseif ($evidence.tokenPanel) {
             $days = @('每天','Daily')
             $evidence.initialDaily = Select-HakimiTab $heat $days $true
             if ($evidence.initialDaily) {

@@ -366,3 +366,24 @@ test('Hosted upgrade helper preserves early exit and bounds observation without 
   delayed.emit('exit',1,null);
   assert.equal(await pending(),1);
 });
+
+test('Installed history requires exact synthetic totals at first display, live reread and process restart',()=>{
+  const {desktopFixture}=require('./helpers/windows-observations');
+  const {desktopGate}=require('../windows/evidence');
+  const {historyGate}=require('../windows/installed-history');
+  const fixture=desktopFixture();
+  assert.equal(historyGate(fixture.history,fixture.revision),true);
+  for (const change of [
+    row=>{row.source='account';},row=>{row.authenticated=true;},row=>{row.commit='a'.repeat(40);},
+    row=>{row.expectedTotals[2]++;},row=>{row.windows.reverse();},row=>{row.windows.pop();},
+    row=>{row.windows[0].interaction.initialTotal=false;},row=>{row.windows[0].refresh.initialTotal=true;},
+    row=>{row.windows[0].refresh.updatedTotal=false;},row=>{row.windows[1].interaction.updatedTotal=false;},
+    row=>{row.windows[1].interaction.tokenPanelClosed=false;},row=>{row.windows[1].cleanClose=false;},
+    row=>{row.defaults[1].desktopAbsent=false;},row=>{row.failure='history_incomplete';},row=>{row.unchanged=false;},
+  ]) {
+    const desktop=desktopFixture();
+    change(desktop.history);
+    assert.equal(historyGate(desktop.history,desktop.revision),false);
+    assert.ok(desktopGate(desktop).missing.includes('installedHistory'));
+  }
+});

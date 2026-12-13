@@ -54,11 +54,11 @@ function probe(pid,mode) {
     return {...observation,available:true};
   } catch {return {available:false};}
 }
-async function launch(id,mode) {
+async function launch(id,mode,trial=null,append=null) {
   const dir = versionPath(root,id);
   const app = path.join(dir,'Antigravity.exe');
   const sample={mode,spawned:false,responding:false,cleanClose:false,interaction:null};
-  report.windows.push(sample);
+  (trial || report).windows.push(sample);
   save();
   const childEnv=desktopEnvironment(env);
   sample.noProfileOverrides=!Object.keys(childEnv).some(k=>/^AG_(?:DIR|CLI_DIR|METER_STATE_DIR)$/i.test(k));
@@ -86,12 +86,20 @@ async function launch(id,mode) {
     // Wait for delayed sidebar mounting without toggling a button twice.
     for (let attempt=0;attempt<4;attempt++) {
       const initial=probe(proc.pid,'observe');
-      if ((initial.meter && initial.quota) || proc.exitCode!==null) break;
+      if ((initial.meter && (trial ? initial.tokens : initial.quota)) || proc.exitCode!==null) break;
       await new Promise(resolve=>setTimeout(resolve,1500));
     }
     sample.interaction=probe(proc.pid,mode);
-    sample.missingControls=['meter','tokens','quota'].filter(id=>sample.interaction[id]!==true);
+    sample.missingControls=(trial?['meter','tokens']:['meter','tokens','quota']).filter(id=>sample.interaction[id]!==true);
     save();
+    if (trial && append) {
+      append();
+      // Reopen after the renderer's normal 15-second forced-refresh interval.
+      // No renderer hook or test override is installed in the client.
+      await new Promise(resolve=>setTimeout(resolve,16500));
+      sample.refresh=probe(proc.pid,'historyRefresh');
+      save();
+    }
     assert.equal(proc.exitCode,null);
     for (const dir of [profile,...['meter','antigravity-data','logs','Crashpad'].map(name=>path.join(profile,name))]) {
       guard(dir);
@@ -114,7 +122,11 @@ async function launch(id,mode) {
       sample.cleanClose=true;
       sample.preferenceWritten=(mode==='exercise' && sample.interaction?.toggled && preferenceWritten('remaining')) ||
         (mode==='restore' && sample.interaction?.restored && preferenceWritten('used')) || false;
-      if (!sampleDefaults(mode==='exercise'?'exerciseClosed':'relaunchClosed')) throw Error('Unexpected default profile after window close');
+      if (trial) {
+        const defaults=observeDefaults(env,mode+'Closed');
+        trial.defaults.push(defaults);
+        if (!allAbsent(defaults)) throw Error('Unexpected default profile during history observation');
+      } else if (!sampleDefaults(mode==='exercise'?'exerciseClosed':'relaunchClosed')) throw Error('Unexpected default profile after window close');
     } finally {proc.unref();save();}
   }
   return sample.interaction;
@@ -189,6 +201,16 @@ async function run() {
   assert.equal(installed.revision,clean.revision);
   report.deployment.sameVersionCache=true;
   inspectActivation('activate',next,'cached');
+  if (!report.windowFailure) {
+    step('Testing synthetic local transcript totals in the cached client');
+    try {
+      await require('./installed-history').observeHistory({id:next,report,launch,save});
+    } catch {
+      if (report.history) report.history.failure='history_incomplete';
+      save();
+      if (observe(versionPath(root,next)).count!==0) throw Error('History client remains open');
+    }
+  }
   runAction(report.setup,'rollback');
   inspectActivation('rollback',first,'initial');
   runAction(report.setup,'uninstall');

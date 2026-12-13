@@ -80,6 +80,7 @@ function desktopGate(report) {
   const {observedAt,checkpoints}=require('./profile-observation');
   if (report?.profileInitiallyAbsent!==true || !observedAt(report?.defaultLocations,checkpoints)) missing.push('profileIsolation');
   if (!pair) missing.push('twoObservableWindows');
+  if (!require('./installed-history').historyGate(report?.history,report?.revision)) missing.push('installedHistory');
   const checks=report?.doctor?.checks;
   const installed=['tree','header','version','vendor_signature','worker','tools','meter','language',
     'markdown','updater','tabs','power','startup'];
