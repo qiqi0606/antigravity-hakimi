@@ -1589,12 +1589,13 @@ test('Windows visibly labels last-known SSH quota until a successful same-host r
             modelQuotaGroups:[{displayName:'Gemini Models',buckets}]}}};
       }
     }});
-  const host=doc.getElementById('ag-model-quota-host');
-  const card=id=>host.shadowRoot.getElementById('model-quota-'+id);
   const flush=()=>new Promise(resolve=>setImmediate(resolve));
   const state=()=>api.getModelQuotaStateForTest();
   try {
     await flush();
+    const host=doc.getElementById('ag-model-quota-host');
+    assert.ok(host,'the first successful quota response must mount the card');
+    const card=id=>host.shadowRoot.getElementById('model-quota-'+id);
     assert.equal(state().quotaSynced,true);
     assert.equal(state().progressValue,38);
     assert.equal(card('sync').hidden,true);
