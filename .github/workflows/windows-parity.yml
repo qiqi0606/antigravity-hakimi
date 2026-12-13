@@ -80,7 +80,12 @@ jobs:
           retention-days: 7
       - name: Run regressions, native setup and Edge checks against that renderer
         id: suites
-        if: success() && steps.scope.outputs.mode == 'desktop' && steps.styles.outcome == 'success'
+        # Preserve independent regression and desktop evidence even when
+        # a visual comparison fails. Packaging still requires overall success.
+        if: >-
+          !cancelled() && steps.scope.outputs.mode == 'desktop' &&
+          steps.renderer.outcome == 'success' && steps.renderer.outputs.renderer_changed != 'true' &&
+          (steps.styles.outcome == 'success' || steps.styles.outcome == 'failure')
         shell: pwsh
         env:
           HK_RENDERER_RECORD: ${{ steps.renderer.outputs.renderer_record }}
