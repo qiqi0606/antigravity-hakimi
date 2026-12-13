@@ -147,3 +147,32 @@ test('Windows cross-version log and both raw observations must match the exact u
   fs.appendFileSync(path.join(folder,'upgrade.txt'),'changed');
   assert.deepEqual(inspect().issues,['upgrade-profile.json','upgrade']);
 });
+
+test('Windows early renderer handoff binds the current attempt, command, output bytes and original mismatch',()=>{
+  const {resumeRenderer}=require('../windows/renderer-stage');
+  const sha=bytes=>require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+  const renderer=Buffer.from('rendered'),log=Buffer.from('build ok');
+  const task={id:'renderer',kind:'tool',args:['scripts/build-renderer.js']};
+  const report={commit:'a'.repeat(40),ref:'windows-parity',run:'run/attempts/1',
+    platform:'Windows',image:'2022',node:'v22',powerShell:'7',powershellSyntax:[{ok:true}],
+    excluded:[],missingSuites:[],verifiedFeatures:[]};
+  const manifest={revision:report.commit,branch:report.ref,sha256:{'payload/dist/meter-renderer.js':sha(renderer)}};
+  const entry={...task,executable:'node',status:'ok',exit:0,logSha256:sha(log)};
+  const recorded={...report,started:'2026-11-01T12:00:00.000Z',rendererBuilt:true,rendererCurrent:false,
+    commands:[entry],rendererSha256:sha(renderer),ok:true,desktop:{unverified:true}};
+  const read=(change={},overrides={})=>{
+    const bytes=Buffer.from(JSON.stringify({...recorded,...change}));
+    return resumeRenderer({bytes,recordSha:sha(bytes),report,renderer,log,manifest,task,...overrides});
+  };
+  assert.deepEqual(read(),{started:recorded.started,rendererBuilt:true,rendererCurrent:false,
+    commands:[entry],rendererSha256:sha(renderer)});
+  for(const change of [{run:'run/attempts/2'},{ref:'main'},{commit:'b'.repeat(40)},{rendererBuilt:false},
+    {commands:[entry,entry]},{commands:[{...entry,exit:1}]},{commands:[{...entry,args:['other.js']}]},
+    {rendererCurrent:null},{powershellSyntax:[]},{missingSuites:['absent']},{verifiedFeatures:['APP-1']}]) {
+    assert.throws(()=>read(change));
+  }
+  for(const override of [{recordSha:'0'.repeat(64)},{log:Buffer.from('wrong')},{renderer:Buffer.from('changed')},
+    {manifest:{...manifest,revision:'e'.repeat(40)}},{manifest:{...manifest,sha256:{}}}]) {
+    assert.throws(()=>read({},override));
+  }
+});

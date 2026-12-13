@@ -34,6 +34,15 @@ const report = {
 };
 const rendererPath='payload/dist/meter-renderer.js';
 const originalRenderer=fs.readFileSync(rendererPath);
+const phase=process.argv[2] || 'all';
+if (!['all','renderer','resume'].includes(phase)) throw Error('Unknown verification phase');
+if (phase==='resume') {
+  const file=name=>fs.readFileSync(path.join(output,name));
+  Object.assign(report,require('./renderer-stage').resumeRenderer({
+    bytes:file('commands.json'),recordSha:env.HK_RENDERER_RECORD,report,task:plan.commands[0],
+    renderer:originalRenderer,log:file('renderer.txt'),manifest:require('./toolset').verifyManifest(base),
+  }));
+}
 function snapshot() {
   const lines = [
     '# Windows CI evidence',report.run,'','Commit '+report.commit+' on '+report.ref,
@@ -170,7 +179,7 @@ function run(id,args,{timeout=150000,plan,kind='tool',requiresBuild=false}={}) {
   return entry.status==='ok';
 }
 
-for (const task of plan.commands) {
+for (const task of plan.commands.slice(phase==='resume'?1:0)) {
   if (task.reason) {
     report.commands.push({id:task.id,kind:task.kind,executable:'node',args:task.args,
       status:'not_run',exit:null,reason:task.reason});
@@ -214,6 +223,9 @@ for (const task of plan.commands) {
   if (!report.rendererCurrent) fs.copyFileSync(rendererPath,path.join(output,'meter-renderer.js'),fs.constants.COPYFILE_EXCL);
   require('./toolset').writeManifest(base,env.GITHUB_SHA,env.GITHUB_REF_NAME);
   snapshot();
+  // All files are synchronous and closed. The next workflow step uploads
+  // the comparison bytes before the longer suites run on this same VM.
+  if (phase==='renderer') return;
 }
 const desktopEvidence=path.join(output,'lifecycle.json');
 try {report.desktop=JSON.parse(read(desktopEvidence));} catch {report.desktop=null;}

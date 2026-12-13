@@ -1,3 +1,4 @@
+param([ValidateSet('all','renderer','resume')][string] $Phase = 'all')
 $ErrorActionPreference = 'Stop'
 if (!$IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
     $env:GITHUB_REPOSITORY -ne 'qiqi0606/antigravity-hakimi' -or $env:HK_PUBLIC -ne 'true' -or
@@ -7,18 +8,33 @@ if (!$IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -
 $PSNativeCommandUseErrorActionPreference = $false
 $env:HK_PS_VERSION = $PSVersionTable.PSVersion.ToString()
 $dir = New-Item -ItemType Directory -Path artifacts/verify/ci -Force
-$checks = foreach ($file in Get-ChildItem -LiteralPath windows -File -Filter '*.ps1') {
-    $errorsFound = $null
-    [void][Management.Automation.Language.Parser]::ParseFile($file.FullName,[ref]$null,[ref]$errorsFound)
-    [pscustomobject]@{
-        script = $file.Name
-        errors = @($errorsFound | ForEach-Object { $_.ErrorId })
-        ok = !$errorsFound
+if ($Phase -ne 'resume') {
+    $checks = foreach ($file in Get-ChildItem -LiteralPath windows -File -Filter '*.ps1') {
+        $errorsFound = $null
+        [void][Management.Automation.Language.Parser]::ParseFile($file.FullName,[ref]$null,[ref]$errorsFound)
+        [pscustomobject]@{
+            script = $file.Name
+            errors = @($errorsFound | ForEach-Object { $_.ErrorId })
+            ok = !$errorsFound
+        }
     }
+    ConvertTo-Json -InputObject @($checks) -Depth 5 | Set-Content -LiteralPath (Join-Path $dir.FullName 'powershell.json') -Encoding utf8NoBOM
 }
-ConvertTo-Json -InputObject @($checks) -Depth 5 | Set-Content -LiteralPath (Join-Path $dir.FullName 'powershell.json') -Encoding utf8NoBOM
-node windows/ci.js
+node windows/ci.js $Phase
 $exitCode = $LASTEXITCODE
+if ($Phase -eq 'renderer' -and $exitCode -eq 0) {
+    $record = Join-Path $dir.FullName 'commands.json'
+    $first = Get-Content -Raw -LiteralPath $record | ConvertFrom-Json
+    if ($first.rendererBuilt -ne $true -or $first.commands.Count -ne 1 -or $first.commit -ne $env:GITHUB_SHA) {
+        throw 'Renderer step did not produce a complete command record'
+    }
+    $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $record).Hash.ToLowerInvariant()
+    "renderer_record=$sha" | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8NoBOM
+    if ($first.rendererCurrent -eq $false) {
+        'renderer_changed=true' | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8NoBOM
+    }
+    return
+}
 $summary = Join-Path $dir.FullName 'results.md'
 if (Test-Path -LiteralPath $summary) {
     Get-Content -LiteralPath $summary | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8NoBOM

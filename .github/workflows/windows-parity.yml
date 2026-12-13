@@ -30,10 +30,28 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Build renderer and run regression suites
-        id: inspect
+      - name: Build renderer and record the exact inputs
+        id: renderer
         shell: pwsh
-        run: ./windows/verify.ps1
+        run: ./windows/verify.ps1 -Phase renderer
+      - name: Make changed renderer available before desktop verification
+        if: steps.renderer.outputs.renderer_changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-renderer-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            artifacts/verify/ci/meter-renderer.js
+            artifacts/verify/ci/renderer.txt
+            artifacts/verify/ci/commands.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Run every regression and desktop check against that renderer
+        id: inspect
+        if: "!cancelled() && steps.renderer.outcome == 'success'"
+        shell: pwsh
+        env:
+          HK_RENDERER_RECORD: ${{ steps.renderer.outputs.renderer_record }}
+        run: ./windows/verify.ps1 -Phase resume
       - name: Verify installed Windows meter, quota and restart controls
         shell: pwsh
         run: |
