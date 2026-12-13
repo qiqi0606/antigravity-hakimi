@@ -575,6 +575,10 @@
         btn.textContent = '🌙';
         btn.title = t('theme.darkTitle');
       }
+      if (windowsAppearance) {
+        const label = currentThemeMode === 'auto' ? 'theme.auto' : currentThemeMode === 'light' ? 'theme.light' : 'theme.dark';
+        btn.setAttribute('aria-label', t('header.theme.aria') + ' · ' + t(label));
+      }
     });
     applyHeatmapPalette();
     syncSwatchAndResetButtons();

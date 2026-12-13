@@ -437,6 +437,7 @@
     'colors.btn.restorePreset': { 'zh-CN': '恢复预设', 'zh-TW': '恢復預設', en: 'Reset Preset' },
     'colors.btn.restoreDefault': { 'zh-CN': '恢复默认', 'zh-TW': '恢復預設', en: 'Default' },
     'theme.saveFailed': { 'zh-CN': '外观设置未保存，重启后可能恢复旧设置。', 'zh-TW': '外觀設定未儲存，重新啟動後可能恢復舊設定。', en: 'Appearance could not be saved. Restarting may restore the previous settings.' },
+    'theme.auto': { 'zh-CN': '跟随宿主', 'zh-TW': '跟隨宿主', en: 'Follow IDE' },
     'theme.light': { 'zh-CN': '浅色', 'zh-TW': '淺色', en: 'Light' },
     'theme.dark': { 'zh-CN': '深色', 'zh-TW': '深色', en: 'Dark' },
     'theme.autoTitle': { 'zh-CN': '当前主题：跟随宿主 ({mode})\n点击切换为：浅色模式', 'zh-TW': '目前主題：跟隨宿主 ({mode})\n點擊切換為：淺色模式', en: 'Theme: Follow IDE ({mode})\nClick to switch to Light' },
