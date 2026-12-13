@@ -84,6 +84,18 @@ test('The Windows desktop and backend inherit only the private home while explic
   const tool=platform.userToolEnv(custom);
   assert.equal(tool.AG_DIR,'prior application data');
   assert.equal(tool.AG_METER_STATE_DIR,'prior meter');
+  const login={...custom,home:home.toUpperCase(),EXTRA:'shell'};
+  const connection={AG_DIR:'connection data',EXTRA:'override',UserProfile:home};
+  const ssh=platform.userToolEnv(custom,login,connection);
+  assert.equal(ssh.USERPROFILE,original);
+  assert.equal(ssh.HOME,undefined);
+  assert.equal(ssh.home,undefined);
+  assert.equal(ssh.UserProfile,undefined);
+  assert.equal(ssh.AG_DIR,'connection data');
+  assert.equal(ssh.AG_METER_STATE_DIR,'prior meter');
+  assert.equal(ssh.EXTRA,'override');
+  assert.equal(custom.USERPROFILE,home);
+  assert.equal(login.AG_DIR,path.join(profile,'antigravity-data'));
   if (process.platform==='win32') {
     const child=require('../payload/dist/meter-shell-runner').buildCleanChildEnv({env:custom});
     assert.equal(child.AG_DIR,tool.AG_DIR);

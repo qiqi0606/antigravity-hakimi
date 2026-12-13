@@ -14,12 +14,25 @@ function userHome(env=process.env) {
 }
 // Only restore the caller's home paths for explicitly launched user tools.
 // The desktop and its own backend inherit the private home.
-function userToolEnv(env=process.env) {
+function userToolEnv(env=process.env,...layers) {
   const restored={...env};
   const original=originalHomes.get(env);
   if (original) {
     for (const key of Object.keys(restored)) if (homeKeys.includes(key.toUpperCase())) delete restored[key];
     for (const key of homeKeys) if (original[key]!==undefined) restored[key]=original[key];
+  }
+  // A Windows login shell can return a full snapshot of the desktop
+  // environment. Do not reapply the private paths over the user's settings.
+  for (const layer of layers) {
+    if (!layer || typeof layer!=='object' || Array.isArray(layer)) continue;
+    for (const [field,value] of Object.entries(layer)) {
+      const key=field.toUpperCase();
+      if (original && homeKeys.includes(key)) {
+        if (typeof value==='string' && typeof env[key]==='string' &&
+            path.win32.normalize(value).toLowerCase()===path.win32.normalize(env[key]).toLowerCase()) continue;
+        restored[key]=value;
+      } else if (field!=='__proto__') restored[field]=value;
+    }
   }
   return restored;
 }

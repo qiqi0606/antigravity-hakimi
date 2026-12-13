@@ -2474,21 +2474,23 @@ async function resolveRemoteTokenSyncEnv(key, options = {}) {
   if (options.env && typeof options.env === 'object') {
     merged = { ...options.env };
   } else {
-    merged = process.platform==='win32' ? require('./windows-profile').userToolEnv() : { ...process.env };
+    const layers = [];
     const manager = options.manager || getRemoteManagerForHost(key);
     const entry = options.entry || getRemoteEntryForHost(key);
     if (manager?.inputs && typeof manager.inputs.loginShellEnv === 'function') {
       try {
         const shellEnv = await manager.inputs.loginShellEnv();
         if (shellEnv && typeof shellEnv === 'object' && !Array.isArray(shellEnv)) {
-          Object.assign(merged, shellEnv);
+          layers.push(shellEnv);
         }
       } catch {}
     }
     const connEnv = entry?.connection?.opts?.env;
     if (connEnv && typeof connEnv === 'object' && !Array.isArray(connEnv)) {
-      Object.assign(merged, connEnv);
+      layers.push(connEnv);
     }
+    merged = process.platform==='win32' ? require('./windows-profile').userToolEnv(process.env, ...layers)
+      : Object.assign({ ...process.env }, ...layers);
   }
   delete merged.SSH_ASKPASS;
   merged.SSH_ASKPASS_REQUIRE = 'never';
