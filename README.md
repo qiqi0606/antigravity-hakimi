@@ -1,5 +1,9 @@
 # antigravity-hakimi (`哈基米.app`)
 
+> **Windows x64 开发分支**　[安装、启动与回滚](windows/README.md) · [界面对照与验收记录](artifacts/verify/VERIFICATION_REPORT.md) · [逐项功能表](windows/PARITY.md)
+>
+> Windows 版使用独立客户端和用户目录。当前仅供隔离验收，真实登录、额度刷新及部分远端操作仍待验证。下方为上游 macOS 与 Linux 说明，Windows 版不提供修改账号或服务权限的功能。
+
 > 面向 **macOS Apple Silicon (ARM64)**，直接从官方更新源拉取并验签最新版 Antigravity（无需预先安装原版，也可离线基于本地只读 `/Applications/Antigravity.app`）构建独立增强版桌面客户端 **`/Applications/哈基米.app`**。与官方客户端共享 Google 登录态、历史对话与设置，同时严格保持官方 `/Applications/Antigravity.app`（及 `.orig`）只读不改。
 
 ---

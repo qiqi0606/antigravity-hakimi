@@ -183,7 +183,7 @@ cross-version.json 和 upgrade-profile.json 已在第六和第七轮记录三个
 install-click.json 单独记录图形界面调用缓存安装到卸载的结果。第六和第七轮未取得安装器交互的有效记录。不得把提交、候选入口或文本审查视为成功的测试结果。
 
 ## 明确缺口
-- README 第 34 行声明输入与输出速率。payload/dist/meter-core.js 第 505 至 524 行的计算没有独立输入耗时，先保留 METER-7 阻塞，待实机核对。
+- 上游 450fe4c 的 README 第 34 行声明输入与输出速率。payload/dist/meter-core.js 第 505 至 524 行的计算没有独立输入耗时，先保留 METER-7 阻塞，待实机核对。
 - 1b26fc1 仅增加离线模拟约定三行注释。未实现该场景，无开关或自动改写，更不作为验收结果。
 - 不修改服务端权限、账号地区和免费层级。Windows 禁用 CLI 修改，保留官方 SSH 引导。原 macOS/Linux 源码保留。
 - SSH-7 未实现。[官方 SSH 条件](https://antigravity.google/docs/ssh/) 仅列 Linux x64 和 arm64 远端，没有找到获准的已有 Mac 桌面附着接口。阶段性本地接入不代表已连接。
