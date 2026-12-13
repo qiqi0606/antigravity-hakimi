@@ -40,6 +40,14 @@
 
 切换账号后清除当前会话的速率和缓存读数，保留已汇总的历史。仅当前主机已绑定账号的周期摘要可以更新表单。切换 SSH 主机后，新主机可以立即读取历史。初始请求未就绪时，页面可见期间会在 2.5 秒、5 秒的间隔内重试，失败不计为同步成功。不会改读本机额度。打开 Token 面板可以重读统计，距上次读取达到 15 秒时会要求重新扫描。会话完成触发的服务端额度强刷仍执行上游 10 分钟冷却。
 
+## 跨版本验收
+
+仅在获准的个人 fork Windows Actions 中运行。选取 [Google 历史版本](https://antigravity.google/releases/) 的 Windows x64 官方来源。[2.39.0 对象元数据](https://storage.googleapis.com/storage/v1/b/antigravity-public/o/antigravity-hub%2F2.39.0-6460267027103744%2Fwindows-x64%2FAntigravity-x64.exe?fields=name,size,generation,crc32c,updated) 和 [2.40.0 对象元数据](https://storage.googleapis.com/storage/v1/b/antigravity-public/o/antigravity-hub%2F2.40.0-5902526466359296%2Fwindows-x64%2FAntigravity-x64.exe?fields=name,size,generation,crc32c,updated) 用于固定对象代次、大小和 CRC32C。2.40.0 另比对[官方更新清单](https://antigravity-hub-auto-updater-974169037036.us-central1.run.app/manifest/latest-x64-win.yml)的 SHA-512。2.39.0 的 SHA-512 只能在下载时实测。两个来源均须通过 Google LLC 签名验证后再解包。
+
+独立的 upgrade 任务计划从 2.39.0 切换到 2.40.0，再回滚并移除两版。每次启动要观察响应窗口、正常退出和相同资料标记。切换后和回滚后暂存指针应消失。移除后不得残留版本、回执或未完成事务。分别记录 cross-version.json 和 upgrade-profile.json。对两个原始目录和下载文件复核到移除结束，随后清理托管机临时来源。只上传允许的证据和自有工具。
+
+本场景由更新助手发起，不验证应用内点击、账号、注册安装共存或真实会话。尚未执行。
+
 ## 远端证据
 
 三个缩放比例的会话页各有一份 fixture-session-倍率.json 和同名 PNG。页面在加载渲染器前注入纯离线的测试接口，让真实页面定时器轮询四次。timeline 依次记录上下文百分比、输出 tok/s、缓存命中千分比、周和五小时已用百分比、累计千 Token。模拟网络故障时前三列为空，后面三项保留前值。恢复后重新显示速率和缓存。这里只验证模拟接口下的页面行为，没有调用真实服务。
