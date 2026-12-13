@@ -130,39 +130,42 @@
         compare.cli={text:title.textContent.trim(),rect:[left,y,right,bottom],
           css:[style.color,style.fontFamily,style.fontSize,style.fontWeight,style.lineHeight,style.letterSpacing]};
       }
-      for (const id of ['badge','badge-pct-val','badge-speed','badge-cache','badge-tokens','token-amount']) inspect(top(id));
-      if (top('badge-pct-val').textContent.trim()!=='60%' || top('token-amount').textContent.trim()!=='120.0K') {
-        throw Error('data:counters');
-      }
-      if (scene==='minimized') {
-        inspect(quota('dot'));
-        if (!api.getModelQuotaStateForTest().dotInnerVisible) throw Error('data:double-ring');
-      } else {
-        for (const id of ['progress','5h-progress','display-mode','minimize','shortcuts-btn']) inspect(quota(id));
-        const remaining=scene==='remaining';
-        for (const [id,percent] of [['progress',remaining?47:53],['5h-progress',remaining?10:90]]) {
-          const fill=quota(id+'-fill');
-          if (platform) for (const animation of fill.getAnimations()) animation.finish();
-          inspect(fill);
-          const expected=quota(id).getBoundingClientRect().width*percent/100;
-          if (Math.abs(fill.getBoundingClientRect().width-expected)>.05) throw Error('data:fill');
+      function inspectScene() {
+        for (const id of ['badge','badge-pct-val','badge-speed','badge-cache','badge-tokens','token-amount']) inspect(top(id));
+        if (top('badge-pct-val').textContent.trim()!=='60%' || top('token-amount').textContent.trim()!=='120.0K') {
+          throw Error('data:counters');
         }
-        if (+quota('progress').getAttribute('aria-valuenow')!==(remaining?47:53) ||
-            +quota('5h-progress').getAttribute('aria-valuenow')!==(remaining?10:90)) throw Error('data:quota');
+        if (scene==='minimized') {
+          inspect(quota('dot'));
+          if (!api.getModelQuotaStateForTest().dotInnerVisible) throw Error('data:double-ring');
+        } else {
+          for (const id of ['progress','5h-progress','display-mode','minimize','shortcuts-btn']) inspect(quota(id));
+          const remaining=scene==='remaining';
+          for (const [id,percent] of [['progress',remaining?47:53],['5h-progress',remaining?10:90]]) {
+            const fill=quota(id+'-fill');
+            if (platform) for (const animation of fill.getAnimations()) animation.finish();
+            inspect(fill);
+            const expected=quota(id).getBoundingClientRect().width*percent/100;
+            if (Math.abs(fill.getBoundingClientRect().width-expected)>.05) throw Error('data:fill');
+          }
+          if (+quota('progress').getAttribute('aria-valuenow')!==(remaining?47:53) ||
+              +quota('5h-progress').getAttribute('aria-valuenow')!==(remaining?10:90)) throw Error('data:quota');
+        }
+        if (scene==='shortcuts') {
+          inspect(shortcut('model-shortcuts-popover'));
+          inspect(shortcut('ms-close'));
+        } else if (scene==='history') {
+          for (const id of ['panel-tokens','close-tokens','t-total-val','t-total-sub','h-tab-daily']) inspect(top(id));
+        } else if (scene==='context' || scene==='auto' || scene==='speed' || scene==='settings' || scene==='palette') {
+          for (const id of ['panel','close','tab-ctx-session','tab-ctx-speed','tab-ctx-settings']) inspect(top(id));
+          if (scene==='context' || scene==='auto') {
+            for (const id of ['speed-val','cache-val','key-used','key-limit','key-remaining']) inspect(top(id));
+          } else if (scene==='palette') inspect(top('swatch-ringUsed'));
+          else if (scene==='settings') inspect(top('btn-collapse-hakimi-upgrade'));
+          else if (top('tab-ctx-speed').getAttribute('aria-selected')!=='true') throw Error('control:speed');
+        }
       }
-      if (scene==='shortcuts') {
-        inspect(shortcut('model-shortcuts-popover'));
-        inspect(shortcut('ms-close'));
-      } else if (scene==='history') {
-        for (const id of ['panel-tokens','close-tokens','t-total-val','t-total-sub','h-tab-daily']) inspect(top(id));
-      } else if (scene==='context' || scene==='auto' || scene==='speed' || scene==='settings' || scene==='palette') {
-        for (const id of ['panel','close','tab-ctx-session','tab-ctx-speed','tab-ctx-settings']) inspect(top(id));
-        if (scene==='context' || scene==='auto') {
-          for (const id of ['speed-val','cache-val','key-used','key-limit','key-remaining']) inspect(top(id));
-        } else if (scene==='palette') inspect(top('swatch-ringUsed'));
-        else if (scene==='settings') inspect(top('btn-collapse-hakimi-upgrade'));
-        else if (top('tab-ctx-speed').getAttribute('aria-selected')!=='true') throw Error('control:speed');
-      }
+      inspectScene();
       compare.ready=true;
       window.hakimiFixtureSample=()=>{
         try {
@@ -171,6 +174,7 @@
             if (!node.isConnected) throw Error('control:detached');
             inspect(node,id);
           }
+          inspectScene();
           if (compare.cli) {
             const title=top('btn-collapse-cli-unlock').querySelector('[data-i18n="settings.cliUnlock.title"]');
             const range=document.createRange();
@@ -181,8 +185,9 @@
               css:[style.color,style.fontFamily,style.fontSize,style.fontWeight,style.lineHeight,style.letterSpacing]};
           }
           return {...compare,scale:devicePixelRatio,viewport:[innerWidth,innerHeight]};
-        } catch {
-          return {...compare,ready:false,failure:'control:sample'};
+        } catch (error) {
+          const failure=/^(control|obstructed|theme|visibility|data):[a-z0-9-]+$/i.test(error.message) ? error.message : 'control:sample';
+          return {...compare,ready:false,failure};
         }
       };
     } catch (e) {

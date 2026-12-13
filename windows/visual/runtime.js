@@ -18,7 +18,7 @@ async function open(edge,flags,environment) {
   return {
     version:browser.version(),
     close:()=>browser.close(),
-    async capture({item,variant,origin,key,dest,name}) {
+    async capture({item,variant,origin,key,dest,name,onFrame}) {
       if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin) || !/^[a-f0-9-]{36}$/.test(key)) throw Error('Bad fixture address');
       const context=await browser.newContext({viewport:{width:1440,height:960},deviceScaleFactor:item.scale,
         locale:'zh-CN',timezoneId:'UTC',serviceWorkers:'block',acceptDownloads:false});
@@ -41,7 +41,9 @@ async function open(edge,flags,environment) {
             captured:true,image:imageRecord(bytes)};
           fs.writeFileSync(path.join(dest,stem+'.png'),bytes);
           fs.writeFileSync(path.join(dest,stem+'.json'),JSON.stringify(sample,null,2));
-          series.push({sample,bytes});
+          const observation={sample,bytes};
+          series.push(observation);
+          onFrame?.(observation);
         }
         return {...series[0],series};
       } finally {await context.close();}

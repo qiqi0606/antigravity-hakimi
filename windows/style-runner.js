@@ -72,7 +72,7 @@ const allowed=new Set(('PATH PATHEXT SYSTEMROOT SYSTEMDRIVE WINDIR COMSPEC PROGR
   'COMMONPROGRAMFILES COMMONPROGRAMFILES(X86) COMMONPROGRAMW6432 PROGRAMDATA USERNAME PROCESSOR_ARCHITECTURE NUMBER_OF_PROCESSORS PUBLIC').split(' '));
 for (const [name,value] of Object.entries(env)) if (allowed.has(name.toUpperCase())) childEnv[name]=value;
 let visual;
-async function render(item,variant) {
+async function render(item,variant,onFrame) {
   const key=randomUUID();
   const name=item.base+'-'+variant;
   const output=path.join(dest,name+'.png');
@@ -114,7 +114,7 @@ async function render(item,variant) {
   });
   try {
     await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
-    if (!platformOnly) return await visual.capture({item,variant,origin:'http://127.0.0.1:'+server.address().port,key,dest,name});
+    if (!platformOnly) return await visual.capture({item,variant,origin:'http://127.0.0.1:'+server.address().port,key,dest,name,onFrame});
     const args=['--headless',...rasterFlags,'--no-first-run','--disable-extensions','--disable-background-networking','--no-default-browser-check',
       '--user-data-dir='+path.join(profile.dir,'edge'),'--window-size=1440,960','--force-device-scale-factor='+item.scale,
       '--virtual-time-budget='+(platformOnly?8500:4600),'--screenshot='+output,'http://127.0.0.1:'+server.address().port+'/frame/'+key];
@@ -166,20 +166,36 @@ async function compareMatrix() {
     return report;
   }
   async function measure(item) {
-    const result={...item,valid:false,passed:false,platformLabel:false,issues:[]};
+    const result={...item,valid:false,passed:false,platformLabel:false,issues:[],frames:{upstream:[],windows:[]}};
     rows.push(result);
-    try {
-      const [a,b]=await Promise.all(['upstream','windows'].map(v=>render(item,v)));
-      const first=compare(item,a.sample,b.sample,a.bytes,b.bytes);
-      Object.assign(result,{initial:first,valid:first.valid,parts:first.parts,delta:first.delta,
-        upstream:a.sample.image?.sha256,windows:b.sample.image?.sha256,
-        issues:[a.sample,b.sample].map(x=>x.metrics?.failure||(!x.metrics?'no measurement':null))});
+    const first={};
+    function observe(variant,{sample,bytes}) {
+      result.frames[variant].push({index:sample.index,elapsedMs:sample.elapsedMs,
+        valid:validMeasurement(sample,item),sha256:sample.image?.sha256,failure:sample.metrics?.failure});
+      if (sample.index===0 && variant!=='control') first[variant]={sample,bytes};
+      if (!result.initial && first.upstream && first.windows) {
+        const a=first.upstream,b=first.windows;
+        const initial=compare(item,a.sample,b.sample,a.bytes,b.bytes);
+        Object.assign(result,{initial,valid:initial.valid,parts:initial.parts,delta:initial.delta,
+          upstream:a.sample.image?.sha256,windows:b.sample.image?.sha256,
+          issues:[a.sample,b.sample].map(x=>x.metrics?.failure||(!x.metrics?'no measurement':null))});
+      }
       save();
+    }
+    try {
+      const pair=await Promise.allSettled(['upstream','windows'].map(v=>render(item,v,x=>observe(v,x))));
+      for (const [index,outcome] of pair.entries()) {
+        if (outcome.status==='rejected') result.issues.push((index?'windows':'upstream')+' '+outcome.reason?.name);
+      }
+      const failed=pair.find(outcome=>outcome.status==='rejected');
+      if (failed) throw failed.reason;
+      const [a,b]=pair.map(outcome=>outcome.value);
       result.series=fixedSeries(item,a,b);
       result.passed=result.series.exact;
       if (result.series.labels) {
         const control={...item,base:item.base+'-label-control',control:'label'};
-        const c=await render(control,'upstream');
+        result.frames.control=[];
+        const c=await render(control,'upstream',x=>observe('control',x));
         const checks=fixedSeries(item,c,b);
         result.sameLabel={...checks,sha256:c.sample.image?.sha256,
           passed:checks.exact && c.series.every((x,i)=>x.sample.metrics?.cli?.text===b.series[i].sample.metrics?.cli?.text)};
@@ -211,13 +227,28 @@ async function compareMatrix() {
 }
 async function main() {
   if (platformOnly) return await platformChecks();
+  // Keep a diagnostic even if the dependency or browser cannot initialize.
+  // Never retain raw exception text, launch arguments or environment values.
+  const startup={baseline:pin,revision:env.GITHUB_SHA,synthetic:true,expected:matrix.length,
+    observed:0,passed:0,platformLabels:0,rows:[],stage:'prepare'};
+  function phase(stage) {
+    startup.stage=stage;
+    fs.writeFileSync(path.join(dest,'comparison.json'),JSON.stringify(startup,null,2));
+    fs.writeFileSync(path.join(dest,'comparison.md'),'合成画面对照尚未完成，当前步骤为 '+stage+'。\n');
+    console.log('Visual observation:',stage);
+  }
+  phase('prepare');
   const profile=temporary(os.tmpdir(),'hakimi-measurements-');
   try {
     const local=path.join(profile.dir,'local'),roaming=path.join(profile.dir,'roaming');
     fs.mkdirSync(local);
     fs.mkdirSync(roaming);
-    visual=await require('./visual/runtime').open(edge,rasterFlags,{...childEnv,USERPROFILE:profile.dir,
+    phase('runtime');
+    const {open}=require('./visual/runtime');
+    phase('launch');
+    visual=await open(edge,rasterFlags,{...childEnv,USERPROFILE:profile.dir,
       HOME:profile.dir,TEMP:profile.dir,TMP:profile.dir,LOCALAPPDATA:local,APPDATA:roaming});
+    phase('capture');
     await compareMatrix();
   } finally {
     try {await visual?.close();} finally {profile.remove();}
