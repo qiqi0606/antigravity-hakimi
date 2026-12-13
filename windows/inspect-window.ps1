@@ -128,6 +128,9 @@ $evidence = [ordered]@{
     speedSelected = $false
     settingsSelected = $false
     sessionReturned = $false
+    savedSpeedTab = $false
+    restoredSpeedTab = $false
+    restoredSessionTab = $false
     initialDaily = $false
     weeklySelected = $false
     monthlySelected = $false
@@ -173,8 +176,8 @@ $evidence = [ordered]@{
 }
 # Restrict interaction to known Hakimi controls. No window activation, screenshots,
 # physical pointer movement, login interaction or reading arbitrary text.
-if ($null -ne $meter -and $env:HK_PROBE_MODE -eq 'exercise') {
-    if ($null -ne $remaining -and (Invoke-HakimiVisibleButton $remaining)) {
+if ($null -ne $meter -and $env:HK_PROBE_MODE -in @('exercise','restore','tokens')) {
+    if ($env:HK_PROBE_MODE -eq 'exercise' -and $null -ne $remaining -and (Invoke-HakimiVisibleButton $remaining)) {
         $evidence.toggled = $null -ne (Find-HakimiVisibleControl $usedLabels)
     }
     if (Invoke-HakimiVisibleButton $meter $true) {
@@ -186,11 +189,18 @@ if ($null -ne $meter -and $env:HK_PROBE_MODE -eq 'exercise') {
         $evidence.panel = $null -ne $close -and $null -ne $tabs
         if ($evidence.panel) {
             $sessions = @('当前会话','目前工作階段','Session')
-            $evidence.initialSession = Select-HakimiTab $tabs $sessions $true
-            if ($evidence.initialSession) {
-                $evidence.speedSelected = Select-HakimiTab $tabs @('速度对比','速度對比','Speed')
-                $evidence.settingsSelected = Select-HakimiTab $tabs @('配置','setting')
-                $evidence.sessionReturned = Select-HakimiTab $tabs $sessions
+            $speeds = @('速度对比','速度對比','Speed')
+            if ($env:HK_PROBE_MODE -eq 'exercise') {
+                $evidence.initialSession = Select-HakimiTab $tabs $sessions $true
+                if ($evidence.initialSession) {
+                    $evidence.speedSelected = Select-HakimiTab $tabs $speeds
+                    $evidence.settingsSelected = Select-HakimiTab $tabs @('配置','setting')
+                    $evidence.sessionReturned = Select-HakimiTab $tabs $sessions
+                    if ($evidence.sessionReturned) { $evidence.savedSpeedTab = Select-HakimiTab $tabs $speeds }
+                }
+            } else {
+                $evidence.restoredSpeedTab = Select-HakimiTab $tabs $speeds $true
+                if ($evidence.restoredSpeedTab) { $evidence.restoredSessionTab = Select-HakimiTab $tabs $sessions }
             }
         }
         if ($evidence.panel -and (Invoke-HakimiVisibleButton $close)) {

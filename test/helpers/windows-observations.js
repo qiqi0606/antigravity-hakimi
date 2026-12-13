@@ -18,7 +18,7 @@ function desktopFixture(revision='b'.repeat(40)) {
   };
   const sample=mode=>({
     mode,verifiedLaunch:true,spawned:true,responding:true,cleanClose:true,closeExitCode:0,
-    isolatedDirectories:true,noProfileOverrides:true,preferenceWritten:true,themeWritten:true,presetWritten:true,
+    isolatedDirectories:true,noProfileOverrides:true,preferenceWritten:true,themeWritten:true,presetWritten:true,contextTabWritten:true,
     interaction:{available:true,meter:true,tokens:true,quota:true,defaultUsed:mode==='exercise',
       tokenDirect:mode==='exercise',tokenOverflow:mode==='restore',tokenMenuOpened:mode==='restore',
       tokenPanel:true,tokenPanelClosed:true,
@@ -28,7 +28,8 @@ function desktopFixture(revision='b'.repeat(40)) {
       presetRestoredBlue:mode==='restore',presetReturnedPurple:mode==='restore',
       initialSession:mode==='exercise',speedSelected:mode==='exercise',settingsSelected:mode==='exercise',sessionReturned:mode==='exercise',
       initialDaily:true,weeklySelected:true,monthlySelected:true,yearlySelected:true,cumulativeSelected:true,dailyReturned:true,
-      remainingSelected:mode==='restore',panel:mode==='exercise',closePanel:mode==='exercise',
+      savedSpeedTab:mode==='exercise',restoredSpeedTab:mode==='restore',restoredSessionTab:mode==='restore',
+      remainingSelected:mode==='restore',panel:true,closePanel:true,
       toggled:mode==='exercise',restored:mode==='restore'},
   });
   const checks=['tree','header','version','vendor_signature','worker','tools','meter','language',
