@@ -3325,6 +3325,8 @@
     'colors.btn.preset': { 'zh-CN': '预设', 'zh-TW': '預設', en: 'Preset' },
     'colors.btn.restorePreset': { 'zh-CN': '恢复预设', 'zh-TW': '恢復預設', en: 'Reset Preset' },
     'colors.btn.restoreDefault': { 'zh-CN': '恢复默认', 'zh-TW': '恢復預設', en: 'Default' },
+    'theme.saveFailed': { 'zh-CN': '外观设置未保存，重启后可能恢复旧设置。', 'zh-TW': '外觀設定未儲存，重新啟動後可能恢復舊設定。', en: 'Appearance could not be saved. Restarting may restore the previous settings.' },
+    'theme.auto': { 'zh-CN': '跟随宿主', 'zh-TW': '跟隨宿主', en: 'Follow IDE' },
     'theme.light': { 'zh-CN': '浅色', 'zh-TW': '淺色', en: 'Light' },
     'theme.dark': { 'zh-CN': '深色', 'zh-TW': '深色', en: 'Dark' },
     'theme.autoTitle': { 'zh-CN': '当前主题：跟随宿主 ({mode})\n点击切换为：浅色模式', 'zh-TW': '目前主題：跟隨宿主 ({mode})\n點擊切換為：淺色模式', en: 'Theme: Follow IDE ({mode})\nClick to switch to Light' },
@@ -4484,7 +4486,56 @@
     if (savedPreset && HEAT_PRESETS[savedPreset]) heatPreset = savedPreset;
   } catch {}
 
-  function saveCustomColors() {
+  // The desktop origin may change on every launch. Keep the normal per-origin
+  // fallback, and merge only the swatches the user touched into Windows settings.
+  const windowsAppearance = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
+  const heatSlots = Object.keys(COLOR_SLOTS).filter(key => key.startsWith('heat'));
+  const appearanceEdits = new Map();
+  let appearanceRevision = 0;
+  const pendingAppearance = new Set();
+  let appearanceDrag = {};
+  function flushWindowsAppearance() {
+    const patch = appearanceDrag;
+    appearanceDrag = {};
+    const keys = Object.keys(patch);
+    if (!keys.length || !window.contextMeterAPI?.saveSettings) return;
+    const versions = keys.map(key => appearanceEdits.get(key));
+    function settled(ok) {
+      let failed = false;
+      keys.forEach((key, index) => {
+        if (versions[index] !== appearanceEdits.get(key)) return;
+        if (ok) {
+          pendingAppearance.delete(key);
+          // A restore started during the write may still return the old value.
+          appearanceEdits.set(key, ++appearanceRevision);
+        } else failed = true;
+      });
+      if (failed && !state.disposed) showModelSwitchToast(t('theme.saveFailed'));
+    }
+    void saveSettingsPayloadBridge({ uiPreferences: patch }).then(
+      result => settled(result?.ok === true), () => settled(false)
+    );
+  }
+  function saveWindowsAppearance(patch) {
+    if (!windowsAppearance) return;
+    const revision = ++appearanceRevision;
+    for (const key of Object.keys(patch)) appearanceEdits.set(key, revision);
+    try {
+      const boot = window.__AGContextMeterSettings;
+      if (boot?.ok) boot.uiPreferences = { ...boot.uiPreferences, ...patch };
+    } catch {}
+    if (!window.contextMeterAPI?.saveSettings) return;
+    for (const key of Object.keys(patch)) pendingAppearance.add(key);
+    Object.assign(appearanceDrag, patch);
+    if (!draggingSv && !draggingHue) flushWindowsAppearance();
+  }
+
+  function saveCustomColors(slots, includePreset = false) {
+    if (windowsAppearance) {
+      const patch = includePreset ? { heatPreset } : {};
+      for (const key of slots) patch['color_' + key] = customColors[key];
+      saveWindowsAppearance(patch);
+    }
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem(COLOR_STORAGE_KEY, JSON.stringify({ ...customColors, heatPreset }));
@@ -4615,6 +4666,41 @@
   try {
     currentThemeMode = (typeof localStorage !== 'undefined' && localStorage.getItem('ag_theme_mode')) || 'auto';
   } catch {}
+
+  function newerAppearanceSettings(revision) {
+    const patch = {};
+    for (const [key, editedAt] of appearanceEdits) {
+      if (editedAt > revision || pendingAppearance.has(key)) {
+        patch[key] = key === 'themeMode' ? currentThemeMode : key === 'heatPreset' ? heatPreset : customColors[key.slice(6)];
+      }
+    }
+    return patch;
+  }
+  function hydrateWindowsAppearance(prefs, revision, repaint = true) {
+    if (!windowsAppearance || !prefs || typeof prefs !== 'object') return;
+    const canApply = key => !pendingAppearance.has(key) && (appearanceEdits.get(key) || 0) <= revision;
+    if (canApply('themeMode') && ['light','dark','auto'].includes(prefs.themeMode)) {
+      currentThemeMode = prefs.themeMode;
+    }
+    if (canApply('heatPreset') && typeof prefs.heatPreset === 'string' &&
+        Object.prototype.hasOwnProperty.call(HEAT_PRESETS, prefs.heatPreset)) {
+      heatPreset = prefs.heatPreset;
+    }
+    for (const key of Object.keys(COLOR_SLOTS)) {
+      const field = 'color_' + key;
+      const value = prefs[field];
+      if (canApply(field) && (value === '' || (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)))) {
+        customColors[key] = value;
+      }
+    }
+    if (repaint) {
+      applyTheme();
+      applyCustomColors();
+    }
+  }
+  if (windowsAppearance && window.__AGContextMeterSettings?.ok) {
+    hydrateWindowsAppearance(window.__AGContextMeterSettings.uiPreferences, 0, false);
+  }
 
   function parseRgbLuminance(colorStr) {
     if (!colorStr || typeof colorStr !== 'string') return null;
@@ -4844,9 +4930,10 @@
     const raw = value ? String(value).trim() : '';
     const norm = raw ? (normalizeHex(raw) || raw) : '';
     customColors[key] = norm;
-    if (key === 'heatLow' && norm) customColors.heatLvl0 = '';
-    if (key === 'heatHigh' && norm) customColors.heatLvl4 = '';
-    saveCustomColors();
+    const touched = [key];
+    if (key === 'heatLow' && norm) { customColors.heatLvl0 = ''; touched.push('heatLvl0'); }
+    if (key === 'heatHigh' && norm) { customColors.heatLvl4 = ''; touched.push('heatLvl4'); }
+    saveCustomColors(touched);
     applyCustomColors();
   }
 
@@ -4858,7 +4945,7 @@
     for (let i = 0; i < 5; i++) {
       customColors[`heatLvl${i}`] = '';
     }
-    saveCustomColors();
+    saveCustomColors(heatSlots, true);
     applyCustomColors();
   }
 
@@ -4868,14 +4955,14 @@
     for (let i = 0; i < 5; i++) {
       customColors[`heatLvl${i}`] = '';
     }
-    saveCustomColors();
+    saveCustomColors(heatSlots);
     applyCustomColors();
   }
 
   function resetCustomColors() {
     for (const key of Object.keys(COLOR_SLOTS)) customColors[key] = '';
     heatPreset = 'purple';
-    saveCustomColors();
+    saveCustomColors(Object.keys(COLOR_SLOTS), true);
     applyCustomColors();
   }
 
@@ -4896,6 +4983,10 @@
       } else {
         btn.textContent = '🌙';
         btn.title = t('theme.darkTitle');
+      }
+      if (windowsAppearance) {
+        const label = currentThemeMode === 'auto' ? 'theme.auto' : currentThemeMode === 'light' ? 'theme.light' : 'theme.dark';
+        btn.setAttribute('aria-label', t('header.theme.aria') + ' · ' + t(label));
       }
     });
     applyHeatmapPalette();
@@ -4934,6 +5025,12 @@
     if (currentThemeMode === 'auto') currentThemeMode = 'light';
     else if (currentThemeMode === 'light') currentThemeMode = 'dark';
     else currentThemeMode = 'auto';
+    saveThemeMode(currentThemeMode);
+  }
+
+  function saveThemeMode(mode) {
+    currentThemeMode = mode;
+    saveWindowsAppearance({ themeMode: currentThemeMode });
     try {
       if (typeof localStorage !== 'undefined') localStorage.setItem('ag_theme_mode', currentThemeMode);
     } catch {}
@@ -5309,10 +5406,15 @@
   const onPointerUp = () => {
     draggingSv = false;
     draggingHue = false;
+    if (windowsAppearance) flushWindowsAppearance();
   };
   try {
     window.addEventListener?.('mousemove', onPointerMove);
     window.addEventListener?.('mouseup', onPointerUp);
+    if (windowsAppearance) {
+      window.addEventListener?.('blur', onPointerUp);
+      window.addEventListener?.('pagehide', onPointerUp);
+    }
   } catch {}
 
 
@@ -5635,6 +5737,7 @@
     if (state.disposed) return;
     syncWindowControlsOverlay();
     const titlebar = findHostTitlebar();
+    state.positionWindowsTabs?.(titlebar);
     if (titlebar) {
       // 自愈保护：若主对话区（div.flex[style*="min-width"]）的 inline flex-grow 被意外清空，立即恢复为 1，绝不覆写其他分栏属性
       try {
@@ -8721,9 +8824,10 @@
     try {
       const vw = (typeof window !== 'undefined' && window.innerWidth) || 1280;
       const vh = (typeof window !== 'undefined' && window.innerHeight) || 800;
-      // The upstream 296px content box has two additional 1px borders.
-      // Keep its full footprint when sizing the Windows border box.
-      const popWidth = Math.min(windowsShortcuts ? 298 : 296, vw - 24);
+      // Chromium snaps 1px borders to the device grid (e.g. 2/3 CSS px
+      // at 150%). Keep the upstream content width even at fractional DPI.
+      const edge = windowsShortcuts ? parseFloat(getComputedStyle(msDom.popover).borderLeftWidth) || 1 : 0;
+      const popWidth = Math.min(296 + 2 * edge, vw - 24);
       const anchor = (!qDom.card?.hidden ? qDom.card : qDom.shortcutsBtn);
       const rect = anchor && typeof anchor.getBoundingClientRect === 'function' ? anchor.getBoundingClientRect() : null;
       if (rect && rect.width > 0 && rect.height > 0) {
@@ -8735,9 +8839,9 @@
         }
         if (windowsShortcuts) {
           if (vh - bottom < 252) bottom = 12;
-          msDom.popover.style.boxSizing = 'border-box';
-          msDom.popover.style.width = Math.max(0,popWidth) + 'px';
-          msDom.popover.style.maxHeight = Math.max(0,Math.min(462,vh - bottom - 12)) + 'px';
+          msDom.popover.style.boxSizing = 'content-box';
+          msDom.popover.style.width = Math.max(0,Math.min(296,vw - 24 - 2 * edge)) + 'px';
+          msDom.popover.style.maxHeight = Math.max(0,Math.min(460,vh - bottom - 12 - 2 * edge)) + 'px';
         }
         msDom.popover.style.left = `${Math.round(left)}px`;
         msDom.popover.style.bottom = `${Math.max(10, Math.min(vh - 140, bottom))}px`;
@@ -17485,7 +17589,16 @@
     const bar = document.createElement('div');
     bar.id = 'hakimi-windows-tabs';
     bar.hidden = true;
-    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:max(32px,env(titlebar-area-height,32px));max-width:min(88vw,960px);z-index:2147482000;-webkit-app-region:no-drag';
+    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:max(40px,env(titlebar-area-height,0px));max-width:min(88vw,960px);z-index:2147482000;-webkit-app-region:no-drag';
+    let lastTitlebarBottom = null;
+    state.positionWindowsTabs = titlebar => {
+      const bottom = titlebar?.getBoundingClientRect?.().bottom;
+      const offset = Number.isFinite(bottom) && bottom > 0 ? Math.max(32,Math.ceil(bottom)) : 40;
+      if (offset === lastTitlebarBottom) return;
+      lastTitlebarBottom = offset;
+      bar.style.top = 'max(' + offset + 'px,env(titlebar-area-height,0px))';
+    };
+    state.positionWindowsTabs(findHostTitlebar());
     const root = bar.attachShadow({mode:'open'});
     const style = document.createElement('style');
     // Match the meter's segmented controls and the host's actual theme, even
@@ -17611,7 +17724,7 @@
     const dispose = () => {
       sequence++;
       unsubscribe();
-      state.translateWindowsTabs = state.syncWindowsTabTheme = null;
+      state.translateWindowsTabs = state.syncWindowsTabTheme = state.positionWindowsTabs = null;
       window.removeEventListener('keydown',cycle,true);
       bar.remove();
     };
@@ -20100,6 +20213,7 @@
     if (state.disposed) return;
     const thisSeq = ++restoreRequestSeq;
     const startActionSeq = userActionSeq;
+    const startAppearance = appearanceRevision;
     try {
       let settingsRes = null;
       const currentEmail = ANTIGRAVITY_TOKEN_DATA.planStatus?.email || 'default';
@@ -20120,7 +20234,9 @@
       }
 
       // 若在网络等待期间有更新的恢复请求完成或用户发生了最新主动修改，丢弃旧回包！
-      if (thisSeq < restoreRequestSeq || userActionSeq > startActionSeq) {
+      if (state.disposed || thisSeq < restoreRequestSeq) return;
+      if (settingsRes?.ok) hydrateWindowsAppearance(settingsRes.uiPreferences, startAppearance);
+      if (userActionSeq > startActionSeq) {
         return;
       }
 
@@ -20165,6 +20281,7 @@
           ok: true,
           uiPreferences: {
             ...(settingsRes.uiPreferences || {}),
+            ...newerAppearanceSettings(startAppearance),
             quotaShow5h: show5hQuota,
             quotaMinimized: userMinimized,
             quotaDisplayMode,
@@ -21873,7 +21990,7 @@
       return true;
     },
     theme: () => resolveTheme(),
-    setTheme: mode => { currentThemeMode = mode; try { localStorage.setItem('ag_theme_mode', mode); } catch {}; applyTheme(); },
+    setTheme: saveThemeMode,
     getCustomColors: () => ({ ...customColors }),
     setCustomColor,
     resetCustomColors,
@@ -22026,6 +22143,11 @@
         window.removeEventListener?.('blur', onWindowBlur);
         window.removeEventListener?.('mousemove', onPointerMove);
         window.removeEventListener?.('mouseup', onPointerUp);
+        if (windowsAppearance) {
+          onPointerUp();
+          window.removeEventListener?.('blur', onPointerUp);
+          window.removeEventListener?.('pagehide', onPointerUp);
+        }
         navigator?.windowControlsOverlay?.removeEventListener?.('geometrychange', onWindowResize);
       } catch {}
       try { document.removeEventListener?.('visibilitychange', onVisibilityChange); } catch {}
