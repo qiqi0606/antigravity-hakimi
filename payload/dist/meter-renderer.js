@@ -3746,6 +3746,8 @@
       'plan.detail.title': { 'zh-CN': '💎 AI 订阅与额度详情', 'zh-TW': '💎 AI 訂閱與額度詳情', en: '💎 AI Subscription & Credits' },
       'plan.summary.identified': { 'zh-CN': '已自动识别', 'zh-TW': '已自動識別', en: 'Auto-detected' },
       'plan.summary.unknown': { 'zh-CN': '未识别/默认', 'zh-TW': '未識別/預設', en: 'Default / Unknown' },
+      'plan.summary.archived': { 'zh-CN': '仅显示历史用量', 'zh-TW': '僅顯示歷史用量', en: 'Historical usage only' },
+      'plan.summary.unavailable': { 'zh-CN': '当前账号暂时无法同步', 'zh-TW': '目前帳號暫時無法同步', en: 'Account status unavailable' },
       'plan.summary.justNow': { 'zh-CN': '刚刚更新', 'zh-TW': '剛剛更新', en: 'Just now' },
       'plan.dt.plan': { 'zh-CN': '当前套餐：', 'zh-TW': '目前方案：', en: 'Plan:' },
       'plan.dt.account': { 'zh-CN': '当前账号：', 'zh-TW': '目前帳號：', en: 'Account:' },
@@ -16213,7 +16215,12 @@
       const modeTxt = ps.status === 'identified'
         ? t('plan.summary.identified')
         : t('plan.summary.unknown');
-      sumTxt.textContent = `${tier} · ${modeTxt} · ${t('plan.summary.justNow')}`;
+      if (windowsCycle && !ps.email) {
+        sumTxt.textContent = t(ps.isArchiveFallback ? 'plan.summary.archived' :
+          ps.isUnavailable ? 'plan.summary.unavailable' : 'plan.account.unknown');
+      } else {
+        sumTxt.textContent = `${tier} · ${modeTxt} · ${t('plan.summary.justNow')}`;
+      }
     }
 
     const detName = el('p-det-name');
@@ -19719,6 +19726,9 @@
       if (Number(ANTIGRAVITY_TOKEN_DATA.summary?.grandTotalTokens) > 0) return false;
     }
 
+    if (windowsCycle && !opts.sourceOnly && !payload.loading) {
+      payload = globalThis.__AGContextMeterCore.windowsHistoryForDisplay(payload);
+    }
     const scopeChanged = !payload.loading && !opts.sourceOnly && updateWindowsHistoryScope(payload);
     if (windowsCycle && !opts.sourceOnly && !payload.loading &&
         (scopeChanged || Object.hasOwn(payload,'planStatus') || Object.hasOwn(payload,'rawPlanStatus'))) {
