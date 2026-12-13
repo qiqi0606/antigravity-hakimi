@@ -58,8 +58,12 @@ function readState(root) {
 // staged.json must never make the consumed candidate eligible a second time.
 // Legacy records without an operation can only match a legacy installation.
 function currentStage(installed,pointer,build) {
-  return Boolean(installed?.active && pointer?.base===installed.active &&
-    build?.id && build.id===pointer.id && build.id!==installed.active &&
+  // A first installation and a reinstall after removal both stage against
+  // an explicitly empty slot. A missing record is never an empty slot.
+  return Boolean(installed?.marker===marker && (installed.active===null ||
+      (typeof installed.active==='string' && uuid.test(installed.active))) &&
+    pointer?.base===installed.active && build?.marker===marker &&
+    typeof build.id==='string' && uuid.test(build.id) && build.id===pointer.id && build.id!==installed.active &&
     (build.stagedFor==null || build.stagedFor===installed.active) &&
     (build.stageOperation ?? null)===(installed.operation ?? null));
 }

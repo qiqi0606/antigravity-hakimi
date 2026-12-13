@@ -315,3 +315,19 @@ test('Activation waits for shortcut readback and retains recovery evidence if th
   assert.deepEqual(state.readState(root),before);
   assert.deepEqual(state.readJson(state.journalFile(root)).before,before);
 });
+
+test('Windows staged setup accepts an explicit empty slot on first install and a fresh operation on reinstall',()=>{
+  const marker=state.marker,id=randomUUID(),pointer={base:null,id};
+  const initial={marker,active:null,previous:null};
+  const first={marker,id,stagedFor:null,stageOperation:null};
+  assert.equal(state.currentStage(initial,pointer,first),true);
+  const removed={...initial,previous:randomUUID(),operation:randomUUID()};
+  const fresh={...first,stageOperation:removed.operation};
+  assert.equal(state.currentStage(removed,pointer,fresh),true);
+  assert.equal(state.currentStage(removed,pointer,first),false);
+  assert.equal(state.currentStage(initial,pointer,fresh),false);
+  assert.equal(state.currentStage(null,pointer,first),false);
+  assert.equal(state.currentStage({marker},{id},first),false);
+  assert.equal(state.currentStage(initial,{id,base:randomUUID()},first),false);
+  assert.equal(state.currentStage(initial,pointer,{...first,id:randomUUID()}),false);
+});
