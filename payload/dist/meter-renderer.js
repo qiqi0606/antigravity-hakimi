@@ -4837,7 +4837,9 @@
         const btns = group.querySelectorAll('[data-heat-preset]');
         for (const btn of btns) {
           const pName = btn.getAttribute('data-heat-preset');
-          btn.setAttribute('data-active', String(!hasCustomHeat && pName === heatPreset));
+          const selected = String(!hasCustomHeat && pName === heatPreset);
+          btn.setAttribute('data-active', selected);
+          if (windowsAppearance) btn.setAttribute('aria-pressed', selected);
         }
       }
     } catch {}
