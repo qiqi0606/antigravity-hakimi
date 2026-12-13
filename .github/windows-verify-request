@@ -1,2 +1,2 @@
-interface
-Check unchanged host background alongside switched tab foreground, focus, and account controls.
+renderer
+Rebuild the account status popover and remove residual hidden layout.
