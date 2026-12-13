@@ -18,7 +18,7 @@ function powershell(body,extra={}) {
 }
 
 test('Windows shortcut refuses unrelated desktop entries and cleans its own failed replacement',
-  {skip:!hosted},()=>{
+  {skip:!hosted},t=>{
     const started=Date.now();
     const elapsed=stage=>console.log('shortcut',stage,Date.now()-started,'ms');
     const result=powershell("[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);[Environment]::GetFolderPath('DesktopDirectory')");
@@ -95,6 +95,35 @@ test('Windows shortcut refuses unrelated desktop entries and cleans its own fail
       shortcut(root,inactive,true);
       elapsed('removed');
       assert.deepEqual(staged(),before);
+
+      // A user deleted A's link. The new link is written and checked, but
+      // replacing installation.json fails. Undo must restore its absence.
+      const destination=path.join(root,'installation.json');
+      const rename=fs.renameSync;
+      let interrupted=false;
+      const fault=t.mock.method(fs,'renameSync',(from,to)=>{
+        if (to===destination) {
+          interrupted=true;
+          throw Error('simulated state rename failure');
+        }
+        return rename(from,to);
+      });
+      managed=true;
+      try {
+        assert.throws(()=>commitShortcut(root,first,second,null,{check(){}}),/state rename failure/);
+      } finally {fault.mock.restore();}
+      assert.equal(interrupted,true);
+      assert.deepEqual(readState(root),first);
+      assert.equal(regular(link),undefined);
+      assert.equal(regular(journalFile(root)),undefined);
+      assert.deepEqual(staged(),before);
+      // A different managed target must not be removed during recovery.
+      shortcut(root,first);
+      assert.throws(()=>shortcut(root,second,'undo-create'));
+      shortcut(root,first,true);
+      shortcut(root,inactive);
+      managed=false;
+      elapsed('absent-rollback');
     } finally {
       if (fixture && regular(link) && fs.readFileSync(link).equals(sentinel)) fs.unlinkSync(link);
       if (managed) shortcut(root,inactive);

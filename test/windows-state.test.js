@@ -156,6 +156,26 @@ test('Windows does not rewrite an unchanged shortcut when the replacement fails 
   assert.equal(fs.existsSync(state.journalFile(root)),false);
 });
 
+test('Windows interrupted activation preserves prior link absence only before state commit',t=>{
+  const {root,file,before,after,journal}=setup(t);
+  const pending=state.journalFile(root);
+  state.atomic(pending,{...journal,absentBefore:'yes'});
+  assert.throws(()=>state.recover(root,()=>assert.fail('corrupt link snapshot')),/Unknown/);
+  for (const installed of [before,after]) {
+    state.atomic(file,installed);
+    state.atomic(pending,{...journal,absentBefore:true});
+    let called=false;
+    assert.equal(state.recover(root,(_,record,undoCreation)=>{
+      called=true;
+      assert.deepEqual(record,installed);
+      assert.deepEqual(undoCreation,installed===before ? after : undefined);
+    }),true);
+    assert.equal(called,true);
+    assert.equal(fs.existsSync(pending),false);
+    assert.deepEqual(state.readState(root),installed);
+  }
+});
+
 test('Windows failed launch restores the complete pre-switch state and preserves an older rollback target',t=>{
   const {root,file,before,after}=setup(t);
   const old={...before,previous:randomUUID(),operation:randomUUID(),icon:'b'.repeat(64)+'.ico'};

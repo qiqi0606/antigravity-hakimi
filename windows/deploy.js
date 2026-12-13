@@ -228,9 +228,11 @@ function shortcut(root, record,verifyOnly=false) {
   if (record.icon && !/^[a-f0-9]{64}\.ico$/.test(record.icon)) throw Error('Invalid icon');
   const icon = record.icon ? path.join(root,record.icon) : target;
   if (verifyOnly!=='preflight' && target && record.icon && (!state.regular(icon) || digest(icon)+'.ico'!==record.icon)) throw Error('Icon changed');
-  invoke([],{
+  const mode=verifyOnly==='preflight' || verifyOnly==='undo-create' ? verifyOnly :
+    verifyOnly ? 'verify' : target ? 'install' : 'remove';
+  return invoke([],{
     HK_ROOT:root, HK_OWNER:marker, HK_TARGET:target, HK_PROFILE:profile,
-    HK_DESKTOP:desktop, HK_MODE:verifyOnly==='preflight' ? 'preflight' : verifyOnly ? 'verify' : target ? 'install' : 'remove', HK_ICON:icon,
+    HK_DESKTOP:desktop, HK_MODE:mode, HK_ICON:icon,
   });
 }
 // Save/Replace returning successfully does not establish the final shell link
@@ -240,19 +242,24 @@ function writeShortcut(root,record,apply=shortcut) {
   apply(root,record);
   apply(root,record,true);
 }
+function restoreMissing(root,candidate,apply) {
+  if (candidate.active) apply(root,candidate,'undo-create');
+  apply(root,{marker,active:null},true);
+}
 function commitShortcut(root,before,after,expectedIdentity,{apply=shortcut,check=verifyForActivation}={}) {
   // A collision must not create an activation journal or own the foreign link.
-  apply(root,before,'preflight');
+  const absentBefore=apply(root,before,'preflight')==='absent';
   if (after.active) check(root,after.active,expectedIdentity);
-  return state.commit(root,before,after,(base,record)=>{
+  return state.commit(root,before,after,(base,record,undoCreation)=>{
     if (record!==after) {
       // Recovery follows a fresh read of installation.json. Re-verify the
       // committed build, even if it is a previous version on rollback.
       if (record.active) check(base,record.active);
+      if (undoCreation) return restoreMissing(base,undoCreation,apply);
       try { apply(base,record,true); return; } catch {}
     }
     writeShortcut(base,record,apply);
-  });
+  },undefined,absentBefore);
 }
 // Explicit recovery under the writer lock. Never infer a successful launch
 // from the active shortcut or PID disappearance alone.
@@ -275,6 +282,7 @@ function recoverSwitch(root,{observe=require('./observe').observe,apply=shortcut
     const moved=state.switchedState(row);
     const matches=(a,b)=>isDeepStrictEqual(journal.before,a) && isDeepStrictEqual(journal.after,b);
     if (journal?.marker!==marker || journal.kind!=='shortcut' ||
+        (Object.hasOwn(journal,'absentBefore') && journal.absentBefore!==true) ||
         !(matches(row.before,moved) || matches(moved,row.before))) throw Error('Unrelated activation journal');
   }
   if (!publication.finishSwitch(root,row)) {
@@ -290,7 +298,8 @@ function recoverSwitch(root,{observe=require('./observe').observe,apply=shortcut
       const unchanged=()=>isDeepStrictEqual(readJson(pending),journal) &&
         isDeepStrictEqual(state.readSwitch(root),row) && isDeepStrictEqual(state.readState(root),current);
       if (!unchanged()) throw Error('Switch state changed');
-      writeShortcut(root,previous,apply);
+      if (journal.absentBefore && isDeepStrictEqual(journal.before,previous)) restoreMissing(root,journal.after,apply);
+      else writeShortcut(root,previous,apply);
       if (!unchanged()) throw Error('Switch state changed');
       atomic(path.join(root,'installation.json'),previous);
       fs.unlinkSync(pending);
@@ -302,8 +311,9 @@ function recoverSwitch(root,{observe=require('./observe').observe,apply=shortcut
       recovery:'restored',at:new Date().toISOString(),
     });
   } else if (journal) {
-    state.recover(root,(base,record)=>{
+    state.recover(root,(base,record,undoCreation)=>{
       if (record.active) check(base,record.active,record.active===row.from ? row.originIdentity || undefined : undefined);
+      if (undoCreation) return restoreMissing(base,undoCreation,apply);
       writeShortcut(base,record,apply);
     });
   }
@@ -361,8 +371,9 @@ function main(action,input,options={}) {
       if (!state.uuid.test(input) || state.readState(root).active!==input) throw Error('Stale cleanup request');
       return publication.reclaim(root,removeBuild);
     }
-    const recovered = state.recover(root,(base,record) => {
+    const recovered = state.recover(root,(base,record,undoCreation) => {
       if (record.active) verifyForActivation(base,record.active);
+      if (undoCreation) return restoreMissing(base,undoCreation,shortcut);
       writeShortcut(base,record);
     });
     if (action==='isolate-stage') {

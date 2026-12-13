@@ -103,7 +103,21 @@ internal static class ShortcutOperation {
         var old=fingerprint==null ? null : HakimiLink.Read(file);
         if (old!=null && (old.Description!=owner || !OwnedTarget(root,old.TargetPath) ||
             !Same(old.Arguments,arguments))) return 11;
-        if (action=="preflight") return old==null || Same(old.TargetPath,target) ? 0 : 12;
+        if (action=="preflight") {
+            if (old!=null && !Same(old.TargetPath,target)) return 12;
+            Console.Write(old==null ? "absent" : "present");
+            return 0;
+        }
+        // Roll back only the link this transaction created. An independently
+        // restored old link or a user edit must survive a failed activation.
+        if (action=="undo-create") {
+            if (old==null) return 0;
+            if (target.Length==0 || !Same(old.TargetPath,target) ||
+                !Same(old.WorkingDirectory,Path.GetDirectoryName(target)) ||
+                !Same(old.IconLocation,icon+",0") || fingerprint!=Fingerprint(file)) return 14;
+            File.Delete(file);
+            return 0;
+        }
         if (action=="verify") {
             if (target.Length==0) return old==null ? 0 : 13;
             return old!=null && Same(old.TargetPath,target) &&

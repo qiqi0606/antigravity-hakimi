@@ -211,7 +211,8 @@ function recover(root,apply) {
   const file = journalFile(root);
   if (!regular(file)) return false;
   const journal = readJson(file);
-  if (journal.marker!==marker || journal.kind!=='shortcut') throw Error('Unknown activation journal');
+  if (journal.marker!==marker || journal.kind!=='shortcut' ||
+      (Object.hasOwn(journal,'absentBefore') && journal.absentBefore!==true)) throw Error('Unknown activation journal');
   const current = readState(root);
   const before = stateRecord(journal.before), after = stateRecord(journal.after);
   if (![before,after].some(snapshot=>isDeepStrictEqual(snapshot,current))) {
@@ -219,17 +220,18 @@ function recover(root,apply) {
   }
   // Only the committed installation record is authoritative. Never copy a
   // path out of a journal into a shortcut.
-  apply(root,current);
+  const undoCreation=journal.absentBefore===true && isDeepStrictEqual(before,current);
+  apply(root,current,undoCreation ? after : undefined);
   fs.unlinkSync(file);
   return true;
 }
-function commit(root,before,after,apply,cleanup=fs.unlinkSync) {
+function commit(root,before,after,apply,cleanup=fs.unlinkSync,absentBefore=false) {
   checkRemovals(root);
   const file = journalFile(root);
   if (regular(file)) throw Error('需要先恢复上次安装');
   if (!isDeepStrictEqual(readState(root),stateRecord(before))) throw Error('Active version changed');
   stateRecord(after);
-  atomic(file,{marker,kind:'shortcut',before,after});
+  atomic(file,{marker,kind:'shortcut',before,after,...(absentBefore ? {absentBefore:true} : {})});
   try {
     apply(root,after);
     atomic(path.join(root,'installation.json'),after);
