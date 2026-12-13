@@ -27,6 +27,16 @@ test('window response alone cannot qualify a Windows source update',()=>{
   const complete=require('./helpers/windows-observations').desktopFixture();
   const [observed,restored]=complete.windows;
   const live=complete.interactions;
+  for (const [gate,names,indices] of [
+    ['contextTabs',['initialSession','speedSelected','settingsSelected','sessionReturned'],[0]],
+    ['heatmapTabs',['initialDaily','weeklySelected','monthlySelected','yearlySelected','cumulativeSelected','dailyReturned'],[0,1]],
+  ]) for (const i of indices) for (const key of names) {
+    const row=structuredClone(complete);
+    row.windows[i].interaction[key]=false;
+    assert.deepEqual(desktopGate(row).missing,[gate]);
+    delete row.windows[i].interaction[key];
+    assert.deepEqual(desktopGate(row).missing,[gate]);
+  }
   assert.equal(desktopGate(complete).observed,true);
   for (const key of Object.keys(live)) {
     const result=desktopGate({...complete,interactions:{...live,[key]:false}});

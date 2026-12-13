@@ -22,6 +22,8 @@ function desktopFixture(revision='b'.repeat(40)) {
     interaction:{available:true,meter:true,tokens:true,quota:true,defaultUsed:mode==='exercise',
       tokenDirect:mode==='exercise',tokenOverflow:mode==='restore',tokenMenuOpened:mode==='restore',
       tokenPanel:true,tokenPanelClosed:true,
+      initialSession:mode==='exercise',speedSelected:mode==='exercise',settingsSelected:mode==='exercise',sessionReturned:mode==='exercise',
+      initialDaily:true,weeklySelected:true,monthlySelected:true,yearlySelected:true,cumulativeSelected:true,dailyReturned:true,
       remainingSelected:mode==='restore',panel:mode==='exercise',closePanel:mode==='exercise',
       toggled:mode==='exercise',restored:mode==='restore'},
   });

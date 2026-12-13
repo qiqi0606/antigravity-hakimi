@@ -66,6 +66,12 @@ function desktopGate(report) {
       windows?.[0]?.preferenceWritten===true && windows?.[1]?.preferenceWritten===true,
   };
   const missing=Object.keys(controls).filter(name=>!controls[name] || report?.interactions?.[name]!==true);
+  if (!['initialSession','speedSelected','settingsSelected','sessionReturned'].every(k=>first[k]===true)) {
+    missing.push('contextTabs');
+  }
+  if (!['initialDaily','weeklySelected','monthlySelected','yearlySelected','cumulativeSelected','dailyReturned'].every(both)) {
+    missing.push('heatmapTabs');
+  }
   const pair=Array.isArray(windows) && windows.length===2 &&
     windows.every((item,index)=>item?.mode===(index?relaunchMode(first):'exercise') &&
       item.verifiedLaunch===true && item.spawned===true && item.responding===true && item.cleanClose===true &&

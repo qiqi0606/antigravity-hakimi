@@ -232,6 +232,8 @@ test('Isolated installer requires a clean signed upgrade and rollback with the o
     row=>{row.desktop.windows[1].interaction.googleContinueVisible=false;},
     row=>{row.desktop.windows[0].interaction.tokenPanel=false;},
     row=>{row.desktop.windows[0].interaction.panel=false;},
+    row=>{row.desktop.windows[0].interaction.settingsSelected=false;},
+    row=>{delete row.desktop.windows[1].interaction.dailyReturned;},
     row=>{row.desktop.authenticated=true;},
     row=>{row.runnerDefaults[1].desktopAbsent=false;},
     row=>{row.desktop.installClick.observerExit=1;},
