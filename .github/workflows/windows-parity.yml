@@ -38,7 +38,7 @@ jobs:
         shell: pwsh
         run: |
           $scope = Get-Content -LiteralPath .github/windows-verify-request -TotalCount 1
-          if ($scope -cnotin @('renderer','styles','desktop')) { throw 'Unknown verification scope' }
+          if ($scope -cnotin @('renderer','styles','interface','desktop')) { throw 'Unknown verification scope' }
           "mode=$scope" | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8NoBOM
       - name: Build renderer and record the exact inputs
         id: renderer
@@ -55,9 +55,28 @@ jobs:
             artifacts/verify/ci/commands.json
           if-no-files-found: error
           retention-days: 7
+      - name: Require a synchronized renderer before evaluating the desktop
+        if: success() && steps.scope.outputs.mode != 'renderer' && steps.renderer.outputs.renderer_changed == 'true'
+        shell: pwsh
+        run: throw 'Renderer must be synchronized before evaluating the desktop'
+      - name: Exercise Windows tabs and account status in three DPI settings
+        id: platform
+        if: success() && (steps.scope.outputs.mode == 'interface' || steps.scope.outputs.mode == 'desktop')
+        shell: pwsh
+        run: node windows/style-runner.js platform
+      - name: Preserve dedicated Windows control evidence
+        if: always() && (steps.platform.outcome == 'success' || steps.platform.outcome == 'failure')
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-platform-${{ github.sha }}-${{ github.run_attempt }}
+          path: artifacts/verify/platform/
+          if-no-files-found: error
+          retention-days: 14
       - name: Compare the renderer with upstream in light and dark modes at 100%, 150% and 200%
         id: styles
-        if: success() && steps.scope.outputs.mode != 'renderer' && steps.renderer.outputs.renderer_changed != 'true'
+        if: >-
+          !cancelled() && (steps.scope.outputs.mode == 'styles' || steps.scope.outputs.mode == 'desktop') &&
+          steps.renderer.outcome == 'success' && steps.renderer.outputs.renderer_changed != 'true'
         shell: pwsh
         run: node windows/style-runner.js
       - name: Record compact visual metrics before archiving all screenshots

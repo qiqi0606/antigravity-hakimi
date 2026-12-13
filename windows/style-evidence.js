@@ -18,7 +18,9 @@ function expectedParts(scene) {
   const names=['badge','badge-pct-val','badge-speed','badge-cache','badge-tokens','token-amount'];
   if (scene==='minimized') names.push('model-quota-dot');
   else for (const id of ['progress','5h-progress','progress-fill','5h-progress-fill','display-mode','minimize','shortcuts-btn']) names.push('model-quota-'+id);
-  if (scene==='shortcuts') names.push('model-shortcuts-popover','ms-close');
+  if (scene==='platform') names.push('tab-nav','tab-0','tab-1','tab-2','close-window','new-window',
+    'model-quota-accounts-btn','accounts-popover','acc-current-email','acc-btn-refresh','acc-btn-close');
+  else if (scene==='shortcuts') names.push('model-shortcuts-popover','ms-close');
   else if (scene==='history') names.push('panel-tokens','close-tokens','t-total-val','t-total-sub','h-tab-daily');
   else if (scene!=='remaining' && scene!=='minimized') {
     names.push('panel','close','tab-ctx-session','tab-ctx-speed','tab-ctx-settings');
@@ -28,11 +30,17 @@ function expectedParts(scene) {
   }
   return names;
 }
+const platformSteps=['tab-strip','title-space','reverse-palette','meter-palette','long-title',
+  'english-actions','chinese-actions','keyboard-focus','ctrl-tab','pointer-tab','no-automatic-read',
+  'current-account','status-only','manual-read','theme-write-order'];
 function validMeasurement(sample,{scene,theme,scale}) {
   const m=sample?.metrics, image=sample?.image;
   if (sample?.exit!==0 || m?.ready!==true || m.scene!==scene || m.theme!==theme || m.scale!==scale ||
       !equal(m.viewport,[1440,960]) || !image || image.width!==1440*scale || image.height!==960*scale ||
       !/^[0-9a-f]{64}$/.test(image.sha256) || !m.parts) return false;
+  if (scene==='platform' && (!equal(m.controls,platformSteps) ||
+      ![m.navColor,m.accountColor].every(color=>typeof color==='string' && /^rgba?\(/.test(color) &&
+        color!=='rgba(0, 0, 0, 0)'))) return false;
   if (scene==='auto' && (!Array.isArray(m.themeColors) || m.themeColors.length!==2 ||
       m.themeColors[0]===m.themeColors[1] || m.themeColors.some(c=>!/^rgb\(/.test(c)))) return false;
   const ids=expectedParts(scene);
@@ -122,4 +130,4 @@ function compare(item,upstream,windows,a,b) {
   const platformLabel=valid && !parts.length && labelDifference(item,upstream.metrics.cli,windows.metrics.cli,delta);
   return {...item,valid,delta,parts,platformLabel,passed:valid && delta.changed===0 && !parts.length};
 }
-module.exports={pin,assets,matrix,expectedParts,validMeasurement,difference,labelDifference,compare};
+module.exports={pin,assets,matrix,platformSteps,expectedParts,validMeasurement,difference,labelDifference,compare};

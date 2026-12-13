@@ -28,7 +28,9 @@
   const row={chatModel:{model:'Gemini 4 Neon',timeToFirstToken:'1s',streamingDuration:'3s',
     chatStartMetadata:{contextWindowMetadata:{maxContextTokens:100000}},
     usage:{responseId:'offline-style-turn',inputTokens:14850,cacheReadTokens:44550,outputTokens:600}}};
+  const platform=scene==='platform' ? platformScenario(planStatus) : null;
   window.contextMeterAPI=Object.freeze({
+    ...platform?.bridge,
     getSessionMetadata:async()=>({ok:true,data:{generatorMetadata:[structuredClone(row)]}}),
     getTokenHistory:async()=>({ok:true,data:structuredClone(historyData)}),
     recordCalls:async()=>({ok:true,changed:false}),
@@ -48,8 +50,8 @@
         return style.visibility==='visible' && Number(style.opacity)>0 && box.width>0 && box.height>0 &&
           box.x>=-.01 && box.y>=-.01 && box.right<=innerWidth+.01 && box.bottom<=innerHeight+.01;
       };
-      function inspect(node) {
-        const id=node?.id;
+      function inspect(node,alias) {
+        const id=alias || node?.id;
         if (!id || !visible(node)) throw Error('visibility:'+(id||'unknown'));
         const box=node.getBoundingClientRect(),style=getComputedStyle(node);
         const properties=['display','fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','color',
@@ -84,7 +86,8 @@
       } else api.setTheme(theme);
       await delay(350);
       if (api.theme()!==theme) throw Error('theme:requested');
-      if (scene==='history') press(top('badge-tokens'));
+      if (platform) await platform.observe({api,top,quota,host,press,inspect,visible,delay,compare,theme});
+      else if (scene==='history') press(top('badge-tokens'));
       else if (scene==='shortcuts') press(quota('shortcuts-btn'));
       else if (scene==='remaining') press(quota('display-mode'));
       else if (scene==='minimized') press(quota('minimize'));

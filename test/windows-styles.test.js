@@ -61,3 +61,27 @@ test('Windows platform text policy cannot hide a change outside the two exact CL
     assert.equal(labelDifference(item,upstream,windows,{...delta,bounds}),false);
   }
 });
+
+test('The Windows-only strip and current account require every interaction and readable controls',()=>{
+  const {platformSteps}=require('../windows/style-evidence');
+  assert.equal(platformSteps.length,15);
+  const item={scene:'platform',theme:'dark',scale:1.5};
+  const parts=Object.fromEntries(expectedParts(item.scene).map(id=>[id,{rect:[10,20,30,40],css:Array(16).fill('auto')}]));
+  const accepted={exit:0,image:{width:2160,height:1440,sha256:'d'.repeat(64)},
+    metrics:{...item,viewport:[1440,960],parts,ready:true,controls:[...platformSteps],
+      navColor:'rgb(15, 15, 15)',accountColor:'rgba(24, 24, 27, 0.96)'}};
+  assert.equal(validMeasurement(accepted,item),true);
+  for (let i=0;i<platformSteps.length;i++) {
+    const broken=structuredClone(accepted);
+    broken.metrics.controls.splice(i,1);
+    assert.equal(validMeasurement(broken,item),false);
+  }
+  for (const id of ['tab-nav','tab-1','new-window','accounts-popover','acc-current-email','acc-btn-refresh']) {
+    const broken=structuredClone(accepted);
+    delete broken.metrics.parts[id];
+    assert.equal(validMeasurement(broken,item),false);
+  }
+  accepted.metrics.navColor='rgba(0, 0, 0, 0)';
+  assert.equal(validMeasurement(accepted,item),false);
+});
+

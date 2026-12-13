@@ -5,7 +5,7 @@ const os=require('node:os');
 const http=require('node:http');
 const {execFileSync,spawn}=require('node:child_process');
 const {createHash,randomUUID}=require('node:crypto');
-const {pin,assets,matrix,compare}=require('./style-evidence');
+const {pin,assets,matrix,compare,validMeasurement}=require('./style-evidence');
 const {imageRecord}=require('./layout-evidence');
 const {temporary}=require('./official');
 const env=process.env;
@@ -14,7 +14,8 @@ if (process.platform!=='win32' || process.arch!=='x64' || env.GITHUB_ACTIONS!=='
     env.RUNNER_ENVIRONMENT!=='github-hosted' || env.GITHUB_REF_NAME!=='windows-parity' ||
     !/^[a-f0-9]{40}$/.test(env.GITHUB_SHA)) throw Error('Hosted Windows visual checks only');
 const base=path.resolve(__dirname,'..');
-const dest=path.join(base,'artifacts/verify/styles');
+const platformOnly=process.argv[2]==='platform';
+const dest=path.join(base,'artifacts/verify',platformOnly?'platform':'styles');
 fs.mkdirSync(dest,{recursive:true});
 const edge=[env['ProgramFiles(x86)'],env.ProgramFiles].filter(Boolean)
   .map(dir=>path.join(dir,'Microsoft/Edge/Application/msedge.exe')).find(file=>fs.existsSync(file));
@@ -38,6 +39,7 @@ for (const variant of ['upstream','windows']) {
     ['localization.js','window.__AGY_I18N_DATA__='+JSON.stringify(JSON.parse(files['i18n/zh-CN.json']))+';\n'+files['i18n/i18n-runtime.js']],
     ['meter-core.js',files['meter-core.js']],['meter-renderer.js',files['meter-renderer.js']],
     ['style-page.js',fs.readFileSync(path.join(__dirname,'style-page.js'))],
+    ...(platformOnly?[['style-platform.js',fs.readFileSync(path.join(__dirname,'style-platform.js'))]]:[]),
   ]);
 }
 const input=JSON.parse(fs.readFileSync(path.join(base,'artifacts/verify/ci/commands.json'),'utf8'));
@@ -57,7 +59,7 @@ function markup({scene,theme,control}) {
     '<div style="flex:1"></div><div class="shrink-0"></div></div><nav role="navigation"><span>离线界面对照 · 模拟数据</span>'+
     '<div style="flex:1"></div><footer><button>设置</button></footer></nav>'+
     '<button id="trigger" data-testid="model-selector-trigger">Gemini 4 Neon (High)</button>'+
-    ['localization.js','meter-core.js','style-page.js','meter-renderer.js'].map(name=>'<script src="/'+name+'"></script>').join('')+
+    ['localization.js','meter-core.js',...(platformOnly?['style-platform.js']:[]),'style-page.js','meter-renderer.js'].map(name=>'<script src="/'+name+'"></script>').join('')+
     '</body></html>';
 }
 const childEnv={};
@@ -121,7 +123,32 @@ async function render(item,variant) {
     return {sample,bytes};
   } finally {server.close();profile.remove();}
 }
+async function platformChecks() {
+  const rows=[];
+  for (const scale of [1,1.5,2]) for (const theme of ['dark','light']) {
+    const item={scene:'platform',scale,theme,base:'platform-'+theme+'-'+scale};
+    try {
+      const {sample}=await render(item,'windows');
+      const m=sample.metrics;
+      rows.push({...item,passed:validMeasurement(sample,item),sha256:sample.image?.sha256,
+        controls:m?.controls,navColor:m?.navColor,accountColor:m?.accountColor,failure:m?.failure});
+    } catch(error) {
+      rows.push({...item,passed:false,failure:error.code||error.name});
+    }
+    console.log(item.base,rows.at(-1).passed,rows.at(-1).failure||'');
+  }
+  const distinct=[1,1.5,2].every(scale=>['navColor','accountColor'].every(key=>
+    new Set(rows.filter(row=>row.scale===scale && row.passed).map(row=>row[key])).size===2));
+  const passed=rows.filter(row=>row.passed).length;
+  const report={synthetic:true,host:'Windows Edge',revision:env.GITHUB_SHA,sources:sources.windows,
+    expected:6,passed,distinct,rows};
+  fs.writeFileSync(path.join(dest,'platform.json'),JSON.stringify(report,null,2));
+  if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY,
+    '## Windows 标签与只读账号面板\n合成环境 '+passed+' / 6，深浅配色可区分 '+distinct+'。没有使用登录信息或操作真实账号。\n');
+  if (!distinct || passed!==6) process.exitCode=1;
+}
 async function main() {
+  if (platformOnly) return await platformChecks();
   const rows=[];
   for (const item of matrix) {
     try {

@@ -1,0 +1,92 @@
+'use strict';
+// Loaded exclusively in an isolated, synthetic Edge page. This does not
+// communicate with Electron or exercise real users, tabs or credentials.
+function platformScenario(planStatus) {
+  const labels=['项目总览','一个很长的中文工程目录 · 带有空格和长路径的窗口标题 · 版本二','新对话'];
+  let current=0;
+  let liveReads=0;
+  const writes=[];
+  const bridge={
+    windowsTabs:async(action,id)=>{
+      if (action==='select') current=id;
+      return labels.map((title,i)=>({id:i,title,current:i===current,canCreate:true}));
+    },
+    onWindowsTabs:()=>()=>{},
+    getAccountsStatus:async({readLiveStatus}={})=>{
+      if (readLiveStatus) liveReads++;
+      return {ok:true,statusOnly:true,supported:false,scope:'local',remoteHostId:null,
+        identity:readLiveStatus?'current':'idle',activeEmail:readLiveStatus?planStatus.email:'',
+        activeTierName:readLiveStatus?'Offline':''};
+    },
+    saveSettings:async({uiPreferences})=>{
+      if (uiPreferences) writes.push(structuredClone(uiPreferences));
+      return {ok:true};
+    }
+  };
+  async function observe({api,top,quota,host,press,inspect,visible,delay,compare,theme}) {
+    const check=(valid,id)=>{
+      if (!valid) throw Error('control:'+id);
+      compare.controls.push(id);
+    };
+    compare.controls=[];
+    const bar=document.getElementById('hakimi-windows-tabs');
+    const nav=bar?.shadowRoot?.querySelector('[role=tablist]');
+    const tabs=()=>[...nav.querySelectorAll('[role=tab]')];
+    const selected=()=>tabs().findIndex(t=>t.getAttribute('aria-selected')==='true');
+    const account=id=>host('ag-accounts-host').getElementById(id);
+    check(visible(nav) && tabs().length===3 && selected()===0,'tab-strip');
+    const titlebar=document.querySelector('[class*="@container/titlebar"]');
+    check(nav.getBoundingClientRect().top>=titlebar.getBoundingClientRect().bottom,'title-space');
+    const segment=top('tab-ctx-session').closest('.ctx-tabs-bar');
+    function colors() {
+      const actual=getComputedStyle(nav),expected=getComputedStyle(segment);
+      return ['backgroundColor','borderColor','gap','padding','borderRadius'].every(k=>actual[k]===expected[k]) &&
+        actual.backgroundColor!=='rgba(0, 0, 0, 0)';
+    }
+    const reverse=theme==='light'?'dark':'light';
+    api.setTheme(reverse);
+    await delay(250);
+    const firstColor=getComputedStyle(nav).backgroundColor;
+    check(colors() && bar.getAttribute('data-theme')===reverse,'reverse-palette');
+    api.setTheme(theme);
+    await delay(250);
+    check(colors() && firstColor!==getComputedStyle(nav).backgroundColor &&
+      bar.getAttribute('data-theme')===theme,'meter-palette');
+    const long=tabs()[1];
+    check(long.title===labels[1] && long.scrollWidth>long.clientWidth &&
+      getComputedStyle(long).textOverflow==='ellipsis','long-title');
+    await api.setPanelLanguage('en',{persist:false});
+    check(nav.querySelector('[aria-label="Close window"]') && nav.querySelector('[aria-label="New local window"]'),'english-actions');
+    await api.setPanelLanguage('zh-CN',{persist:false});
+    check(nav.querySelector('[aria-label="关闭窗口"]') && nav.querySelector('[aria-label="新建本机窗口"]'),'chinese-actions');
+    tabs()[0].focus();
+    tabs()[0].dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true,composed:true}));
+    await delay(100);
+    check(selected()===1 && nav.getRootNode().activeElement===tabs()[1],'keyboard-focus');
+    window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',ctrlKey:true,bubbles:true,cancelable:true}));
+    await delay(100);
+    check(selected()===2,'ctrl-tab');
+    press(tabs()[1]);
+    await delay(250);
+    check(selected()===1 && tabs().every((t,i)=>t.tabIndex===(i===1?0:-1)),'pointer-tab');
+    check(liveReads===0,'no-automatic-read');
+    press(quota('accounts-btn'));
+    await delay(300);
+    check(liveReads===1 && account('acc-current-email').textContent===planStatus.email,'current-account');
+    check(account('acc-btn-add').hidden && account('acc-btn-save-current').hidden &&
+      !visible(account('acc-btn-add')) && !visible(account('acc-btn-save-current')),'status-only');
+    press(account('acc-btn-refresh'));
+    await delay(300);
+    check(liveReads===2 && account('acc-current-email').textContent===planStatus.email,'manual-read');
+    check(writes.filter(p=>p.themeMode).map(p=>p.themeMode).join(',')===[theme,reverse,theme].join(','),'theme-write-order');
+    inspect(nav,'tab-nav');
+    for (const [i,node] of tabs().entries()) inspect(node,'tab-'+i);
+    inspect(nav.querySelector('[aria-label="关闭窗口"]'),'close-window');
+    inspect(nav.querySelector('[aria-label="新建本机窗口"]'),'new-window');
+    inspect(quota('accounts-btn'));
+    for (const id of ['accounts-popover','acc-current-email','acc-btn-refresh','acc-btn-close']) inspect(account(id));
+    compare.navColor=getComputedStyle(nav).backgroundColor;
+    compare.accountColor=getComputedStyle(account('accounts-popover')).backgroundColor;
+  }
+  return {bridge,observe};
+}
