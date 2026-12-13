@@ -1,2 +1,2 @@
-desktop
-Check four fixed samples per theme and DPI, context tab persistence, preset drawer and version recovery
+renderer
+Generate the keyboard focus handoff and Windows cycle preference persistence
