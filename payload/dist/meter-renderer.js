@@ -10358,6 +10358,18 @@
     qcResetConfirmKey = null;
   }
 
+  // Let Windows accessibility clients distinguish totals from the same
+  // number repeated in the toolbar or a different reporting period.
+  if (windowsCycle) {
+    for (const period of ['total','today','month','year']) {
+      const card = el('t-' + period + '-val')?.parentElement;
+      const title = card?.querySelector?.('[data-i18n="tokens.card.' + period + '"]');
+      if (!title) continue;
+      title.id = 't-' + period + '-label';
+      card.setAttribute('role', 'group');
+      card.setAttribute('aria-labelledby', title.id);
+    }
+  }
   // =========================================================================
   // 多账号冷切换模块（macOS 系统钥匙串外部接力冷切，零明文落盘，共享历史对话）
   // - 主入口：左下角模型额度卡片标题栏人像按钮 → 独立 Shadow DOM 浮层
