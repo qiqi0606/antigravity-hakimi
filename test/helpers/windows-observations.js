@@ -47,10 +47,13 @@ function desktopFixture(revision='b'.repeat(40)) {
   };
 }
 function layoutFixture() {
-  const {captures,checks}=require('../../windows/layout-evidence');
+  const {captures,checks,sessionChecks}=require('../../windows/layout-evidence');
   return captures.map(({scene,scale},index)=>({
     synthetic:true,scene,code:0,requestedScale:scale,ok:true,
-    result:{checks:Object.fromEntries(checks.map(key=>[key,true])),scene,scale,before:38,after:53,failure:null},
+    result:{checks:Object.fromEntries((scene==='session'?sessionChecks:checks).map(key=>[key,true])),
+      ...(scene==='session'?{timeline:[[20,50,0,38,28,20],[40,100,116,46,88,60],
+        [null,null,null,46,88,60],[60,150,750,53,90,120]]}:{}),
+      scene,scale,before:38,after:53,failure:null},
     screenshot:{width:1440,height:960,bytes:1024,sha256:String(index+1).repeat(64)},
   }));
 }

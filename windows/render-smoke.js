@@ -26,9 +26,10 @@ footer button{width:244px;height:36px}.title{height:40px;display:flex;align-item
 <div class="@container/titlebar flex items-center title"><span>Windows · 模拟页面</span><div style="flex:1"></div><div class="shrink-0"></div></div>
 <nav role="navigation"><div>离线夹具 · 额度数据为模拟值</div><div style="flex:1"></div><footer><button>设置</button></footer></nav>
 <button id="trigger" data-testid="model-selector-trigger">Gemini 4 Neon (High)</button>
-<script src="/localization.js"></script><script src="/meter-core.js"></script><script src="/meter-renderer.js"></script>
+<script src="/localization.js"></script><script src="/meter-core.js"></script>
+${scene==='session'?'<script src="/session-fixture.js"></script>':''}<script src="/meter-renderer.js"></script>
 <script id="cycle-samples" type="application/json">${JSON.stringify(samples()).replace(/</g,'\\u003c')}</script>
-<script src="/fixture.js"></script></body></html>`;
+${scene==='session'?'':'<script src="/fixture.js"></script>'}</body></html>`;
 let key,result,scene;
 const server=http.createServer((req,res)=>{
   const host='127.0.0.1:'+server.address().port;
@@ -45,9 +46,10 @@ const server=http.createServer((req,res)=>{
     return res.end('window.__AGY_I18N_DATA__='+JSON.stringify(dict)+';\n'+
       fs.readFileSync(path.join(base,'i18n-runtime.js'),'utf8'));
   }
-  if (['/meter-core.js','/meter-renderer.js','/fixture.js'].includes(req.url)) {
+  const probe=scene==='session'?'/session-fixture.js':'/fixture.js';
+  if (['/meter-core.js','/meter-renderer.js',probe].includes(req.url)) {
     res.setHeader('Content-Type','text/javascript; charset=utf-8');
-    const base=req.url==='/fixture.js'?__dirname:path.join(__dirname,'../payload/dist');
+    const base=req.url===probe?__dirname:path.join(__dirname,'../payload/dist');
     return res.end(fs.readFileSync(path.join(base,req.url.slice(1))));
   }
   if (req.url.startsWith('/fixture-result/'+key+'?') && !result) {
@@ -55,7 +57,11 @@ const server=http.createServer((req,res)=>{
       const parsed=JSON.parse(new URL(req.url,'http://'+host).searchParams.get('data'));
       const {checks,metrics}=parsed;
       if (metrics.scene===scene && Object.entries(checks).every(([k,v])=>/^[a-zA-Z]{1,24}$/.test(k) && typeof v==='boolean')) {
+        const timeline=Array.isArray(metrics.timeline) && metrics.timeline.length===4 &&
+          metrics.timeline.every(row=>Array.isArray(row) && row.length===6 &&
+            row.every(value=>value===null || Number.isSafeInteger(value))) ? metrics.timeline : null;
         result={checks,scene,scale:Number(metrics.scale),before:Number(metrics.before),after:Number(metrics.after),
+          ...(scene==='session'?{timeline}:{}),
           failure:['type','reference','other'].includes(metrics.failure)?metrics.failure:null};
       }
     } catch {}
@@ -71,7 +77,7 @@ async function capture({scale,scene:kind,base}) {
   const folder=path.resolve('artifacts/verify/ci');
   const shot=path.join(folder,base+'.png');
   const args=['--headless','--no-first-run','--disable-extensions','--disable-background-networking','--no-default-browser-check',
-    '--user-data-dir='+profile.dir,'--window-size=1440,960','--force-device-scale-factor='+scale,'--virtual-time-budget=7000',
+    '--user-data-dir='+profile.dir,'--window-size=1440,960','--force-device-scale-factor='+scale,'--virtual-time-budget='+(kind==='session'?16000:7000),
     '--screenshot='+shot,'http://127.0.0.1:'+server.address().port+'/'+key];
   try {
     const code=await new Promise((resolve,reject)=>{
