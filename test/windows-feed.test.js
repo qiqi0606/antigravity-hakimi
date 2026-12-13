@@ -86,3 +86,36 @@ test('Windows retries a newer minimal response once and never trusts an incomple
   await assert.rejects(latest(noSource,{currentVersion:'2.40.0\r\nextra'}));
   await assert.rejects(latest(async()=>({status:200,text:'version: 2.40.0\npath: setup-arm64.exe'}),options));
 });
+
+test('Windows hosted upgrade pins both Google object generations and the public 2.40.0 manifest digest',async t=>{
+  const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+  const {releases,referenceUrl,validateTransfer,crc32c}=require('../windows/upgrade-reference');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hk-crc-'));
+  const sample=path.join(dir,'reference');
+  t.after(()=>{fs.unlinkSync(sample);fs.rmdirSync(dir);});
+  fs.writeFileSync(sample,'123456789');
+  assert.equal(await crc32c(sample),Buffer.from('e3069283','hex').toString('base64'));
+  assert.deepEqual(releases.map(r=>r.version),['2.39.0','2.40.0']);
+  assert.equal(releases[0].sha512,null);
+  for (const ref of releases) {
+    const url=new URL(referenceUrl(ref));
+    assert.equal(url.origin,'https://storage.googleapis.com');
+    assert.equal(url.pathname,'/antigravity-public/antigravity-hub/'+ref.version+'-'+ref.build+'/windows-x64/Antigravity-x64.exe');
+    assert.equal(url.search,'?generation='+ref.generation);
+    assert.throws(()=>referenceUrl({...ref,generation:'other'}));
+    const response={status:200,bytes:ref.size,headers:{'x-goog-generation':ref.generation},
+      sha512:ref.sha512||Buffer.alloc(64,1).toString('base64')};
+    assert.equal(validateTransfer(ref,response,ref.crc32c).version,ref.version);
+    for (const patch of [{status:206},{bytes:ref.size-1},{headers:{}},
+      {headers:{'x-goog-generation':'0'}},{sha512:null},{sha512:'invalid'}]) {
+      assert.throws(()=>validateTransfer(ref,{...response,...patch},ref.crc32c));
+    }
+    assert.throws(()=>validateTransfer(ref,response,'AAAAAAAA'));
+    if (ref.sha512) assert.throws(()=>validateTransfer(ref,{...response,sha512:Buffer.alloc(64).toString('base64')},ref.crc32c));
+  }
+  const target=releases[1];
+  const url=referenceUrl(target).split('?')[0];
+  const metadata=['version: '+target.version,'files:','  - url: '+url,'    sha512: '+target.sha512,
+    '    size: '+target.size,'path: Antigravity-x64.exe','sha512: '+target.sha512].join('\n');
+  assert.deepEqual(parse(metadata),{version:'2.40.0',url,sha512:target.sha512,size:176793720});
+});
