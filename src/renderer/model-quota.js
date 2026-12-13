@@ -1175,9 +1175,10 @@
     try {
       const vw = (typeof window !== 'undefined' && window.innerWidth) || 1280;
       const vh = (typeof window !== 'undefined' && window.innerHeight) || 800;
-      // The upstream 296px content box has two additional 1px borders.
-      // Keep its full footprint when sizing the Windows border box.
-      const popWidth = Math.min(windowsShortcuts ? 298 : 296, vw - 24);
+      // Chromium snaps 1px borders to the device grid (e.g. 2/3 CSS px
+      // at 150%). Keep the upstream content width even at fractional DPI.
+      const edge = windowsShortcuts ? parseFloat(getComputedStyle(msDom.popover).borderLeftWidth) || 1 : 0;
+      const popWidth = Math.min(296 + 2 * edge, vw - 24);
       const anchor = (!qDom.card?.hidden ? qDom.card : qDom.shortcutsBtn);
       const rect = anchor && typeof anchor.getBoundingClientRect === 'function' ? anchor.getBoundingClientRect() : null;
       if (rect && rect.width > 0 && rect.height > 0) {
@@ -1189,9 +1190,9 @@
         }
         if (windowsShortcuts) {
           if (vh - bottom < 252) bottom = 12;
-          msDom.popover.style.boxSizing = 'border-box';
-          msDom.popover.style.width = Math.max(0,popWidth) + 'px';
-          msDom.popover.style.maxHeight = Math.max(0,Math.min(462,vh - bottom - 12)) + 'px';
+          msDom.popover.style.boxSizing = 'content-box';
+          msDom.popover.style.width = Math.max(0,Math.min(296,vw - 24 - 2 * edge)) + 'px';
+          msDom.popover.style.maxHeight = Math.max(0,Math.min(460,vh - bottom - 12 - 2 * edge)) + 'px';
         }
         msDom.popover.style.left = `${Math.round(left)}px`;
         msDom.popover.style.bottom = `${Math.max(10, Math.min(vh - 140, bottom))}px`;
