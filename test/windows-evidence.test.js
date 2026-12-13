@@ -214,3 +214,41 @@ test('setup lifecycle accepts only bounded protocol rows and requires exact onli
     assert.ok(require('../windows/evidence').desktopGate(report).missing.includes('installerProtocol'));
   }
 });
+
+test('a real setup click binds all controls, the observed app and the exact packaged files to one revision',()=>{
+  const {desktopFixture,nativeFixture}=require('./helpers/windows-observations');
+  const {uiChecks,clientChecks,sameInstaller}=require('../windows/native-evidence');
+  const {desktopGate}=require('../windows/evidence');
+  const {readInteraction}=require('../windows/setup-journey');
+  const revision='e'.repeat(40);
+  const native=nativeFixture(revision);
+  const fresh=()=>desktopFixture(revision);
+  const ui=fresh().installClick.ui;
+  assert.equal(sameInstaller(fresh(),native,revision),true);
+  assert.deepEqual(readInteraction({stdout:JSON.stringify(ui)}),ui);
+  for (const invalid of [{...ui,attached:'false'},{...ui,private:'not for export'},null,[]]) {
+    assert.equal(readInteraction({stdout:JSON.stringify(invalid)}),null);
+  }
+  assert.equal(readInteraction({stdout:'incomplete'}),null);
+  for (const key of [...uiChecks,...clientChecks]) {
+    const desktop=fresh();
+    const part=uiChecks.includes(key)?desktop.installClick.ui:desktop.installClick;
+    part[key]=false;
+    assert.equal(sameInstaller(desktop,native,revision),false,key);
+    assert.ok(desktopGate(desktop).missing.includes('installerWindow'),key);
+  }
+  for (const patch of [
+    {source:'online'},{version:'2.41.0'},{commit:'f'.repeat(40)},{sourceSha256:'a'.repeat(64)},
+    {observerExit:null},{installerExit:2},{clientExit:1},{failure:'setup_unconfirmed'},
+    {files:{}},{manifest:'a'.repeat(64)},{ui:{...ui,extra:true}},
+  ]) {
+    const desktop=fresh();
+    Object.assign(desktop.installClick,patch);
+    assert.equal(sameInstaller(desktop,native,revision),false);
+  }
+  for (const name of Object.keys(native.files)) {
+    const desktop=fresh();
+    desktop.installClick.files[name]='a'.repeat(64);
+    assert.equal(sameInstaller(desktop,native,revision),false);
+  }
+});

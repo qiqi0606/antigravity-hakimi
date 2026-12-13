@@ -29,4 +29,25 @@ function readNative(folder) {
     return image && isDeepStrictEqual(image,record.screenshot) && isDeepStrictEqual(checks,record.checks) ? record : null;
   } catch {return null;}
 }
-module.exports={executable,deliverables,observations,nativeGate,readNative};
+const uiChecks=Object.freeze(['attached','initiallyInactive','defaultOnline','autoOpen','selectedCached',
+  'invoked','busy','complete','refreshed','setupClosed']);
+const clientChecks=Object.freeze(['packaged','buildVerified','shortcutVerified','clientResponsive','fullyClosed',
+  'deactivated','removedAndProfileRetained','cacheIntact','defaultLocationsAbsent']);
+function validInteraction(ui) {
+  return !!ui && Object.keys(ui).length===uiChecks.length && uiChecks.every(k=>ui[k]===true);
+}
+function clickGate(desktop) {
+  const row=desktop?.installClick;
+  return !!row && !row.failure && row.source==='cached' && row.observerExit===0 && row.installerExit===0 &&
+    row.clientExit===0 && typeof row.commit==='string' && /^[a-f0-9]{40}$/.test(row.commit) &&
+    row.commit===desktop.revision && typeof row.version==='string' && /^\d+(?:\.\d+){1,3}$/.test(row.version) &&
+    row.version===desktop.officialVersion && checksum(row.sourceSha256) && row.sourceSha256===desktop.sourceSha256 &&
+    checksum(row.manifest) && deliverables.every(name=>checksum(row.files?.[name])) &&
+    validInteraction(row.ui) && clientChecks.every(k=>row[k]===true);
+}
+function sameInstaller(desktop,installer,revision) {
+  return nativeGate(installer,revision) && clickGate(desktop) && desktop.revision===revision &&
+    desktop.installClick.manifest===installer.manifest && isDeepStrictEqual(desktop.installClick.files,installer.files);
+}
+module.exports={executable,deliverables,observations,nativeGate,readNative,
+  uiChecks,clientChecks,validInteraction,clickGate,sameInstaller};

@@ -68,6 +68,7 @@ function snapshot() {
   if (report.desktop) {
     lines.push('','## Desktop evidence','',
       'Deployment lifecycle · '+(report.desktop.deploymentComplete ? 'recorded' : 'incomplete'),
+      'Installation from the packaged window · '+(require('./native-evidence').sameInstaller(report.desktop,report.nativeSetup,report.commit) ? '[observed](install-click.json)' : 'unverified'),
       'Real desktop controls · '+(report.rendererGate?.observed ? 'observed' : 'unverified'),
       '','| Control | Evidence |','|---|---|');
     for (const [key,seen] of Object.entries(report.desktop.interactions || {})) {

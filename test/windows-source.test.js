@@ -45,7 +45,7 @@ function fixture(t) {
     runnerDefaults:require('./helpers/windows-observations').profileFixture(['before','after']),
     excluded:plan.excluded,missingSuites:[],powershellSyntax:plan.powershell.map(script=>({script,ok:true,errors:[]})),
     run:'https://github.com/'+repo+'/actions/runs/42/attempts/1',
-    desktop:{revision:source,...require('./helpers/windows-observations').desktopFixture()}};
+    desktop:require('./helpers/windows-observations').desktopFixture(source)};
   const env={GITHUB_SHA:source,GITHUB_REF_NAME:branch,GITHUB_REPOSITORY:repo,HK_PUBLIC:'true',
     GITHUB_RUN_ID:'42',GITHUB_RUN_ATTEMPT:'1',GITHUB_EVENT_NAME:'push',RUNNER_ENVIRONMENT:'github-hosted'};
   const proof=buildRecord(profile,report,env);
@@ -81,6 +81,8 @@ test('only a confirmed Windows push with current renderer and real desktop inter
     {commands:[{status:'ok',exit:0}]},{commands:report.commands.slice(1)},{missingSuites:['windows-deploy']},
     {run:'another-job'},{powershellSyntax:[]},{runnerDefaults:[]},{excluded:[]},{rendererBuilt:false},
     {desktop:{...report.desktop,lifecycleComplete:false}},
+    {desktop:{...report.desktop,installClick:null}},
+    {nativeSetup:{...report.nativeSetup,manifest:'9'.repeat(64)}},
     {desktop:{...report.desktop,interactions:{}}},{rendererSha256:'0'.repeat(64)}]) {
     assert.throws(()=>buildRecord(profile,{...report,...bad},env));
   }

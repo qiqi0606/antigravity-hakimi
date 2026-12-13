@@ -205,6 +205,11 @@ async function run() {
   step('Both managed versions removed. Isolated profile and verified source preserved.');
   assert.ok(sampleDefaults('uninstalled'),'Unexpected default profile after uninstall');
   report.deploymentComplete=!report.windowFailure && doctor.ok;
+  // Reinstall through the same packaged WPF program a user will receive.
+  // A successful CLI transaction does not satisfy this separate observation.
+  step('Starting installer UI from a verified cache after uninstall');
+  await require('./setup-journey').exerciseSetup({clean,original,report,save});
+  step('Observed installer activation, client response, clean close and removal');
   report.rendererGate=desktopGate(report);
   report.lifecycleComplete=report.rendererGate.observed;
   save();

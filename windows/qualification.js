@@ -102,7 +102,7 @@ function verificationPlan(base) {
   }
   add('native-setup',['windows/build-setup.js'],{timeout:165000,kind:'native-setup',requiresBuild:true});
   add('layout',['windows/render-smoke.js'],{timeout:340000,kind:'synthetic-layout',requiresBuild:true});
-  add('lifecycle',['windows/lifecycle.js'],{timeout:720000,kind:'signed-source-window-attempt',requiresBuild:true});
+  add('lifecycle',['windows/lifecycle.js'],{timeout:1200000,kind:'signed-source-window-attempt',requiresBuild:true});
   return {commands,missing,features,excluded,powershell};
 }
 
@@ -128,6 +128,9 @@ function commandGate(plan,report) {
     if (expected.kind==='signed-source-window-attempt') {
       const {observedAt,runnerChecks}=require('./profile-observation');
       if (!observedAt(report.runnerDefaults,runnerChecks)) issues.push('runnerProfile');
+      if (!require('./native-evidence').sameInstaller(report.desktop,report.nativeSetup,report.commit)) {
+        issues.push('installerIdentity');
+      }
     }
     if (expected.kind==='native-setup' && !require('./native-evidence').nativeGate(report.nativeSetup,report.commit)) {
       issues.push('nativeInstaller');
@@ -161,6 +164,9 @@ function rawEvidence(plan,report,folder) {
     const row=report.commands[index];
     if (task.kind==='signed-source-window-attempt') check('runner-profile.json',()=>
       isDeepStrictEqual(json('runner-profile.json'),report.runnerDefaults));
+    if (task.kind==='signed-source-window-attempt') check('install-click.json',()=>
+      require('./native-evidence').sameInstaller(report.desktop,report.nativeSetup,report.commit) &&
+      isDeepStrictEqual(json('install-click.json'),report.desktop.installClick));
     if (task.kind==='native-setup') check('setup-window',()=>{
       const {readNative,nativeGate}=require('./native-evidence');
       const observed=readNative(folder);

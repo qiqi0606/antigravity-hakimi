@@ -5,7 +5,16 @@ function profileFixture(phases) {
   return phases.map(phase=>({phase,desktopAbsent:true,cliAbsent:true,roamingAbsent:true,
     localAbsent:true,installationAbsent:true}));
 }
-function desktopFixture() {
+function desktopFixture(revision='b'.repeat(40)) {
+  const {uiChecks,clientChecks}=require('../../windows/native-evidence');
+  const installer=nativeFixture(revision);
+  const sourceSha256='c'.repeat(64),officialVersion='2.40.0';
+  const installClick={
+    commit:revision,sourceSha256,version:officialVersion,source:'cached',
+    files:installer.files,manifest:installer.manifest,clientExit:0,installerExit:0,observerExit:0,
+    ui:Object.fromEntries(uiChecks.map(key=>[key,true])),
+    ...Object.fromEntries(clientChecks.map(key=>[key,true])),
+  };
   const sample=mode=>({
     mode,verifiedLaunch:true,spawned:true,responding:true,cleanClose:true,closeExitCode:0,
     isolatedDirectories:true,noProfileOverrides:true,preferenceWritten:true,
@@ -20,6 +29,7 @@ function desktopFixture() {
   const actions=[['activate','initial'],['activate','cached'],['rollback','initial'],['uninstall','none']]
     .map(([action,target])=>({action,target,verified:true}));
   return {
+    revision,sourceSha256,officialVersion,installClick,
     deploymentComplete:true,lifecycleComplete:true,profileInitiallyAbsent:true,
     defaultLocations:profileFixture(['before','staged','exerciseClosed','relaunchClosed','uninstalled']),
     doctor:{ok:true,checks},

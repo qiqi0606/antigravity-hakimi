@@ -80,6 +80,7 @@ function desktopGate(report) {
   if (report?.doctor?.ok!==true || !Array.isArray(checks) || checks.some(c=>!['OK','WARN'].includes(c?.level)) ||
       !installed.every(id=>checks.some(c=>c.id===id && c.level==='OK'))) missing.push('diagnostics');
   if (!require('./setup-observation').observed(report?.setup)) missing.push('installerProtocol');
+  if (!require('./native-evidence').clickGate(report)) missing.push('installerWindow');
   const deploy=report?.deployment;
   const actions=[['activate','initial'],['activate','cached'],['rollback','initial'],['uninstall','none']];
   if (report?.deploymentComplete!==true || report.failure || report.windowFailure ||
