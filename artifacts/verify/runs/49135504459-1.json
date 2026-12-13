@@ -1,0 +1,3387 @@
+{
+  "commit": "a9728ca8140b0863babdc5c2636d74ca03a11772",
+  "ref": "windows-parity",
+  "run": "https://github.com/qiqi0606/antigravity-hakimi/actions/runs/49135504459/attempts/1",
+  "started": "2026-12-13T16:40:34.939Z",
+  "finished": "2026-12-13T16:46:32.475Z",
+  "image": "win22 20261207.389.1",
+  "platform": "Windows_NT 10.0.20348 x64",
+  "node": "v22.23.5",
+  "powerShell": "7.6.10",
+  "rendererSha256": "d57e1359df8ab9d9dbbf2c4a47acf8605bbd9fc6ce4242882e800cc8f636d8a8",
+  "rendererBuilt": true,
+  "rendererCurrent": true,
+  "ok": false,
+  "rendererGate": {
+    "observed": false,
+    "missing": [
+      "quota",
+      "defaultUsed",
+      "preferenceSurvivesRestart",
+      "installerWindow",
+      "deployment"
+    ]
+  },
+  "commandGate": {
+    "complete": false,
+    "issues": [
+      "lifecycle"
+    ]
+  },
+  "rawEvidence": {
+    "complete": false,
+    "issues": [
+      "install-click.json"
+    ]
+  },
+  "missingSuites": [],
+  "powershellSyntax": [
+    {
+      "script": "inspect-setup.ps1",
+      "errors": [],
+      "ok": true
+    },
+    {
+      "script": "inspect-window.ps1",
+      "errors": [],
+      "ok": true
+    },
+    {
+      "script": "verify.ps1",
+      "errors": [],
+      "ok": true
+    }
+  ],
+  "excluded": [
+    {
+      "name": "meter-region-unlock dynamically locates ineligibleTiers free-tier check while leaving allowedTiers loop and missing logic safe",
+      "line": 119,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/arm64-patches.test.js"
+    },
+    {
+      "name": "meter-cli-unlock applies Mach-O ARM64 region unlock, detects broken symlinks, and blocks official app",
+      "line": 167,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/arm64-patches.test.js"
+    },
+    {
+      "name": "ARM64 region unlock supports extracted authclient.checkFreeTierEligibility with early return-nil allowedTiers and fails closed on dual match",
+      "line": 327,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/arm64-patches.test.js"
+    },
+    {
+      "name": "ARM64 region unlock supports 1.5.28+ checkFreeTierEligibility selected-tier gate with post-patch decoy immunity and fail-closed guards",
+      "line": 451,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/arm64-patches.test.js"
+    },
+    {
+      "name": "macOS symlink to the installed official application is protected",
+      "line": 166,
+      "reason": "需要 macOS 原生工具或官方 macOS 包",
+      "credit": false,
+      "file": "test/asar-and-pruning.test.js"
+    },
+    {
+      "name": "computeAsarHeaderSha256 matches official Info.plist ElectronAsarIntegrity hash when official app is installed",
+      "line": 344,
+      "reason": "需要 macOS 原生工具或官方 macOS 包",
+      "credit": false,
+      "file": "test/asar-and-pruning.test.js"
+    },
+    {
+      "name": "buildMacosIcon converts JPEG/PNG/ICNS and packHakimiAsar optionally swaps app.asar icon.png",
+      "line": 639,
+      "reason": "需要 macOS 原生工具或官方 macOS 包",
+      "credit": false,
+      "file": "test/asar-and-pruning.test.js"
+    },
+    {
+      "name": "meter-enhance ps lookup preserves UTF-8 non-ASCII bundle paths under stripped C locale",
+      "line": 795,
+      "reason": "需要 macOS 原生工具或官方 macOS 包",
+      "credit": false,
+      "file": "test/asar-and-pruning.test.js"
+    },
+    {
+      "name": "build-hakimi.sh and set-hakimi-icon.sh escalate to SIGKILL on stuck processes, clean stale SingletonLock, and use open -n",
+      "line": 967,
+      "reason": "需要 macOS 原生工具或官方 macOS 包",
+      "credit": false,
+      "file": "test/asar-and-pruning.test.js"
+    },
+    {
+      "name": "markdown preload patch prevents single-tilde strikethrough in real language_server remark-gfm bundle",
+      "line": 2038,
+      "reason": "需要 macOS 原生工具或官方 macOS 包",
+      "credit": false,
+      "file": "test/asar-and-pruning.test.js"
+    },
+    {
+      "name": "meter-cli-unlock detects & patches Linux ELF64 x86-64 PIE agy CLI region unlock cleanly",
+      "line": 248,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/cli-linux-elf.test.js"
+    },
+    {
+      "name": "meter-cli-unlock patches Linux ELF64 arm64 agy CLI region unlock cleanly",
+      "line": 324,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/cli-linux-elf.test.js"
+    },
+    {
+      "name": "unlock/agy-cli/agy-patch.py matches Node ELF64 CLI region unlock on both x86-64 PIE and arm64",
+      "line": 361,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/cli-linux-elf.test.js"
+    },
+    {
+      "name": "build-hakimi.sh --cli-only patches Linux ELF64 agy CLI without requiring macOS desktop bundle or codesign",
+      "line": 401,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/cli-linux-elf.test.js"
+    },
+    {
+      "name": "linux/hakimi-linux.py and hakimi-linux.sh pass syntax check, patch/restore agy + hub language_server, and enforce guards",
+      "line": 432,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/cli-linux-elf.test.js"
+    },
+    {
+      "name": "Node, agy-patch.py, and hakimi-linux.py all support refactored authclient.checkFreeTierEligibility on Linux x86-64 PIE and fail closed on ambiguity",
+      "line": 767,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/cli-linux-elf.test.js"
+    },
+    {
+      "name": "Node, agy-patch.py, and hakimi-linux.py all support 1.5.28+ x86-64 selected-tier gate with alignment NOP and reject decoy jumps",
+      "line": 984,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/cli-linux-elf.test.js"
+    },
+    {
+      "name": "Homebrew agy discovery follows command wrappers and preserves broken-link diagnostics",
+      "line": 104,
+      "reason": "需要 macOS 原生工具或官方 macOS 包",
+      "credit": false,
+      "file": "test/cli-region-unlock.test.js"
+    },
+    {
+      "name": "CLI apply patches the Homebrew binary without changing its wrapper or entry link",
+      "line": 118,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/cli-region-unlock.test.js"
+    },
+    {
+      "name": "Homebrew discovery never executes scripts or follows dynamic, extra-command or missing targets",
+      "line": 132,
+      "reason": "需要 macOS 原生工具或官方 macOS 包",
+      "credit": false,
+      "file": "test/cli-region-unlock.test.js"
+    },
+    {
+      "name": "Homebrew wrapper targets retain official bundle protection, including symlinks",
+      "line": 152,
+      "reason": "需要 macOS 原生工具或官方 macOS 包",
+      "credit": false,
+      "file": "test/cli-region-unlock.test.js"
+    },
+    {
+      "name": "Python fallback analyzes Homebrew wrappers automatically and via --binary without writes",
+      "line": 164,
+      "reason": "需要 macOS 原生工具或官方 macOS 包",
+      "credit": false,
+      "file": "test/cli-region-unlock.test.js"
+    },
+    {
+      "name": "Python fallback rejects unsupported wrapper commands without executing them",
+      "line": 178,
+      "reason": "需要 macOS 原生工具或官方 macOS 包",
+      "credit": false,
+      "file": "test/cli-region-unlock.test.js"
+    },
+    {
+      "name": "CLI apply consumes the App analyzer branchOffset/patchedWord contract",
+      "line": 198,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/cli-region-unlock.test.js"
+    },
+    {
+      "name": "CLI apply refuses a present but unrecognised region function before writing",
+      "line": 220,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/cli-region-unlock.test.js"
+    },
+    {
+      "name": "hakimi-codesign CLI resolve prints error to stderr and exits non-zero when explicit identity does not exist",
+      "line": 443,
+      "reason": "需要 macOS 原生工具或官方 macOS 包",
+      "credit": false,
+      "file": "test/codesign.test.js"
+    },
+    {
+      "name": "build-hakimi.sh and set-hakimi-icon.sh pass bash -n and enforce --sign-identity / --adhoc conflict guards",
+      "line": 422,
+      "reason": "仅适用于其他平台的安装器或终端",
+      "credit": false,
+      "file": "test/codesign.test.js"
+    },
+    {
+      "name": "build-hakimi.sh defaults to one-shot latest/overwrite/launch/cli-unlock with opt-out flags, conflict guards, and promote-clean-base CLI",
+      "line": 1009,
+      "reason": "仅适用于其他平台的安装器或终端",
+      "credit": false,
+      "file": "test/hakimi-updater.test.js"
+    },
+    {
+      "name": "real official Antigravity.app passes verifyOfficialGoogleBundleSignature when installed",
+      "line": 1083,
+      "reason": "需要 macOS 原生工具或官方 macOS 包",
+      "credit": false,
+      "file": "test/hakimi-updater.test.js"
+    },
+    {
+      "name": "renderIconPreview renders masked, raw, transparent-corner, and icns previews accurately on macOS",
+      "line": 206,
+      "reason": "需要 macOS 原生工具或官方 macOS 包",
+      "credit": false,
+      "file": "test/icon-manager.test.js"
+    },
+    {
+      "name": "stageIconSwapBundle applies custom icon, auto-snapshots default icon, and restores via official-app, icon-backup, and clean-base-zip",
+      "line": 246,
+      "reason": "需要 macOS 原生工具或官方 macOS 包",
+      "credit": false,
+      "file": "test/icon-manager.test.js"
+    },
+    {
+      "name": "ELF64 x86-64 PIE adaptive region unlock patches cleanly and preserves allowedTiers",
+      "line": 240,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/ssh-remote.test.js"
+    },
+    {
+      "name": "ELF64 arm64 adaptive region unlock patches cleanly and preserves allowedTiers",
+      "line": 268,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/ssh-remote.test.js"
+    },
+    {
+      "name": "embedded Python3 remote patcher matches Node ELF64 region engine on both x86-64 PIE and arm64",
+      "line": 284,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/ssh-remote.test.js"
+    },
+    {
+      "name": "decorateBootstrapScript produces valid POSIX sh syntax and packHakimiAsar injects SSH hooks cleanly",
+      "line": 333,
+      "reason": "仅适用于其他平台的安装器或终端",
+      "credit": false,
+      "file": "test/ssh-remote.test.js"
+    },
+    {
+      "name": "decorateBootstrapScript injects one-shot remote account swap hook, passes POSIX sh execution with 0600 atomicity, and blocks running remote agy CLI",
+      "line": 551,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/ssh-remote.test.js"
+    },
+    {
+      "name": "prepareRemoteHostAccountSwitch orchestrates restart, concurrency guard, agy CLI reattach, and same-PID detection",
+      "line": 722,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/ssh-remote.test.js"
+    },
+    {
+      "name": "ELF64 arm64 + embedded Python3 remote patcher support extracted checkFreeTierEligibility with early return-nil allowedTiers",
+      "line": 955,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/ssh-remote.test.js"
+    },
+    {
+      "name": "ELF64 arm64 + embedded Python3 remote patcher support 1.5.28+ checkFreeTierEligibility selected-tier gate",
+      "line": 1077,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/ssh-remote.test.js"
+    },
+    {
+      "name": "decorateBootstrapScript supports macOS (Darwin) target: priority live desktop hub attach, lspPort normalization, replace/swap protection, and headless Mach-O fallback",
+      "line": 1217,
+      "reason": "需要 macOS 原生工具或官方 macOS 包",
+      "credit": false,
+      "file": "test/ssh-remote.test.js"
+    },
+    {
+      "name": "VSCode adapter selects the extension-managed binary and does not fall back to another agy",
+      "line": 91,
+      "reason": "需要 macOS 原生工具或官方 macOS 包",
+      "credit": false,
+      "file": "test/vscode-antigravity-region-unlock.test.js"
+    },
+    {
+      "name": "VSCode adapter analyzes, patches, backs up and idempotently rechecks the default backend",
+      "line": 110,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/vscode-antigravity-region-unlock.test.js"
+    },
+    {
+      "name": "VSCode adapter expands ~ and patches through a custom symlink path containing spaces",
+      "line": 156,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/vscode-antigravity-region-unlock.test.js"
+    },
+    {
+      "name": "VSCode adapter preserves official Antigravity.app protection and CLI exit codes/reasons",
+      "line": 216,
+      "reason": "涉及未启用的服务限制修改或远端账号替换",
+      "credit": false,
+      "file": "test/vscode-antigravity-region-unlock.test.js"
+    }
+  ],
+  "commands": [
+    {
+      "id": "renderer",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "scripts/build-renderer.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 124,
+      "logSha256": "1123a8c6fad1e527b1900013b630346ee900b8516bf1e615d708288f5b0dcb11",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "sync",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "scripts/sync-python-patchers.js",
+        "--check"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 60,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-build-setup.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/build-setup.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 62,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-cache.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/cache.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 56,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-channel.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/channel.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 58,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-ci-policy.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/ci-policy.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 61,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-ci.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/ci.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 57,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-cycle-samples.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/cycle-samples.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 58,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-deploy.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/deploy.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 56,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-doctor.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/doctor.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 58,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-evidence.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/evidence.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 58,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-fixture.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/fixture.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 58,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-layout-evidence.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/layout-evidence.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 57,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-lifecycle.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/lifecycle.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 55,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-native-evidence.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/native-evidence.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 56,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-observe.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/observe.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 55,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-official.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/official.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 57,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-package-tools.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/package-tools.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 56,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-profile-observation.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/profile-observation.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 56,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-publication.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/publication.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 57,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-qualification.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/qualification.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 57,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-removal.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/removal.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 56,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-render-smoke.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/render-smoke.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 57,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-renderer-stage.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/renderer-stage.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 58,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-session-fixture.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/session-fixture.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 57,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-setup-journey.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/setup-journey.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 57,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-setup-observation.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/setup-observation.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 57,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-setup.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/setup.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 55,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-source.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/source.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 56,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-switch.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/switch.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 57,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-toolset.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/toolset.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 56,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-upgrade-evidence.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/upgrade-evidence.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 56,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-upgrade-journey.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/upgrade-journey.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 56,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-upgrade-observation.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/upgrade-observation.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 56,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-upgrade-reference.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "windows/upgrade-reference.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 55,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-payload-windows-apps.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "payload/dist/windows-apps.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 57,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-payload-windows-feed.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "payload/dist/windows-feed.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 53,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-payload-windows-icon-selection.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "payload/dist/windows-icon-selection.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 56,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-payload-windows-icon.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "payload/dist/windows-icon.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 57,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-payload-windows-image.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "payload/dist/windows-image.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 56,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-payload-windows-integrity.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "payload/dist/windows-integrity.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 56,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-payload-windows-local.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "payload/dist/windows-local.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 57,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-payload-windows-path.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "payload/dist/windows-path.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 56,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-payload-windows-plan.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "payload/dist/windows-plan.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 55,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-payload-windows-preferences.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "payload/dist/windows-preferences.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 56,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-payload-windows-products.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "payload/dist/windows-products.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 54,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-payload-windows-profile.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "payload/dist/windows-profile.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 56,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-payload-windows-sender.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "payload/dist/windows-sender.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 57,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-payload-windows-shell.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "payload/dist/windows-shell.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 56,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-payload-windows-state.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "payload/dist/windows-state.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 58,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-payload-windows-tabs.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "payload/dist/windows-tabs.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 55,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-payload-windows-update.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "payload/dist/windows-update.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 55,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "syntax-payload-windows-usage.js",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "--check",
+        "payload/dist/windows-usage.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 58,
+      "logSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "doctor-empty",
+      "kind": "tool",
+      "executable": "node",
+      "args": [
+        "scripts/doctor.js",
+        "--json",
+        "--allow-missing"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 87,
+      "logSha256": "7515ea359d8508ebc469477f701bf138bdb48837df31bb51aa820f66db002b85",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "account-switcher",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/account-switcher.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 1166,
+      "logSha256": "bfaa0d6b25574a43685023646af0254221f31d81762d0d87e7c117c47f8f7f4e",
+      "tap": {
+        "complete": true,
+        "tests": 35,
+        "pass": 35,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "arm64-patches",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "--test-skip-pattern=^(?:meter-region-unlock dynamically locates ineligibleTiers free-tier check while leaving allowedTiers loop and missing logic safe|meter-cli-unlock applies Mach-O ARM64 region unlock, detects broken symlinks, and blocks official app|ARM64 region unlock supports extracted authclient\\.checkFreeTierEligibility with early return-nil allowedTiers and fails closed on dual match|ARM64 region unlock supports 1\\.5\\.28\\+ checkFreeTierEligibility selected-tier gate with post-patch decoy immunity and fail-closed guards)$",
+        "test/arm64-patches.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 162,
+      "logSha256": "f85b77f1b4a6a511adda85586578363baa882c0d3e8ff423084dd469c2602445",
+      "tap": {
+        "complete": true,
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "asar-and-pruning",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "--test-skip-pattern=^(?:macOS symlink to the installed official application is protected|computeAsarHeaderSha256 matches official Info\\.plist ElectronAsarIntegrity hash when official app is installed|buildMacosIcon converts JPEG/PNG/ICNS and packHakimiAsar optionally swaps app\\.asar icon\\.png|meter-enhance ps lookup preserves UTF-8 non-ASCII bundle paths under stripped C locale|build-hakimi\\.sh and set-hakimi-icon\\.sh escalate to SIGKILL on stuck processes, clean stale SingletonLock, and use open -n|markdown preload patch prevents single-tilde strikethrough in real language_server remark-gfm bundle)$",
+        "test/asar-and-pruning.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 1506,
+      "logSha256": "821fa35d7710799080c5a5078bc0fe288d31e4b1cf3fc793a601df78628b3a81",
+      "tap": {
+        "complete": true,
+        "tests": 25,
+        "pass": 25,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "cli-linux-elf",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "--test-skip-pattern=^(?:meter-cli-unlock detects & patches Linux ELF64 x86-64 PIE agy CLI region unlock cleanly|meter-cli-unlock patches Linux ELF64 arm64 agy CLI region unlock cleanly|unlock/agy-cli/agy-patch\\.py matches Node ELF64 CLI region unlock on both x86-64 PIE and arm64|build-hakimi\\.sh --cli-only patches Linux ELF64 agy CLI without requiring macOS desktop bundle or codesign|linux/hakimi-linux\\.py and hakimi-linux\\.sh pass syntax check, patch/restore agy \\+ hub language_server, and enforce guards|Node, agy-patch\\.py, and hakimi-linux\\.py all support refactored authclient\\.checkFreeTierEligibility on Linux x86-64 PIE and fail closed on ambiguity|Node, agy-patch\\.py, and hakimi-linux\\.py all support 1\\.5\\.28\\+ x86-64 selected-tier gate with alignment NOP and reject decoy jumps)$",
+        "test/cli-linux-elf.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 281,
+      "logSha256": "d5f566c8c2f5e1bd46833b3a74c6f6aac3f586888ed2aa73c68a8bf17e2f329a",
+      "tap": {
+        "complete": true,
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "cli-region-unlock",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "--test-skip-pattern=^(?:Homebrew agy discovery follows command wrappers and preserves broken-link diagnostics|CLI apply patches the Homebrew binary without changing its wrapper or entry link|Homebrew discovery never executes scripts or follows dynamic, extra-command or missing targets|Homebrew wrapper targets retain official bundle protection, including symlinks|Python fallback analyzes Homebrew wrappers automatically and via --binary without writes|Python fallback rejects unsupported wrapper commands without executing them|CLI apply consumes the App analyzer branchOffset/patchedWord contract|CLI apply refuses a present but unrecognised region function before writing)$",
+        "test/cli-region-unlock.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 418,
+      "logSha256": "3eb7be00f91d541d6d5a8e63abd51981d9171a0e63240b427c3c5bb8b615001e",
+      "tap": {
+        "complete": true,
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "code-block-runner",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/code-block-runner.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 6150,
+      "logSha256": "de974b275981d436c1feabd58bd7b328d45346426b69e4a4e78c7d9926b481a3",
+      "tap": {
+        "complete": true,
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "codesign",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "--test-skip-pattern=^(?:hakimi-codesign CLI resolve prints error to stderr and exits non-zero when explicit identity does not exist|build-hakimi\\.sh and set-hakimi-icon\\.sh pass bash -n and enforce --sign-identity / --adhoc conflict guards)$",
+        "test/codesign.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 213,
+      "logSha256": "11c6de3bb079b66e6021f24db8675b61cbba27ebdee703f8417b361c6e4a1bc7",
+      "tap": {
+        "complete": true,
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "conversation-actions",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/conversation-actions.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 436,
+      "logSha256": "3c6c4cb5f185ed61817cfd151494bde0ccdeede8334b5c5cf5c1d98877d0ad74",
+      "tap": {
+        "complete": true,
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "file-context-menu",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/file-context-menu.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 2699,
+      "logSha256": "3374eff634c7a3d93574fb184d1237b4c0a711779df25573880ccaa966339f0e",
+      "tap": {
+        "complete": true,
+        "tests": 11,
+        "pass": 11,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "hakimi-updater",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "--test-skip-pattern=^(?:build-hakimi\\.sh defaults to one-shot latest/overwrite/launch/cli-unlock with opt-out flags, conflict guards, and promote-clean-base CLI|real official Antigravity\\.app passes verifyOfficialGoogleBundleSignature when installed)$",
+        "test/hakimi-updater.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 2127,
+      "logSha256": "3ebb93c50c567f877a743051d91acdc3fcceff6216e5bf6daefdad069d7fd665",
+      "tap": {
+        "complete": true,
+        "tests": 10,
+        "pass": 10,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "icon-manager",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "--test-skip-pattern=^(?:renderIconPreview renders masked, raw, transparent-corner, and icns previews accurately on macOS|stageIconSwapBundle applies custom icon, auto-snapshots default icon, and restores via official-app, icon-backup, and clean-base-zip)$",
+        "test/icon-manager.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 389,
+      "logSha256": "2e4631bc6c3c02cefd981eec372211524ede77408e093cb845f65cf123e43820",
+      "tap": {
+        "complete": true,
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "macos-window-reopen",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/macos-window-reopen.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 182,
+      "logSha256": "637f673d230dc5f34780e2cd7159b104aba3ca40b97177a931d67a12e6b92745",
+      "tap": {
+        "complete": true,
+        "tests": 14,
+        "pass": 14,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "model-quota",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/model-quota.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 2482,
+      "logSha256": "50e81056d5febf1a832aff9c228e2ecb2942053e4ffdb96ca92d759cfb02687d",
+      "tap": {
+        "complete": true,
+        "tests": 20,
+        "pass": 20,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "model-visibility",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/model-visibility.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 3579,
+      "logSha256": "56f1c61c9675f41f3276bfe04bd3fc258d37c6ac26b56863de40ca7393be3d86",
+      "tap": {
+        "complete": true,
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "network-settings",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/network-settings.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 572,
+      "logSha256": "aff7818bedffe3eee3e3ea5a93306345ee3955227866dc6a4a76cc5cad5ff548",
+      "tap": {
+        "complete": true,
+        "tests": 13,
+        "pass": 13,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "power-save-and-compact-settings",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/power-save-and-compact-settings.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 761,
+      "logSha256": "58de9d8508072235b5d9b5a3ab7923f0f63a67bfe05a450666eae3e31d9ee848",
+      "tap": {
+        "complete": true,
+        "tests": 11,
+        "pass": 11,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "quota-cycle",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/quota-cycle.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 698,
+      "logSha256": "423feb8b310c9eab60b47c022b8107b04613d96990b316b4bc72138f44d7c768",
+      "tap": {
+        "complete": true,
+        "tests": 18,
+        "pass": 18,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "side-question-unread",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/side-question-unread.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 412,
+      "logSha256": "7d50584a36f27e2b445bf2c9b7ca868e40d2dd1d454be2d086bc521a3900cd7c",
+      "tap": {
+        "complete": true,
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "ssh-remote",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "--test-skip-pattern=^(?:ELF64 x86-64 PIE adaptive region unlock patches cleanly and preserves allowedTiers|ELF64 arm64 adaptive region unlock patches cleanly and preserves allowedTiers|embedded Python3 remote patcher matches Node ELF64 region engine on both x86-64 PIE and arm64|decorateBootstrapScript produces valid POSIX sh syntax and packHakimiAsar injects SSH hooks cleanly|decorateBootstrapScript injects one-shot remote account swap hook, passes POSIX sh execution with 0600 atomicity, and blocks running remote agy CLI|prepareRemoteHostAccountSwitch orchestrates restart, concurrency guard, agy CLI reattach, and same-PID detection|ELF64 arm64 \\+ embedded Python3 remote patcher support extracted checkFreeTierEligibility with early return-nil allowedTiers|ELF64 arm64 \\+ embedded Python3 remote patcher support 1\\.5\\.28\\+ checkFreeTierEligibility selected-tier gate|decorateBootstrapScript supports macOS \\(Darwin\\) target: priority live desktop hub attach, lspPort normalization, replace/swap protection, and headless Mach-O fallback)$",
+        "test/ssh-remote.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 837,
+      "logSha256": "2196ccd7883a7b1560d99b36d9c0f1559390eecb45b577918b427ec1cfbb1e15",
+      "tap": {
+        "complete": true,
+        "tests": 8,
+        "pass": 8,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "top-layer-popovers",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/top-layer-popovers.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 658,
+      "logSha256": "87e3222fdb4534f39450f9198d0b0bd9eba0c099990ea2776dd3c5e3f7cefadc",
+      "tap": {
+        "complete": true,
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "vscode-antigravity-region-unlock",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "--test-skip-pattern=^(?:VSCode adapter selects the extension-managed binary and does not fall back to another agy|VSCode adapter analyzes, patches, backs up and idempotently rechecks the default backend|VSCode adapter expands ~ and patches through a custom symlink path containing spaces|VSCode adapter preserves official Antigravity\\.app protection and CLI exit codes/reasons)$",
+        "test/vscode-antigravity-region-unlock.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 169,
+      "logSha256": "08ad83172c88bb1baf64db0fd2477e2a980156fc784344aeefbc0439512977df",
+      "tap": {
+        "complete": true,
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "window-tabs",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/window-tabs.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 725,
+      "logSha256": "75b2907ea59918ea370d582d01d2d1d7f0c14e18b27260c518294fc8cc5c9d56",
+      "tap": {
+        "complete": true,
+        "tests": 15,
+        "pass": 15,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-asar",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-asar.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 189,
+      "logSha256": "ae7f9772be25001f229baf60f7e38ea12f8aeea3378a752c58c0c8b195e34e2e",
+      "tap": {
+        "complete": true,
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-cache",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-cache.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 266,
+      "logSha256": "60bde8b6822399adb185c51671d910c3408088da19d08a7eb7e8db4410844fc7",
+      "tap": {
+        "complete": true,
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-ci",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-ci.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 239,
+      "logSha256": "daf35ebf2bb7bf8093ba2ee0f3119faeddcf95426aaf22346c332020a295136a",
+      "tap": {
+        "complete": true,
+        "tests": 9,
+        "pass": 9,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-deploy",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-deploy.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 3426,
+      "logSha256": "af02d6152fc85052cded9a5d98489664f65d2cb6de182dd58b35ca0feb3c01f4",
+      "tap": {
+        "complete": true,
+        "tests": 7,
+        "pass": 7,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-doctor",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-doctor.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 543,
+      "logSha256": "3ff7c3b1c1ad9960275254eaf8721f9c0fdf637a4aa3b121c5706c10a14c8819",
+      "tap": {
+        "complete": true,
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-evidence",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-evidence.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 451,
+      "logSha256": "39fb498ab69b9f929d3c779888da43cb4133576f92cef726c29ab09138c07b50",
+      "tap": {
+        "complete": true,
+        "tests": 15,
+        "pass": 15,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-feed",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-feed.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 368,
+      "logSha256": "a823c4ef609c17073468989ef6cd359eab8694ea72b7006b6c3cb12a05aa314d",
+      "tap": {
+        "complete": true,
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-files",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-files.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 188,
+      "logSha256": "057dea75911c0e80ae80fb95c40b467fd04a1215eec75566de88004d9e6c3c97",
+      "tap": {
+        "complete": true,
+        "tests": 7,
+        "pass": 7,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-fork",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-fork.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 192,
+      "logSha256": "a236e1e3f6c04be105ebafe8e12654dd7ee511d4d7ff48c2aa09f599f26360d2",
+      "tap": {
+        "complete": true,
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-history",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-history.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 1332,
+      "logSha256": "29ae1edc8832e9b3f1d6ca91eb2792a5189361b1be1e4782cc1a63c6f2be3498",
+      "tap": {
+        "complete": true,
+        "tests": 16,
+        "pass": 16,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-icon-selection",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-icon-selection.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 163,
+      "logSha256": "a4053582198e06723e2f7870d98dd38170d3937926250595cfe84b3c1c302b93",
+      "tap": {
+        "complete": true,
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-image",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-image.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 2121,
+      "logSha256": "c0c25bea5d3f57b5319790b6976c96150eb3c9b4e9112991180980f3a6491db4",
+      "tap": {
+        "complete": true,
+        "tests": 9,
+        "pass": 9,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-integrity",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-integrity.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 200,
+      "logSha256": "1e1eeed9cde85af5c3fe895047ab835fc291b6386e60be1d861fca63d3e7c4fb",
+      "tap": {
+        "complete": true,
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-meter",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-meter.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 169,
+      "logSha256": "f3b62a6c845e80d425272e4644c4007af6d0f1af93e7add017eca0df438ffd0f",
+      "tap": {
+        "complete": true,
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-preferences",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-preferences.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 185,
+      "logSha256": "d1a74ab5e2ca02b6a4cd9707764f6e4d2be90f8550c39b709ba6feaece106e2a",
+      "tap": {
+        "complete": true,
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-products",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-products.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 212,
+      "logSha256": "222be1e15f4c16bd8caa59a40790120e3ef0b86ea918258c35b1df6ba15a85b9",
+      "tap": {
+        "complete": true,
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-profile",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-profile.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 225,
+      "logSha256": "ef2ca6749372d84a4cbb93817c3bdaa4e5fd7e77592de27363de097be81fba70",
+      "tap": {
+        "complete": true,
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-publication",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-publication.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 4309,
+      "logSha256": "e71048f812daf17500b0f41ef978654d9533bae50ccc6dcd071b6528cf9c368e",
+      "tap": {
+        "complete": true,
+        "tests": 17,
+        "pass": 17,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-sender",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-sender.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 210,
+      "logSha256": "cbcff6694e564b5b9510ba0aace9911aba49d30632780afa3d2081d82e376b23",
+      "tap": {
+        "complete": true,
+        "tests": 15,
+        "pass": 15,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-setup",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-setup.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 201,
+      "logSha256": "914b73009128ba62aed3300ff52791da870ddfe08bd1f7fb58aa8c3c39dcbafb",
+      "tap": {
+        "complete": true,
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-shell",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-shell.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 4225,
+      "logSha256": "7ee42fab9eee9c26f7b438af86033b4c5204d20887a9399b2f9686b23ab7d247",
+      "tap": {
+        "complete": true,
+        "tests": 10,
+        "pass": 10,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-shortcut",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-shortcut.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 3207,
+      "logSha256": "643798885b2220725f5b77818c026093514591f9e36ba77a9a70262db3ef5449",
+      "tap": {
+        "complete": true,
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-source",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-source.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 2763,
+      "logSha256": "b34addbab51273db117c7858a2d330c9847e08835349369efc9f0c80f54f86b7",
+      "tap": {
+        "complete": true,
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-ssh-pack",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-ssh-pack.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 465,
+      "logSha256": "7bba474f2ddbe03cc1842b96341ce7d31b5036f399419e426646679ec0aa2c6a",
+      "tap": {
+        "complete": true,
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-state",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-state.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 501,
+      "logSha256": "d8a5cd38169c6510c3bc6b34b8ac6b52b1717f1809093c7cb41a9ec3d801ca16",
+      "tap": {
+        "complete": true,
+        "tests": 16,
+        "pass": 16,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-switch",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-switch.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 210,
+      "logSha256": "6901309bceaabb20d2e67163d6f7551d64ae30cc65d38574c49ba1d43b25170a",
+      "tap": {
+        "complete": true,
+        "tests": 8,
+        "pass": 8,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-tabs",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-tabs.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 165,
+      "logSha256": "5f6deda9c1b51d2c54268288fa8eba595c5fa0cefa902bca21eed66d833a3ed4",
+      "tap": {
+        "complete": true,
+        "tests": 7,
+        "pass": 7,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "windows-update",
+      "kind": "regression",
+      "executable": "node",
+      "args": [
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=90000",
+        "test/windows-update.test.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 3178,
+      "logSha256": "e06898bd08003c29ee5549c981126aa0fccd484f8776e80cfd403fb51b085ecb",
+      "tap": {
+        "complete": true,
+        "tests": 11,
+        "pass": 11,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "native-setup",
+      "kind": "native-setup",
+      "executable": "node",
+      "args": [
+        "windows/build-setup.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 3697,
+      "logSha256": "02a58a9f5a92e554fddafe03d7c3c3d394c7b582281df166088bd8cde8dd694d",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "layout",
+      "kind": "synthetic-layout",
+      "executable": "node",
+      "args": [
+        "windows/render-smoke.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 17871,
+      "logSha256": "66cd7a31a575cd052f534310447fe2175129e478406b9b64a4764cdfdc619068",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "lifecycle",
+      "kind": "signed-source-window-attempt",
+      "executable": "node",
+      "args": [
+        "windows/lifecycle.js"
+      ],
+      "status": "failed",
+      "exit": 1,
+      "ms": 121889,
+      "logSha256": "5a4ba38e1ea385978d059ca1410fa40005af78f62af4ae25e9d5542ddd87654f",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    },
+    {
+      "id": "upgrade",
+      "kind": "signed-source-upgrade",
+      "executable": "node",
+      "args": [
+        "windows/upgrade-journey.js"
+      ],
+      "status": "ok",
+      "exit": 0,
+      "ms": 151103,
+      "logSha256": "75ffe316c4d2cb580346226740e1d95c2f01fc4843474ceca2a50d88265863d1",
+      "tap": null,
+      "reason": null,
+      "error": null,
+      "signal": null
+    }
+  ],
+  "commandsFileSha256": "b3bc6e4bb598a68273f3dcf6d8ab1ec7c0a02c4ea94f4700a2114538df9b6bbf",
+  "installer": {
+    "compilerExit": 0,
+    "windowExit": 0,
+    "authenticode": false,
+    "checks": [
+      "native-window",
+      "source-default",
+      "autostart-default",
+      "isolated-status",
+      "empty-controls",
+      "busy-protection",
+      "refresh",
+      "choice-online",
+      "choice-cached",
+      "choice-local",
+      "choice-folder",
+      "autostart-opt-out",
+      "layout-Install",
+      "layout-Refresh",
+      "layout-Source",
+      "layout-AutoOpen",
+      "layout-Message",
+      "captured"
+    ],
+    "screenshot": {
+      "width": 628,
+      "height": 595,
+      "bytes": 29988,
+      "sha256": "53691089442c5fade38a6dcab351530e7cae8abf8a78e7933c1f1cc537b48afe"
+    },
+    "files": {
+      "Hakimi-Setup.exe": "1f18870c326c1019bda6bd08d70534367b3687a9fb7cba910e9b51b9d1504a0e",
+      "Hakimi-Setup.exe.config": "32a2579d2d1fccba9a050d1768d0dd0d1f0d3f789d20bf866e5820fa16c255f9"
+    }
+  },
+  "shortcutBuild": {
+    "file": "windows/HakimiLink.exe",
+    "source": "2bafcb7499c8ce47c06066b33c7542fd771d13cf9eb07d2c27f627fcaa4ea6d4",
+    "sha256": "5fffe3d6c01de8e8f30cc14ff9b61757565fd01d45cf8266e52b3c7a501930f6",
+    "exit": 0
+  },
+  "desktop": {
+    "authenticated": false,
+    "officialVersion": "2.40.0",
+    "revision": "a9728ca8140b0863babdc5c2636d74ca03a11772",
+    "defaultLocations": [
+      {
+        "phase": "before",
+        "desktopAbsent": true,
+        "cliAbsent": true,
+        "roamingAbsent": true,
+        "localAbsent": true,
+        "installationAbsent": true
+      },
+      {
+        "phase": "staged",
+        "desktopAbsent": true,
+        "cliAbsent": true,
+        "roamingAbsent": true,
+        "localAbsent": true,
+        "installationAbsent": true
+      },
+      {
+        "phase": "exerciseClosed",
+        "desktopAbsent": true,
+        "cliAbsent": true,
+        "roamingAbsent": true,
+        "localAbsent": true,
+        "installationAbsent": true
+      },
+      {
+        "phase": "relaunchClosed",
+        "desktopAbsent": true,
+        "cliAbsent": true,
+        "roamingAbsent": true,
+        "localAbsent": true,
+        "installationAbsent": true
+      },
+      {
+        "phase": "uninstalled",
+        "desktopAbsent": true,
+        "cliAbsent": true,
+        "roamingAbsent": true,
+        "localAbsent": true,
+        "installationAbsent": true
+      }
+    ],
+    "profileInitiallyAbsent": true,
+    "doctor": {
+      "ok": true,
+      "checks": [
+        {
+          "id": "official_bundle",
+          "level": "WARN"
+        },
+        {
+          "id": "tree",
+          "level": "OK"
+        },
+        {
+          "id": "header",
+          "level": "OK"
+        },
+        {
+          "id": "version",
+          "level": "OK"
+        },
+        {
+          "id": "vendor_signature",
+          "level": "OK"
+        },
+        {
+          "id": "worker",
+          "level": "OK"
+        },
+        {
+          "id": "tools",
+          "level": "OK"
+        },
+        {
+          "id": "meter",
+          "level": "OK"
+        },
+        {
+          "id": "language",
+          "level": "OK"
+        },
+        {
+          "id": "markdown",
+          "level": "OK"
+        },
+        {
+          "id": "updater",
+          "level": "OK"
+        },
+        {
+          "id": "tabs",
+          "level": "OK"
+        },
+        {
+          "id": "power",
+          "level": "OK"
+        },
+        {
+          "id": "startup",
+          "level": "OK"
+        },
+        {
+          "id": "ssh_session",
+          "level": "OK"
+        },
+        {
+          "id": "ssh_bootstrap",
+          "level": "OK"
+        },
+        {
+          "id": "process",
+          "level": "OK"
+        },
+        {
+          "id": "cli",
+          "level": "WARN"
+        },
+        {
+          "id": "vscode",
+          "level": "WARN"
+        }
+      ]
+    },
+    "setup": [
+      {
+        "action": "online",
+        "statusExit": 0,
+        "exit": 0,
+        "protocol": true,
+        "result": "installed",
+        "phases": [
+          "manifest",
+          "download",
+          "signature",
+          "extract",
+          "pack",
+          "promote",
+          "complete",
+          "activate"
+        ]
+      },
+      {
+        "action": "doctor",
+        "statusExit": 0,
+        "exit": 0,
+        "protocol": true,
+        "result": "healthy",
+        "phases": [
+          "doctor"
+        ]
+      },
+      {
+        "action": "cached",
+        "statusExit": 0,
+        "exit": 0,
+        "protocol": true,
+        "result": "installed",
+        "phases": [
+          "manifest",
+          "cache",
+          "extract",
+          "pack",
+          "complete",
+          "activate"
+        ]
+      },
+      {
+        "action": "rollback",
+        "statusExit": 0,
+        "exit": 0,
+        "protocol": true,
+        "result": "restored",
+        "phases": [
+          "rollback"
+        ]
+      },
+      {
+        "action": "uninstall",
+        "statusExit": 0,
+        "exit": 0,
+        "protocol": true,
+        "result": "deactivated",
+        "phases": [
+          "uninstall"
+        ]
+      }
+    ],
+    "windows": [
+      {
+        "mode": "exercise",
+        "spawned": true,
+        "responding": true,
+        "cleanClose": true,
+        "interaction": {
+          "googleContinueVisible": true,
+          "signInVisible": false,
+          "quotaDotVisible": false,
+          "quotaDotInvoked": false,
+          "meterEnabled": true,
+          "tokenEnabled": true,
+          "meterExpandable": true,
+          "tokenExpandable": true,
+          "meterInvoked": true,
+          "tokenInvoked": true,
+          "tabsVisible": true,
+          "heatVisible": true,
+          "contextCloseVisible": true,
+          "tokenCloseVisible": true,
+          "meter": true,
+          "tokens": true,
+          "tokenDirect": true,
+          "tokenOverflow": false,
+          "tokenMenuOpened": false,
+          "tokenPanel": true,
+          "tokenPanelClosed": true,
+          "forkCommandVisible": false,
+          "forkBannerExactLabelVisible": false,
+          "promoteSideQuestionVisible": false,
+          "quota": false,
+          "defaultUsed": false,
+          "remainingSelected": false,
+          "panel": true,
+          "closePanel": true,
+          "toggled": false,
+          "restored": false,
+          "available": true
+        },
+        "noProfileOverrides": true,
+        "verifiedLaunch": true,
+        "missingControls": [
+          "quota"
+        ],
+        "isolatedDirectories": true,
+        "closeExitCode": 0,
+        "preferenceWritten": false
+      },
+      {
+        "mode": "tokens",
+        "spawned": true,
+        "responding": true,
+        "cleanClose": true,
+        "interaction": {
+          "googleContinueVisible": true,
+          "signInVisible": false,
+          "quotaDotVisible": false,
+          "quotaDotInvoked": false,
+          "meterEnabled": true,
+          "tokenEnabled": true,
+          "meterExpandable": true,
+          "tokenExpandable": true,
+          "meterInvoked": false,
+          "tokenInvoked": true,
+          "tabsVisible": false,
+          "heatVisible": true,
+          "contextCloseVisible": false,
+          "tokenCloseVisible": true,
+          "meter": true,
+          "tokens": true,
+          "tokenDirect": true,
+          "tokenOverflow": false,
+          "tokenMenuOpened": false,
+          "tokenPanel": true,
+          "tokenPanelClosed": true,
+          "forkCommandVisible": false,
+          "forkBannerExactLabelVisible": false,
+          "promoteSideQuestionVisible": false,
+          "quota": false,
+          "defaultUsed": false,
+          "remainingSelected": false,
+          "panel": false,
+          "closePanel": false,
+          "toggled": false,
+          "restored": false,
+          "available": true
+        },
+        "noProfileOverrides": true,
+        "verifiedLaunch": true,
+        "missingControls": [
+          "quota"
+        ],
+        "isolatedDirectories": true,
+        "closeExitCode": 0,
+        "preferenceWritten": false
+      }
+    ],
+    "interactions": {
+      "meter": true,
+      "tokens": true,
+      "defaultUsed": false,
+      "quota": false,
+      "panel": true,
+      "preferenceSurvivesRestart": false,
+      "liveQuotaRefresh": false
+    },
+    "deployment": {
+      "actions": [
+        {
+          "action": "activate",
+          "target": "initial",
+          "verified": true
+        },
+        {
+          "action": "activate",
+          "target": "cached",
+          "verified": true
+        },
+        {
+          "action": "rollback",
+          "target": "initial",
+          "verified": true
+        },
+        {
+          "action": "uninstall",
+          "target": "none",
+          "verified": true
+        }
+      ],
+      "sameVersionCache": true,
+      "cacheAndOriginalIntact": true,
+      "managedVersionsRemoved": true,
+      "profileRetained": true
+    },
+    "deploymentComplete": true,
+    "lifecycleComplete": false,
+    "steps": [
+      {
+        "name": "Isolated environment confirmed",
+        "at": "2026-12-13T16:41:59.549Z"
+      },
+      {
+        "name": "Verified installed source and matching cache",
+        "at": "2026-12-13T16:42:26.688Z"
+      },
+      {
+        "name": "Verified shortcut and installation state after activate",
+        "at": "2026-12-13T16:42:26.794Z"
+      },
+      {
+        "name": "Responsive window and managed directories observed. UI evidence is recorded separately.",
+        "at": "2026-12-13T16:42:56.099Z"
+      },
+      {
+        "name": "Responsive window and managed directories observed. UI evidence is recorded separately.",
+        "at": "2026-12-13T16:43:18.052Z"
+      },
+      {
+        "name": "Relaunch recorded. No account or live quota verification.",
+        "at": "2026-12-13T16:43:18.817Z"
+      },
+      {
+        "name": "Verified shortcut and installation state after activate",
+        "at": "2026-12-13T16:43:42.389Z"
+      },
+      {
+        "name": "Verified shortcut and installation state after rollback",
+        "at": "2026-12-13T16:43:46.534Z"
+      },
+      {
+        "name": "Verified shortcut and installation state after uninstall",
+        "at": "2026-12-13T16:43:47.917Z"
+      },
+      {
+        "name": "Both managed versions removed. Isolated profile and verified source preserved.",
+        "at": "2026-12-13T16:43:58.186Z"
+      },
+      {
+        "name": "Starting installer UI from a verified cache after uninstall",
+        "at": "2026-12-13T16:43:58.188Z"
+      }
+    ],
+    "windowFailure": null,
+    "failure": "Error",
+    "installClick": {
+      "commit": "a9728ca8140b0863babdc5c2636d74ca03a11772",
+      "version": "2.40.0",
+      "sourceSha256": "2b9919d7afadf9209fecbdff9ec967cd601a68fc562a14521ad866a99270e396",
+      "observerExit": 1,
+      "installerExit": 0,
+      "clientExit": null,
+      "source": "cached",
+      "files": {
+        "Hakimi-Setup.exe": "1f18870c326c1019bda6bd08d70534367b3687a9fb7cba910e9b51b9d1504a0e",
+        "Hakimi-Setup.exe.config": "32a2579d2d1fccba9a050d1768d0dd0d1f0d3f789d20bf866e5820fa16c255f9"
+      },
+      "manifest": "2df873bdcb9833b9b9219c7bb199323217e4bc4c83770fcc3f332957d57f92d4",
+      "runtime": {
+        "platform": "win32",
+        "arch": "x64",
+        "version": "22.23.5",
+        "exit": 0,
+        "sha256": "247e9693d316da9857e44990e5e11709f596f18112251b8026ec6eed80bdf38a"
+      },
+      "packaged": true,
+      "observerLine": 29,
+      "ui": {
+        "attached": true,
+        "initiallyInactive": true,
+        "defaultOnline": true,
+        "autoOpen": true,
+        "selectedCached": false,
+        "invoked": false,
+        "busy": false,
+        "complete": false,
+        "refreshed": false,
+        "setupClosed": true
+      },
+      "failure": "setup_interaction"
+    }
+  },
+  "upgrade": {
+    "authenticated": false,
+    "defaults": [
+      {
+        "phase": "before",
+        "desktopAbsent": true,
+        "cliAbsent": true,
+        "roamingAbsent": true,
+        "localAbsent": true,
+        "installationAbsent": true
+      },
+      {
+        "phase": "installed",
+        "desktopAbsent": true,
+        "cliAbsent": true,
+        "roamingAbsent": true,
+        "localAbsent": true,
+        "installationAbsent": true
+      },
+      {
+        "phase": "updated",
+        "desktopAbsent": true,
+        "cliAbsent": true,
+        "roamingAbsent": true,
+        "localAbsent": true,
+        "installationAbsent": true
+      },
+      {
+        "phase": "rollback",
+        "desktopAbsent": true,
+        "cliAbsent": true,
+        "roamingAbsent": true,
+        "localAbsent": true,
+        "installationAbsent": true
+      },
+      {
+        "phase": "removed",
+        "desktopAbsent": true,
+        "cliAbsent": true,
+        "roamingAbsent": true,
+        "localAbsent": true,
+        "installationAbsent": true
+      }
+    ],
+    "windows": [
+      {
+        "phase": "initial",
+        "version": "2.39.0",
+        "identity": "ce671f6599a2cdc50837e32ec101bffa1bb23cca2ccd7b6d1c818dc0088c078c",
+        "shortcut": true,
+        "clientResponsive": true,
+        "clientExit": 0,
+        "fullyClosed": true
+      },
+      {
+        "phase": "updated",
+        "version": "2.40.0",
+        "identity": "687018b22496a9cf3e6243231fb92463caaec5e92c9f259b683a35622ce578ed",
+        "shortcut": true,
+        "clientResponsive": true,
+        "clientExit": 0,
+        "fullyClosed": true
+      },
+      {
+        "phase": "rollback",
+        "version": "2.39.0",
+        "identity": "ce671f6599a2cdc50837e32ec101bffa1bb23cca2ccd7b6d1c818dc0088c078c",
+        "shortcut": true,
+        "clientResponsive": true,
+        "clientExit": 0,
+        "fullyClosed": true
+      }
+    ],
+    "installations": [
+      {
+        "phase": "updated",
+        "active": "687018b22496a9cf3e6243231fb92463caaec5e92c9f259b683a35622ce578ed",
+        "previous": "ce671f6599a2cdc50837e32ec101bffa1bb23cca2ccd7b6d1c818dc0088c078c",
+        "staged": false,
+        "unexpected": 0,
+        "versions": [
+          "687018b22496a9cf3e6243231fb92463caaec5e92c9f259b683a35622ce578ed",
+          "ce671f6599a2cdc50837e32ec101bffa1bb23cca2ccd7b6d1c818dc0088c078c"
+        ],
+        "receipts": [
+          "687018b22496a9cf3e6243231fb92463caaec5e92c9f259b683a35622ce578ed",
+          "ce671f6599a2cdc50837e32ec101bffa1bb23cca2ccd7b6d1c818dc0088c078c"
+        ]
+      },
+      {
+        "phase": "rollback",
+        "active": "ce671f6599a2cdc50837e32ec101bffa1bb23cca2ccd7b6d1c818dc0088c078c",
+        "previous": "687018b22496a9cf3e6243231fb92463caaec5e92c9f259b683a35622ce578ed",
+        "staged": false,
+        "unexpected": 0,
+        "versions": [
+          "687018b22496a9cf3e6243231fb92463caaec5e92c9f259b683a35622ce578ed",
+          "ce671f6599a2cdc50837e32ec101bffa1bb23cca2ccd7b6d1c818dc0088c078c"
+        ],
+        "receipts": [
+          "687018b22496a9cf3e6243231fb92463caaec5e92c9f259b683a35622ce578ed",
+          "ce671f6599a2cdc50837e32ec101bffa1bb23cca2ccd7b6d1c818dc0088c078c"
+        ]
+      },
+      {
+        "phase": "removed",
+        "active": null,
+        "previous": null,
+        "staged": false,
+        "unexpected": 0,
+        "versions": [],
+        "receipts": []
+      }
+    ],
+    "profileChecks": [
+      {
+        "phase": "initial",
+        "sha256": "59acd496b024f56d30893bf1e45087b2f83628c538e2ded08ed726000862d231"
+      },
+      {
+        "phase": "updated",
+        "sha256": "59acd496b024f56d30893bf1e45087b2f83628c538e2ded08ed726000862d231"
+      },
+      {
+        "phase": "rollback",
+        "sha256": "59acd496b024f56d30893bf1e45087b2f83628c538e2ded08ed726000862d231"
+      },
+      {
+        "phase": "removed",
+        "sha256": "59acd496b024f56d30893bf1e45087b2f83628c538e2ded08ed726000862d231"
+      }
+    ],
+    "switch": {
+      "staged": true,
+      "from": "ce671f6599a2cdc50837e32ec101bffa1bb23cca2ccd7b6d1c818dc0088c078c",
+      "to": "687018b22496a9cf3e6243231fb92463caaec5e92c9f259b683a35622ce578ed",
+      "workerVerified": true,
+      "prepared": true,
+      "exit": 0,
+      "result": "ready"
+    },
+    "sources": [
+      {
+        "version": "2.39.0",
+        "build": "6460267027103744",
+        "generation": "1796694495137082",
+        "size": 174387528,
+        "crc32c": "iP6sKA==",
+        "installerSha512": "UmBZISl9dsaNpCW1K9HI3oM4ATOatw9sLmHGMR+0d/3BrV9Ds66HnPbAxg6/882alQ1oOoJ/QLfDbrdD30jLaA==",
+        "digestSource": "measured",
+        "googleSigned": true,
+        "sourceSha256": "5648860bfb7c4ed5fca02c94a1f5bc3b373efd906c9b91f11eeab5b605610677",
+        "identity": "ce671f6599a2cdc50837e32ec101bffa1bb23cca2ccd7b6d1c818dc0088c078c",
+        "unchanged": true,
+        "checkedAt": [
+          "installed",
+          "updated",
+          "rollback",
+          "removed"
+        ]
+      },
+      {
+        "version": "2.40.0",
+        "build": "5902526466359296",
+        "generation": "1797034086095325",
+        "size": 176793720,
+        "crc32c": "w4I+kA==",
+        "installerSha512": "DnFR5BoK9FEt6Hto+VlGokPty6o2fq6WLlsOcsQt3uwWNX/H5ZdPQa3E4FnOETdyQwjtR6Z5/MlgKx55GNiHhw==",
+        "digestSource": "official-manifest",
+        "googleSigned": true,
+        "sourceSha256": "2b9919d7afadf9209fecbdff9ec967cd601a68fc562a14521ad866a99270e396",
+        "identity": "687018b22496a9cf3e6243231fb92463caaec5e92c9f259b683a35622ce578ed",
+        "unchanged": true,
+        "checkedAt": [
+          "installed",
+          "updated",
+          "rollback",
+          "removed"
+        ]
+      }
+    ],
+    "rollbackVerified": true,
+    "removed": true,
+    "profileRetained": true,
+    "failure": null,
+    "reason": null
+  },
+  "runnerDefaults": [
+    {
+      "phase": "before",
+      "desktopAbsent": true,
+      "cliAbsent": true,
+      "roamingAbsent": true,
+      "localAbsent": true,
+      "installationAbsent": true
+    },
+    {
+      "phase": "after",
+      "desktopAbsent": true,
+      "cliAbsent": true,
+      "roamingAbsent": true,
+      "localAbsent": true,
+      "installationAbsent": true
+    }
+  ],
+  "upgradeDefaults": [
+    {
+      "phase": "before",
+      "desktopAbsent": true,
+      "cliAbsent": true,
+      "roamingAbsent": true,
+      "localAbsent": true,
+      "installationAbsent": true
+    },
+    {
+      "phase": "after",
+      "desktopAbsent": true,
+      "cliAbsent": true,
+      "roamingAbsent": true,
+      "localAbsent": true,
+      "installationAbsent": true
+    }
+  ]
+}
