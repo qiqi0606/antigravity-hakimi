@@ -1199,7 +1199,9 @@
     state.modelQuotaConfigs = [];
     state.cascadeModelConfigs = [];
     if (state.windowsReceipts || state.requestBusy || state.routeHydrated || state.latest || state.requestError) {
-      resetSessionObservations(route());
+      // Only tick consumes a changed URL. It must still close the old panel
+      // and notify Side Question if navigation races an account refresh.
+      resetSessionObservations(state.route);
       hideContextTooltip();
       hideTopbarActionTooltip(true);
       render();

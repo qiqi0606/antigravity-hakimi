@@ -1462,3 +1462,23 @@ test('Windows login transitions retire in-flight history and clear session sampl
     assert.equal(top('cache-val').textContent,'75.0%');
   } finally {api.dispose();}
 });
+
+test('Windows account refresh cannot consume a route change before tick closes the old panel',async()=>{
+  for(const path of ['/','/c/12345678-1111-2222-3333-abcdefabcdef']) {
+    const {api,doc,sandbox}=bootQuotaRendererFixture({platform:'Win32',
+      contextMeterAPI:{getSessionMetadata:async()=>({ok:true,data:{generatorMetadata:[]}})}});
+    try {
+      await new Promise(resolve=>setImmediate(resolve));
+      const panel=doc.getElementById('ag-context-meter').shadowRoot.getElementById('panel');
+      const previous=api.snapshot().route;
+      api.showPanelForTest('context');
+      assert.equal(panel.hidden,false);
+      sandbox.location.pathname=path;
+      api.applyTokenHistoryPayload({planStatus:{status:'identified',email:'transition@example.invalid'}});
+      assert.equal(api.snapshot().route,previous);
+      api.tickForTest();
+      assert.equal(api.snapshot().route,path==='/'?null:path.slice(3));
+      assert.equal(panel.hidden,true);
+    } finally {api.dispose();}
+  }
+});
