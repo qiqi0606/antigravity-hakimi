@@ -12,6 +12,13 @@ const homeKeys=['USERPROFILE','HOME','HOMEDRIVE','HOMEPATH','AG_DIR','AG_METER_S
 function userHome(env=process.env) {
   return originalHomes.get(env)?.USERPROFILE || env.USERPROFILE || require('node:os').homedir();
 }
+function homePath(value) {
+  const normalized=path.win32.normalize(value).toLowerCase();
+  return normalized===path.win32.parse(normalized).root ? normalized : normalized.replace(/\\+$/,'');
+}
+function sameHome(a,b) {
+  return typeof a==='string' && typeof b==='string' && homePath(a)===homePath(b);
+}
 // Only restore the caller's home paths for explicitly launched user tools.
 // The desktop and its own backend inherit the private home.
 function userToolEnv(env=process.env,...layers) {
@@ -25,11 +32,20 @@ function userToolEnv(env=process.env,...layers) {
   // environment. Do not reapply the private paths over the user's settings.
   for (const layer of layers) {
     if (!layer || typeof layer!=='object' || Array.isArray(layer)) continue;
-    for (const [field,value] of Object.entries(layer)) {
+    const entries=Object.entries(layer);
+    const parts=Object.fromEntries(entries.filter(([k])=>/^HOME(DRIVE|PATH)$/i.test(k))
+      .map(([k,v])=>[k.toUpperCase(),v]));
+    const pair=original && typeof parts.HOMEDRIVE==='string' && typeof parts.HOMEPATH==='string';
+    if (pair && !(sameHome(parts.HOMEDRIVE,env.HOMEDRIVE) && sameHome(parts.HOMEPATH,env.HOMEPATH))) {
+      // A custom home on the same drive as the private home still needs
+      // both components, even if the caller originally used another drive.
+      Object.assign(restored,parts);
+    }
+    for (const [field,value] of entries) {
       const key=field.toUpperCase();
       if (original && homeKeys.includes(key)) {
-        if (typeof value==='string' && typeof env[key]==='string' &&
-            path.win32.normalize(value).toLowerCase()===path.win32.normalize(env[key]).toLowerCase()) continue;
+        if (pair && Object.hasOwn(parts,key)) continue;
+        if (sameHome(value,env[key])) continue;
         restored[key]=value;
       } else if (field!=='__proto__') restored[field]=value;
     }

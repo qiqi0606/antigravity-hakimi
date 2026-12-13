@@ -79,7 +79,9 @@ test('The Windows desktop and backend inherit only the private home while explic
   assert.equal(restored.AG_DIR,undefined);
   assert.equal(restored.AG_METER_STATE_DIR,undefined);
   assert.equal(env.AG_DIR,path.join(profile,'antigravity-data'));
-  const custom={USERPROFILE:original,LOCALAPPDATA:root,AG_DIR:'prior application data',AG_METER_STATE_DIR:'prior meter'};
+  const priorDrive=env.HOMEDRIVE==='D:' ? 'C:' : 'D:';
+  const custom={USERPROFILE:original,LOCALAPPDATA:root,HOMEDRIVE:priorDrive,HOMEPATH:'\\原目录',
+    AG_DIR:'prior application data',AG_METER_STATE_DIR:'prior meter'};
   initialize(app,custom);
   const tool=platform.userToolEnv(custom);
   assert.equal(tool.AG_DIR,'prior application data');
@@ -96,6 +98,15 @@ test('The Windows desktop and backend inherit only the private home while explic
   assert.equal(ssh.EXTRA,'override');
   assert.equal(custom.USERPROFILE,home);
   assert.equal(login.AG_DIR,path.join(profile,'antigravity-data'));
+  const layered=platform.userToolEnv(custom,{...custom,home:home+'\\',AG_DIR:custom.AG_DIR+'/'});
+  assert.equal(layered.HOME,undefined);
+  assert.equal(layered.AG_DIR,'prior application data');
+  assert.equal(layered.HOMEDRIVE,priorDrive);
+  assert.equal(layered.HOMEPATH,'\\原目录');
+  const drive=env.HOMEDRIVE || 'C:';
+  const remote=platform.userToolEnv(custom,login,{HomeDrive:drive,HomePath:'\\工具'});
+  assert.equal(remote.HOMEDRIVE,drive);
+  assert.equal(remote.HOMEPATH,'\\工具');
   if (process.platform==='win32') {
     const child=require('../payload/dist/meter-shell-runner').buildCleanChildEnv({env:custom});
     assert.equal(child.AG_DIR,tool.AG_DIR);
