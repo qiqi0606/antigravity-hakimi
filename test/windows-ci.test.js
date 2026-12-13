@@ -121,3 +121,29 @@ test('Windows channel audit rereads desktop, PowerShell and TAP files without tr
   assert.equal(inspect().complete,false);
   assert.ok(inspect().issues.includes('demo'));
 });
+
+test('Windows cross-version log and both raw observations must match the exact upgrade run',t=>{
+  const {rawEvidence}=require('../windows/qualification');
+  const {upgradeFixture,profileFixture}=require('./helpers/windows-observations');
+  const folder=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'跨版 核验 '));
+  t.after(()=>fs.rmSync(folder,{recursive:true,force:true}));
+  const put=(name,value)=>fs.writeFileSync(path.join(folder,name),JSON.stringify(value));
+  const commit='a'.repeat(40),log='Signed upgrade observation: complete\n';
+  const logSha256=require('node:crypto').createHash('sha256').update(log).digest('hex');
+  const report={commit,desktop:{launches:2},powershellSyntax:[],commands:[{id:'upgrade',status:'ok',logSha256}],
+    upgrade:upgradeFixture(commit),upgradeDefaults:profileFixture(['before','after'])};
+  const inspect=()=>rawEvidence({commands:[{kind:'signed-source-upgrade',id:'upgrade'}]},report,folder);
+  put('powershell.json',report.powershellSyntax);
+  put('lifecycle.json',report.desktop);
+  fs.writeFileSync(path.join(folder,'upgrade.txt'),log);
+  assert.deepEqual(inspect().issues,['upgrade-profile.json','cross-version.json']);
+  put('upgrade-profile.json',report.upgradeDefaults);
+  put('cross-version.json',report.upgrade);
+  assert.deepEqual(inspect(),{complete:true,issues:[]});
+  put('cross-version.json',upgradeFixture('b'.repeat(40)));
+  assert.deepEqual(inspect().issues,['cross-version.json']);
+  put('cross-version.json',report.upgrade);
+  put('upgrade-profile.json',report.upgrade.defaults);
+  fs.appendFileSync(path.join(folder,'upgrade.txt'),'changed');
+  assert.deepEqual(inspect().issues,['upgrade-profile.json','upgrade']);
+});

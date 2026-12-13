@@ -290,10 +290,38 @@ test('Windows upgrade evidence requires two signed generations, a real switch an
     x=>{x.windows[1].clientExit=2;},x=>{x.windows[2].identity=x.sources[1].identity;},
     x=>{x.windows[2].fullyClosed=false;},x=>{x.windows[2].shortcut=false;},
     x=>{x.rollbackVerified=false;},x=>{x.removed=false;},x=>{x.profileRetained=false;},
+    x=>{x.sources[1].checkedAt.pop();},x=>{x.installations[0].staged=true;},
+    x=>{x.installations[1].staged=true;},x=>{x.installations[1].previous=null;},
+    x=>{x.installations[2].versions.push('e'.repeat(64));},x=>{x.installations[2].receipts.push('f'.repeat(64));},
+    x=>{x.installations[2].unexpected=1;},x=>{x.installations[2].active=x.sources[1].identity;},
+    x=>{x.profileChecks.pop();},x=>{x.profileChecks[1].sha256='c'.repeat(64);},x=>{x.schema=1;},
     x=>{x.defaults[2].installationAbsent=false;},x=>{x.defaults.reverse();},
   ]) {
     const sample=upgradeFixture(commit);
     mutate(sample);
     assert.equal(upgradeGate(sample,commit),false);
   }
+});
+
+test('Windows cross-version inventory counts every receipt, version and unrecognized transaction in the isolated root',t=>{
+  const fs=require('node:fs'),path=require('node:path');
+  const {randomUUID}=require('node:crypto');
+  const {inventory}=require('../windows/upgrade-observation');
+  const {writeReceipt,buildIdentity,receiptPath}=require('../payload/dist/windows-integrity');
+  const {marker,atomic}=require('../payload/dist/windows-state');
+  const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'移除 观察 '));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  atomic(path.join(root,'installation.json'),{marker,active:null,previous:null});
+  const clean={phase:'removed',active:null,previous:null,staged:false,unexpected:0,versions:[],receipts:[]};
+  assert.deepEqual(inventory(root,'removed'),clean);
+  const id=randomUUID(),info={marker,id},identity=buildIdentity(info);
+  fs.mkdirSync(path.join(root,id));
+  atomic(path.join(root,id,'hakimi-build.json'),info);
+  writeReceipt(root,info);
+  atomic(path.join(root,'staged.json'),{base:null,id});
+  atomic(path.join(root,'activation.json'),{marker});
+  fs.mkdirSync(path.join(root,'.stage-'+randomUUID()));
+  assert.deepEqual(inventory(root,'removed'),{...clean,versions:[identity],receipts:[identity],staged:true,unexpected:2});
+  fs.unlinkSync(receiptPath(root,id));
+  assert.throws(()=>inventory(root,'removed'));
 });

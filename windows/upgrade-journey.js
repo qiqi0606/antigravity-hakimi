@@ -6,7 +6,9 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {spawn}=require('node:child_process');
-const {readState,readJson,guard,uuid,marker}=require('../payload/dist/windows-state');
+const {randomUUID}=require('node:crypto');
+const {inventory}=require('./upgrade-observation');
+const {readState,readJson,guard,uuid,marker,regular}=require('../payload/dist/windows-state');
 const {treeDigest,digest,buildIdentity,verifyWorker}=require('../payload/dist/windows-integrity');
 const {builtinAsar}=require('../payload/dist/asar-engine');
 const {prepared,pending}=require('../payload/dist/windows-update');
@@ -33,7 +35,39 @@ assert.equal(env.LOCALAPPDATA,path.join(home,'AppData','Local'));
 const root=path.join(env.LOCALAPPDATA,'HakimiDesktop');
 const profile=path.join(env.LOCALAPPDATA,'HakimiProfile');
 const folder=path.resolve('artifacts/verify/ci');
-const report={schema:1,commit:env.GITHUB_SHA,authenticated:false,sources:[],windows:[],defaults:[],switch:{},failure:null};
+const report={schema:2,commit:env.GITHUB_SHA,authenticated:false,sources:[],windows:[],defaults:[],
+  installations:[],profileChecks:[],switch:{},failure:null};
+const originals=[];
+const probe=path.join(profile,'.hakimi-ci-'+randomUUID());
+function observeProfile(phase) {
+  guard(profile);
+  assert.ok(fs.statSync(profile).isDirectory());
+  if (phase==='initial') {
+    guard(probe);
+    fs.writeFileSync(probe,randomUUID(),{flag:'wx',flush:true});
+  }
+  assert.equal(regular(probe)?.size,36);
+  const sha256=digest(probe);
+  if (phase!=='initial') assert.equal(sha256,report.profileChecks[0].sha256);
+  report.profileChecks.push({phase,sha256});
+  save();
+}
+function observeInstallation(phase,info) {
+  const sample=inventory(root,phase);
+  report.installations.push(sample);
+  save();
+  assert.equal(sample.staged,false);
+  assert.equal(sample.unexpected,0);
+  if (info) assert.equal(pending({root,info}),null);
+}
+function checkSources(phase) {
+  for (const {source,original,file,asset,row} of originals) {
+    assert.equal(treeDigest(source,{excludeBuildMeta:false}),original);
+    assert.equal(digest(file,'sha512','base64'),asset.sha512);
+    row.checkedAt.push(phase);
+    save();
+  }
+}
 const save=()=>fs.writeFileSync(path.join(folder,'cross-version.json'),JSON.stringify(report,null,2));
 let phase='preflight';
 function step(name) {
@@ -50,6 +84,7 @@ function defaults(name) {
 
 async function stage(ref,previous) {
   const work=temporary(env.RUNNER_TEMP,'signed-source-');
+  let retained=false;
   try {
     step('download-'+ref.version);
     const {file,asset}=await downloadReference(ref,work.dir);
@@ -77,9 +112,12 @@ async function stage(ref,previous) {
     assert.equal(treeDigest(source,{excludeBuildMeta:false}),original);
     assert.equal(digest(file,'sha512','base64'),asset.sha512);
     row.unchanged=true;
+    row.checkedAt=[];
+    originals.push({work,source,original,file,asset,row});
+    retained=true;
     save();
     return info;
-  } finally {work.remove();}
+  } finally {if (!retained) work.remove();}
 }
 
 async function inspect(phaseName,info,previous,options={}) {
@@ -116,6 +154,8 @@ async function run() {
   const updated=await stage(releases[1],previous);
   const from=buildIdentity(previous),to=buildIdentity(updated);
   assert.equal(pending({root,info:previous})?.id,updated.id);
+  assert.ok(uuid.test(updated.stageOperation) && updated.stageOperation===readState(root).operation);
+  checkSources('installed');
   verifyStage(root,previous.id,updated.id,to);
   report.switch={staged:true,from,to};
   const dir=versionPath(root,previous.id);
@@ -123,6 +163,7 @@ async function run() {
   defaults('installed');
   let finished;
   await inspect('initial',previous,null,{async beforeClose(pid) {
+    observeProfile('initial');
     step('prepare-helper');
     const {node,file}=verifyWorker(dir,previous,seal,'switch.js');
     report.switch.workerVerified=true;
@@ -146,11 +187,20 @@ async function run() {
     result.from===previous.id && result.to===updated.id && uuid.test(result.operation));
   assert.equal(readState(root).operation,result.operation);
   report.switch.result=result.reason;
+  assert.equal(regular(path.join(root,'staged.json')),undefined);
   await inspect('updated',updated,previous);
+  observeProfile('updated');
+  observeInstallation('updated',updated);
+  checkSources('updated');
   defaults('updated');
   step('restore-previous');
   main('rollback',undefined,{quiet:true,expectedActive:updated.id});
+  assert.notEqual(readState(root).operation,updated.stageOperation);
+  assert.equal(pending({root,info:previous}),null);
   await inspect('rollback',previous,updated);
+  observeProfile('rollback');
+  checkSources('rollback');
+  observeInstallation('rollback',previous);
   report.rollbackVerified=true;
   defaults('rollback');
   step('remove');
@@ -164,15 +214,19 @@ async function run() {
     main('remove-version',info.id,{quiet:true});
     assert.ok(!fs.existsSync(versionPath(root,info.id)));
   }
+  checkSources('removed');
+  observeInstallation('removed',null);
   report.removed=true;
-  guard(profile);
-  report.profileRetained=fs.statSync(profile).isDirectory();
+  observeProfile('removed');
+  report.profileRetained=true;
   defaults('removed');
   step('evaluate');
   assert.ok(upgradeGate(report,env.GITHUB_SHA));
   step('complete');
 }
-run().catch(()=>{
+run().finally(()=>{
+  for (const {work} of originals) work.remove();
+}).catch(()=>{
   report.failure=phase;
   save();
   console.error('Cross-version observation incomplete:',phase);

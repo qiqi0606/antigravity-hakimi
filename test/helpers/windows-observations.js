@@ -70,8 +70,16 @@ function upgradeFixture(commit) {
     installerSha512:ref.sha512||Buffer.alloc(64,1).toString('base64'),
     digestSource:ref.sha512?'official-manifest':'measured',googleSigned:true,unchanged:true,
     sourceSha256:String(index+1).repeat(64),identity:String(index+3).repeat(64),
+    checkedAt:['installed','updated','rollback','removed'],
   }));
-  return {schema:1,commit,authenticated:false,sources,failure:null,
+  const [old,next]=sources.map(source=>source.identity);
+  return {schema:2,commit,authenticated:false,sources,failure:null,
+    installations:[
+      {phase:'updated',active:next,previous:old,staged:false,unexpected:0,versions:[old,next],receipts:[old,next]},
+      {phase:'rollback',active:old,previous:next,staged:false,unexpected:0,versions:[old,next],receipts:[old,next]},
+      {phase:'removed',active:null,previous:null,staged:false,unexpected:0,versions:[],receipts:[]},
+    ],
+    profileChecks:['initial','updated','rollback','removed'].map(phase=>({phase,sha256:'d'.repeat(64)})),
     defaults:profileFixture(['before','installed','updated','rollback','removed']),
     switch:{from:sources[0].identity,to:sources[1].identity,staged:true,workerVerified:true,
       prepared:true,exit:0,result:'ready'},
