@@ -55,16 +55,25 @@
       return !node.hidden && style.visibility==='visible' && Number(style.opacity)>0 &&
         r.width>0 && r.height>0 && r.top>=0 && r.left>=0 && r.right<=innerWidth && r.bottom<=innerHeight;
     };
+    const countersVisible=()=>['badge-pct-val','speed-amount','cache-amount','token-amount'].every(id=>seen(top(id))) &&
+      seen(quota('progress')) && seen(quota('5h-progress'));
+    const compact=()=>meter.dataset.layout==='compact';
+    const badgeSpeed=n=>String(n)+(compact()?'':' tok/s');
+    const badgeCache=n=>(compact()?'':'缓存 ')+n+'%';
+    const idleSpeed=()=>text('speed-amount')===badgeSpeed('--');
+    const idleCache=()=>text('cache-amount')===badgeCache('--');
     function sample() {
       const network=text('badge-pct-val')==='网络';
+      const speed=idleSpeed()?null:parseInt(text('speed-amount'),10);
+      const cache=idleCache()?null:Math.round(parseFloat(text('cache-val'))*10);
       metrics.timeline.push([
-        network?null:parseInt(text('badge-pct-val'),10),
-        network?null:parseInt(text('speed-amount'),10),
-        network?null:Math.round(parseFloat(text('cache-val'))*10),
+        network?null:parseInt(text('badge-pct-val'),10),speed,cache,
         pct('progress'),pct('5h-progress'),parseFloat(text('token-amount')),
       ]);
-      return ['badge-pct-val','speed-amount','cache-amount','token-amount'].every(id=>seen(top(id))) &&
-        seen(quota('progress')) && seen(quota('5h-progress'));
+      if (!countersVisible()) return false;
+      if (network) return idleSpeed() && idleCache();
+      return Number.isFinite(speed) && Number.isFinite(cache) &&
+        text('speed-amount')===badgeSpeed(speed) && text('cache-amount')===badgeCache(Math.round(cache/10));
     }
     async function until(fn) {
       while (!fn()) {
@@ -77,7 +86,7 @@
       checks.renderer=Boolean(window.__AGContextMeter && meter && card);
       await until(()=>pct('progress')===38 && meter.dataset.hasSession==='false');
       metrics.before=pct('progress');
-      checks.home=text('badge-pct-val')==='--%' && text('speed-amount').startsWith('--');
+      checks.home=countersVisible() && text('badge-pct-val')==='--%' && idleSpeed() && idleCache();
       // Let the normal 500 ms tick discover the chat and the normal 3 s
       // scheduler pick up later rows. No direct tick, render or refresh calls.
       history.replaceState(null,'','/c/'+key);
@@ -89,6 +98,8 @@
       checks.low=sample() && top('badge-cache').dataset.cacheState==='low' &&
         text('cache-amount').endsWith('12%') && text('speed-val')==='100 tok/s' && text('token-amount')==='60.0K';
       await until(()=>polls.length>=3);
+      checks.idleBadges=idleSpeed() && idleCache() && text('overflow-speed-val')==='-- tok/s' &&
+        text('overflow-cache-val')==='--%';
       checks.network=sample() && text('amount')==='网络故障' && text('badge-pct-val')==='网络' &&
         text('speed-val')==='—' && text('cache-val')==='—' && top('badge-cache').dataset.cacheState==='idle';
       await until(()=>polls.length>=4);

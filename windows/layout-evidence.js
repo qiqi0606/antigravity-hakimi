@@ -8,7 +8,7 @@ const scales=[1,1.5,2];
 const captures=scales.flatMap(scale=>['dashboard','menu'].map(scene=>({
   scene,scale,base:'fixture-'+(scene==='menu'?'menu-':'')+scale,
 }))).concat(scales.map(scale=>({scene:'session',scale,base:'fixture-session-'+scale})));
-const sessionChecks=['renderer','home','cold','low','network','recovery','polling','receipts','history',
+const sessionChecks=['renderer','home','cold','low','idleBadges','network','recovery','polling','receipts','history',
   'unique','detail','completed'];
 // Context percent, output tok/s, cache per mille, weekly and five-hour
 // consumption percentages, cumulative thousands of tokens. A failed response

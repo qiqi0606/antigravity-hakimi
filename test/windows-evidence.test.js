@@ -87,6 +87,7 @@ test('Windows layout evidence requires all three scenes at each scale and every 
     list=>{delete list[4].result.checks.cycleArm;},list=>{list[2].result.checks.cycleSave=false;},
     list=>{list[3].result.checks.card=false;},list=>{list[0].result.after=38;},
     list=>{list[5].synthetic=false;},list=>{list[0].code=1;},
+    list=>{list[6].result.checks.home=false;},list=>{delete list[8].result.checks.idleBadges;},
     list=>{list[6].result.checks.receipts=false;},list=>{delete list[7].result.checks.polling;},
     list=>{delete list[8].result.timeline;},list=>{list[8].result.timeline[2][1]=100;},
     list=>{list[7].result.timeline[3][3]=38;},list=>{list[6].result.timeline[1][2]=0;},
