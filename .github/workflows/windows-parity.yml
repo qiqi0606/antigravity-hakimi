@@ -5,7 +5,6 @@ on:
     # Only an explicit batch request schedules a Windows runner. Ordinary
     # source, documentation and evidence pushes stay silent.
     paths: ['.github/windows-verify-request']
-  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -14,7 +13,7 @@ jobs:
       github.repository == 'qiqi0606/antigravity-hakimi' &&
       github.event.repository.private == false &&
       github.ref_type == 'branch' &&
-      (github.ref_name == 'windows-parity' || startsWith(github.ref_name, 'windows-parity-'))
+      github.ref_name == 'windows-parity' && github.event_name == 'push'
     env:
       HK_PUBLIC: ${{ github.event.repository.private == false && 'true' || 'false' }}
     runs-on: windows-2022
@@ -27,6 +26,7 @@ jobs:
           GIT_CONFIG_VALUE_0: 'false'
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

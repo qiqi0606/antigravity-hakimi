@@ -37,6 +37,9 @@ if ($Phase -in @('all','renderer')) {
         }
     }
     ConvertTo-Json -InputObject @($checks) -Depth 5 | Set-Content -LiteralPath (Join-Path $dir.FullName 'powershell.json') -Encoding utf8NoBOM
+    if (!$checks -or @($checks | Where-Object { !$_.ok }).Count -ne 0) {
+        throw 'Windows PowerShell parser checks failed. See powershell.json'
+    }
 }
 node windows/ci.js $Phase
 $exitCode = $LASTEXITCODE
