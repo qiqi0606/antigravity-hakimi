@@ -1,2 +1,2 @@
-renderer
-Rebuild the account status popover and remove residual hidden layout.
+interface
+Verify the fixed panel has no count artifacts and exercise the color picker in both themes at every test DPI.
