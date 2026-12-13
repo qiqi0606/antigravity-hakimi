@@ -1479,6 +1479,32 @@ function unsupportedWindowsAccounts(query) {
   return {ok:query,supported:false,accounts:[],error:'Windows 暂无受支持的账号快照与切换接口'};
 }
 
+// Windows has no supported account vault adapter. Expose the current
+// subscription through the existing live status reader only. Neither the
+// renderer hint nor a stored plan can supply the current Windows identity.
+async function windowsAccountStatus(event, url, options, deps) {
+  const empty = {ok:true,supported:false,statusOnly:true,profiles:[],accounts:[],
+    activeEmail:'',activeTierName:'',identity:'unknown'};
+  if (options?.readLiveStatus !== true) return {...empty,identity:'idle'};
+  const getRemote = deps.getRemoteBackendForSender || getRemoteBackendForSender;
+  try {
+    const valid = captureDocument(event,deps);
+    const remote = getRemote(event?.sender);
+    if (!valid() || (remote && !remote.hostId)) return empty;
+    const host = remote?.hostId ?? null;
+    const status = remote
+      ? await resolveRemoteStatusForHost(event,remote,url,deps,{requireLive:true})
+      : await (deps.fetchUserStatusFromHost || fetchUserStatusFromHost)({force:true,requireLive:true});
+    if (!valid() || (getRemote(event?.sender)?.hostId ?? null)!==host || status?.isArchiveFallback) return empty;
+    const email = typeof status?.email === 'string' ? status.email.trim() : '';
+    if (!email || email.length>320 || /[\r\n\0]/.test(email)) return empty;
+    const tier = status.status==='identified' && typeof status.tierName==='string'
+      ? status.tierName.trim().slice(0,100) : '';
+    return {...empty,scope:remote?'ssh':'local',remoteHostId:host,
+      activeEmail:email,activeTierName:tier,identity:'current'};
+  } catch { return empty; }
+}
+
 async function handleAccountsStatus(event, options = {}, deps = {}) {
   const checkSender = typeof deps.isLocalMainFrameSender === 'function'
     ? deps.isLocalMainFrameSender
@@ -1486,7 +1512,7 @@ async function handleAccountsStatus(event, options = {}, deps = {}) {
   const url = checkSender(event);
   if (!url) throw new Error('仅允许本机主聊天窗口');
 
-  if ((deps.platform || process.platform) === 'win32') return unsupportedWindowsAccounts(true);
+  if ((deps.platform || process.platform) === 'win32') return windowsAccountStatus(event,url,options,deps);
   const opts = options && typeof options === 'object' ? options : {};
   const getRemote = typeof deps.getRemoteBackendForSender === 'function'
     ? deps.getRemoteBackendForSender

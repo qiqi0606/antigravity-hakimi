@@ -334,3 +334,46 @@ test('Windows navigation recovery excludes new frames, detached or foreign docum
     assert.equal(guard.accepts(event,adapter),false);
   }
 });
+
+test('Windows status-only account refresh accepts live identity for the same document and never uses a saved hint',async()=>{
+  const options={readLiveStatus:true,currentEmail:'old@example.invalid',currentTierName:'Old'};
+  const status={status:'identified',email:'current@example.invalid',tierName:'Current',other:'must stay private'};
+  let localCalls=0,remoteCalls=0,valid=true,host=null;
+  const deps={...trusted,getRemoteBackendForSender:()=>host,captureDocument:()=>()=>valid,
+    switcher:new Proxy({},{get(){throw Error('Unexpected account store');}}),
+    fetchUserStatusFromHost:async args=>{
+      assert.equal(args.requireLive,true);
+      assert.equal(args.force,true);
+      if (args.remoteHostId) remoteCalls++;
+      else localCalls++;
+      return status;
+    }};
+  const initial=await main.handleAccountsStatus({},null,deps);
+  assert.equal(initial.identity,'idle');
+  assert.equal(localCalls,0);
+  const local=await main.handleAccountsStatus({},options,deps);
+  assert.deepEqual(local,{ok:true,supported:false,statusOnly:true,profiles:[],accounts:[],activeEmail:status.email,
+    activeTierName:'Current',identity:'current',scope:'local',remoteHostId:null});
+  for (const unsafe of [null,{...status,isArchiveFallback:true},{status:'identified',tierName:'Pro'}]) {
+    const res=await main.handleAccountsStatus({},options,{...deps,fetchUserStatusFromHost:async()=>unsafe});
+    assert.equal(res.identity,'unknown');
+    assert.equal(res.activeEmail,'');
+    assert.equal(res.activeTierName,'');
+  }
+  host={hostId:'alpha'};
+  deps.getRemoteSession=()=>null;
+  assert.equal((await main.handleAccountsStatus({},options,deps)).identity,'unknown');
+  assert.equal(localCalls,1);
+  deps.getRemoteSession=()=>({csrfToken:'fixture'});
+  deps.createRemoteSessionRequester=()=>({call:async()=>({})});
+  const remote=await main.handleAccountsStatus({},options,deps);
+  assert.equal(remote.remoteHostId,'alpha');
+  assert.equal(remote.activeEmail,status.email);
+  assert.equal(remoteCalls,1);
+  const changed={...deps,fetchUserStatusFromHost:async()=>{host={hostId:'beta'};return status;}};
+  assert.equal((await main.handleAccountsStatus({},options,changed)).activeEmail,'');
+  host=null;
+  const closed={...deps,fetchUserStatusFromHost:async()=>{valid=false;return status;}};
+  assert.equal((await main.handleAccountsStatus({},options,closed)).identity,'unknown');
+  assert.equal((await main.handleAccountsSwitch({},options,deps)).ok,false);
+});
