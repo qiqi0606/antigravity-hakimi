@@ -37,6 +37,35 @@ function Invoke-HakimiVisibleButton($Element, [bool]$OpenPanel = $false) {
     Start-Sleep -Milliseconds 500
     return $true
 }
+# Restrict tab operations to the named Hakimi tab list. Selection is only
+# credited when UI Automation reports a real transition to the selected tab.
+function Select-HakimiTab($Group, [string[]]$Labels, [bool]$ObserveOnly = $false) {
+    try {
+        if ($null -eq $Group -or $Group.Current.IsOffscreen -or
+            $Group.Current.ControlType -ne [System.Windows.Automation.ControlType]::Tab) { return $false }
+        foreach ($label in $Labels) {
+            $condition = [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::NameProperty, $label)
+            $matchesFound = $Group.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+            if ($matchesFound.Count -eq 0) { continue }
+            if ($matchesFound.Count -ne 1) { return $false }
+            $tab = $matchesFound[0]
+            if ($tab.Current.ControlType -ne [System.Windows.Automation.ControlType]::TabItem -or
+                !$tab.Current.IsEnabled -or $tab.Current.IsOffscreen -or
+                $tab.Current.BoundingRectangle.Width -le 0 -or $tab.Current.BoundingRectangle.Height -le 0) { return $false }
+            $pattern = $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+            if ($ObserveOnly) { return $pattern.Current.IsSelected }
+            if ($pattern.Current.IsSelected) { return $false }
+            $pattern.Select()
+            for ($i=0; $i -lt 5; $i++) {
+                Start-Sleep -Milliseconds 100
+                if ($pattern.Current.IsSelected -and !$tab.Current.IsOffscreen) { return $true }
+            }
+            return $false
+        }
+    } catch { return $false }
+    return $false
+}
 function Wait-HakimiControl([string[]]$Labels, [bool]$ButtonOnly = $false) {
     for ($poll=0; $poll -lt 6; $poll++) {
         $found = Find-HakimiVisibleControl $Labels $ButtonOnly
@@ -73,6 +102,16 @@ $evidence = [ordered]@{
     meterInvoked = $false
     tokenInvoked = $false
     tabsVisible = $false
+    initialSession = $false
+    speedSelected = $false
+    settingsSelected = $false
+    sessionReturned = $false
+    initialDaily = $false
+    weeklySelected = $false
+    monthlySelected = $false
+    yearlySelected = $false
+    cumulativeSelected = $false
+    dailyReturned = $false
     heatVisible = $false
     contextCloseVisible = $false
     tokenCloseVisible = $false
@@ -109,6 +148,15 @@ if ($null -ne $meter -and $env:HK_PROBE_MODE -eq 'exercise') {
         $evidence.tabsVisible = $null -ne $tabs
         $evidence.contextCloseVisible = $null -ne $close
         $evidence.panel = $null -ne $close -and $null -ne $tabs
+        if ($evidence.panel) {
+            $sessions = @('当前会话','目前工作階段','Session')
+            $evidence.initialSession = Select-HakimiTab $tabs $sessions $true
+            if ($evidence.initialSession) {
+                $evidence.speedSelected = Select-HakimiTab $tabs @('速度对比','速度對比','Speed')
+                $evidence.settingsSelected = Select-HakimiTab $tabs @('配置','setting')
+                $evidence.sessionReturned = Select-HakimiTab $tabs $sessions
+            }
+        }
         if ($evidence.panel -and (Invoke-HakimiVisibleButton $close)) {
             $evidence.closePanel = $null -eq (Find-HakimiVisibleControl @('上下文面板分页', '上下文面板分頁', 'Context panel tabs'))
         }
@@ -134,8 +182,20 @@ if ($null -ne $meter -and $env:HK_PROBE_MODE -in @('exercise','restore','tokens'
         $evidence.tokenInvoked = $true
         $close = Wait-HakimiControl @('收起详情', '收起詳情', 'Close panel') $true
         $evidence.tokenCloseVisible = $null -ne $close
-        $evidence.heatVisible = $null -ne (Wait-HakimiControl $heatLabels)
+        $heat = Wait-HakimiControl $heatLabels
+        $evidence.heatVisible = $null -ne $heat
         $evidence.tokenPanel = $evidence.tokenCloseVisible -and $evidence.heatVisible
+        if ($evidence.tokenPanel) {
+            $days = @('每天','Daily')
+            $evidence.initialDaily = Select-HakimiTab $heat $days $true
+            if ($evidence.initialDaily) {
+                $evidence.weeklySelected = Select-HakimiTab $heat @('每周','每週','Weekly')
+                $evidence.monthlySelected = Select-HakimiTab $heat @('每月','Monthly')
+                $evidence.yearlySelected = Select-HakimiTab $heat @('今年','Year')
+                $evidence.cumulativeSelected = Select-HakimiTab $heat @('累计总量','累計總量','Cumulative')
+                $evidence.dailyReturned = Select-HakimiTab $heat $days
+            }
+        }
         if ($evidence.tokenPanel -and (Invoke-HakimiVisibleButton $close)) {
             $evidence.tokenPanelClosed = $evidence.tokenPanel -and $null -eq (Find-HakimiVisibleControl $heatLabels)
         }
