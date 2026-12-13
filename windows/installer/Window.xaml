@@ -53,7 +53,7 @@
       <Setter Property="BorderThickness" Value="1"/>
     </Style>
   </Window.Resources>
-  <Grid>
+  <Grid Background="{Binding Background, RelativeSource={RelativeSource AncestorType=Window}}">
     <Grid.RowDefinitions>
       <RowDefinition Height="*"/>
       <RowDefinition Height="Auto"/>
