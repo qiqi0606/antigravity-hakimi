@@ -27,7 +27,7 @@ const checks=[
   'cycleDefaults','cycleEnable','cycleAlert','cycleEntry','cyclePanel','cycleCopy','cycleDrawer','cycleFields',
   'cycleWeights','cycleSave','cycleManual','cycleAuto','cycleSingle','cycleArm','cycleReset','cycleDisable',
   'compactEntry','menuEntry','menuHistory','ringOnly','widthRestore','directEntry','closeHistory',
-  'light','dark','panel','history','daily','weekly','monthly','yearly','cum','topbar','card','unique','completed',
+  'light','dark','panel','history','periodGroups','daily','weekly','monthly','yearly','cum','topbar','card','unique','completed',
 ];
 function imageRecord(bytes) {
   if (!Buffer.isBuffer(bytes) || bytes.length<45 || bytes.subarray(0,8).toString('hex')!=='89504e470d0a1a0a' ||

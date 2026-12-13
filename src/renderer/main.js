@@ -278,6 +278,18 @@
   /* @INSERT_MODEL_SWITCHER_MODULE */
   /* @INSERT_MODEL_QUOTA_MODULE */
   /* @INSERT_QUOTA_CYCLE_MODULE */
+  // Let Windows accessibility clients distinguish totals from the same
+  // number repeated in the toolbar or a different reporting period.
+  if (windowsCycle) {
+    for (const period of ['total','today','month','year']) {
+      const card = el('t-' + period + '-val')?.parentElement;
+      const title = card?.querySelector?.('[data-i18n="tokens.card.' + period + '"]');
+      if (!title) continue;
+      title.id = 't-' + period + '-label';
+      card.setAttribute('role', 'group');
+      card.setAttribute('aria-labelledby', title.id);
+    }
+  }
   /* @INSERT_ACCOUNT_SWITCHER_MODULE */
   /* @INSERT_CODE_BLOCK_RUNNER_MODULE */
   /* @INSERT_FILE_CONTEXT_MENU_MODULE */

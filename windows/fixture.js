@@ -185,6 +185,13 @@
     checks.directEntry=activate('badge-tokens');
     await settle();
     checks.history=visible(top('panel-tokens')) && top('panel').hidden;
+    checks.periodGroups=['total','today','month','year'].every(period=>{
+      const card=top('t-'+period+'-val').parentElement;
+      const title=top('t-'+period+'-label');
+      return !!title && card.getAttribute('role')==='group' && title.textContent.trim().length>0 &&
+        card.getAttribute('aria-labelledby')===title.id && card.contains(title) &&
+        card.contains(top('t-'+period+'-sub')) && card.querySelectorAll('.t-card-val').length===1;
+    });
     for (const view of ['daily','weekly','monthly','yearly','cum']) {
       const btn=top('h-tab-'+view);
       btn.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});

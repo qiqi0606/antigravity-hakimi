@@ -92,6 +92,7 @@ test('Windows layout evidence requires all three scenes at each scale and every 
     list=>{list[1].screenshot=list[0].screenshot;},list=>{list[4].screenshot.width=1;},
     list=>{list[4].screenshot=list[0].screenshot;},list=>{list[3].screenshot=list[1].screenshot;},
     list=>{list[3].result.scale=1;},list=>{list[3].result.scene='dashboard';},
+    list=>{list[1].result.checks.periodGroups=false;},
     list=>{list[0].result.checks.menuEntry=false;},list=>{list[0].result.checks.ringOnly=false;},
     list=>{list[1].result.checks.forkHit=false;},list=>{delete list[3].result.checks.forkScene;},
     list=>{delete list[4].result.checks.cycleArm;},list=>{list[2].result.checks.cycleSave=false;},
