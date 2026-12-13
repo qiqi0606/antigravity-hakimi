@@ -110,7 +110,7 @@ function isolatedEnv(id) {
   const root = fs.mkdtempSync(path.join(env.RUNNER_TEMP,'hk-'+id+'-'));
   const home = path.join(root,'中文 用户');
   const local = path.join(home,'AppData/Local'), roaming = path.join(home,'AppData/Roaming');
-  for (const dir of [local,roaming]) fs.mkdirSync(dir,{recursive:true});
+  for (const dir of [local,roaming,path.join(home,'Desktop')]) fs.mkdirSync(dir,{recursive:true});
   return Object.assign(child,{HOME:home,USERPROFILE:home,LOCALAPPDATA:local,APPDATA:roaming,
     TEMP:root,TMP:root,RUNNER_TEMP:root,AG_METER_STATE_DIR:path.join(home,'计量器'),
     AG_DIR:path.join(home,'application'),PYTHONUTF8:'1',CI:'true',NO_COLOR:'1'});

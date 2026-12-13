@@ -112,7 +112,7 @@ test('Windows detects an independently running nested backend without counting a
     const {spawn}=require('node:child_process');
     const {observe,imageNames}=require('../windows/observe');
     const parent=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'后台 占用 '));
-    t.after(()=>fs.rmSync(parent,{recursive:true,force:true}));
+    t.after(()=>fs.rmSync(parent,{recursive:true,force:true,maxRetries:8,retryDelay:150}));
     const name='hk-worker-'+require('node:crypto').randomUUID().slice(0,8);
     const dirs=['version','version-extra'].map(n=>path.join(parent,n));
     const file=dir=>path.join(dir,'resources','bin',name+'.exe');
@@ -125,7 +125,9 @@ test('Windows detects an independently running nested backend without counting a
     const child=spawn(file(dirs[1]),['-e',
       "const stop=setTimeout(()=>process.exit(2),45000); process.on('disconnect',()=>clearTimeout(stop)); process.send('ready');"],
       {windowsHide:true,shell:false,stdio:['ignore','ignore','ignore','ipc']});
-    const closed=once(child,'close');
+    // A locally disconnected IPC channel can finish after process exit on Windows.
+    // Observe process lifetime independently of the channel's close event.
+    const closed=once(child,'exit');
     try {
       const ready=await Promise.race([once(child,'message'),closed]);
       assert.equal(ready[0],'ready');

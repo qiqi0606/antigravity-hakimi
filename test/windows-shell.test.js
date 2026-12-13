@@ -203,13 +203,13 @@ test('hosted Windows terminal has a distinct console and keeps the project direc
     const fs=require('node:fs'),path=require('node:path');
     const cwd=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'独立终端 项目 & '));
     const dest=path.join(cwd,'observed.txt');
-    t.after(()=>fs.rmSync(cwd,{recursive:true,force:true,maxRetries:3}));
+    t.after(()=>fs.rmSync(cwd,{recursive:true,force:true,maxRetries:12,retryDelay:250}));
     const command=[
       'try {',
       '$terminal = ![Console]::IsInputRedirected -and ![Console]::IsOutputRedirected -and ![Console]::IsErrorRedirected',
       '$project = (Get-Location).ProviderPath -eq $env:HK_EXPECTED_DIRECTORY',
       '[IO.File]::WriteAllText($env:HK_TERMINAL_OBSERVATION, ([string]$terminal + "," + [string]$project), [Text.UTF8Encoding]::new($false))',
-      '} finally { exit 0 }'
+      '} finally { [Environment]::Exit(0) }'
     ].join('\n');
     const job=await runner.startCodeBlockRun({command,mode:'terminal',language:'powershell'},
       {cwd,env:{...process.env,HK_EXPECTED_DIRECTORY:cwd,HK_TERMINAL_OBSERVATION:dest}});
