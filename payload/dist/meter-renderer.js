@@ -10750,6 +10750,7 @@
     const seq = ++accountReadSequence;
     const host = getRemoteSshMeta()?.hostId ?? null;
     const epoch = state.windowsHistoryEpoch;
+    const observation = state.windowsPlanObservation;
     accountsBusy = readLiveStatus;
     if (canReadWindowsAccount()) renderAccountsUI();
     let res;
@@ -10764,6 +10765,12 @@
     const current = readLiveStatus && res?.ok === true && res.statusOnly === true && res.identity === 'current' &&
       res.remoteHostId === host && res.scope === (host === null ? 'local' : 'ssh') &&
       typeof res.activeEmail === 'string' && res.activeEmail.trim();
+    if (current && observation !== state.windowsPlanObservation &&
+        (!state.windowsPlanEmail || res.activeEmail.trim().toLowerCase() !== state.windowsPlanEmail)) {
+      // A repeated history owner can be newer than an in-flight live read.
+      invalidateWindowsAccount();
+      return null;
+    }
     accountsState = {ok:available,supported:false,statusOnly:available,profiles:[],
       identity:current ? 'current' : readLiveStatus ? 'unknown' : 'idle',
       activeEmail:current ? res.activeEmail : '',remoteHostId:host,
@@ -19666,6 +19673,7 @@
       ? String(plan?.email || '').trim().toLowerCase() : '';
     const changed = state.windowsPlanEmail !== email;
     state.windowsPlanEmail = email;
+    state.windowsPlanObservation = (state.windowsPlanObservation || 0) + 1;
     if (!changed && !payload.isAccountSwitched && !payload.forceReset) {
       // A manual account read can occur between two identical history polls.
       // Reconcile the separate read-only display even when totals stay valid.
