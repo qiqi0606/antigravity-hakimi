@@ -394,6 +394,7 @@ test('official manifest YAML parsing, URL allowlist, SHA-512 verification, and G
   // Official minimal manifest reporting a NEWER version while x-app-version was sent: retries once without x-app-version
   let manifestAttempts = 0;
   const retriedNewer = await builder.fetchOfficialLatestManifest({
+    arch: 'arm64',
     currentVersion: '2.34.0',
     httpRequest: async (_url, opts = {}) => {
       manifestAttempts++;
@@ -407,6 +408,14 @@ test('official manifest YAML parsing, URL allowlist, SHA-512 verification, and G
   assert.equal(retriedNewer.version, '2.35.1');
   assert.equal(retriedNewer.upToDate, false);
   assert.equal(retriedNewer.sha512, 'arm64sha==');
+  const intel = await builder.fetchOfficialLatestManifest({
+    arch: 'x64',
+    httpRequest: async url => {
+      assert.ok(url.endsWith('latest-x64-mac.yml'));
+      return { status: 200, text: sampleLatestYml };
+    },
+  });
+  assert.equal(intel.sha512, 'x64sha==');
 
   // Official manifest genuinely lacking a ZIP when no x-app-version is sent still throws
   await assert.rejects(
@@ -659,6 +668,7 @@ test('dual-source updater enforces silent-until-ready, cleans failed downloads, 
 
     const updater = updaterMod.createHakimiUpdater({
       platform: 'darwin',
+      arch: 'arm64',
       stateDir,
       homeDir: tmp,
       nativeCacheDir,
@@ -819,6 +829,7 @@ test('updater handles minimal up-to-date official manifest cleanly and refetches
 
     const updater = updaterMod.createHakimiUpdater({
       platform: 'darwin',
+      arch: 'arm64',
       stateDir,
       homeDir: tmp,
       nativeCacheDir,
