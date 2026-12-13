@@ -644,6 +644,7 @@
       else if (targetHost.style?.removeProperty) targetHost.style.removeProperty('--ag-custom-panel-bg');
     }
     if (typeof syncAccountsTheme === 'function') syncAccountsTheme();
+    state.syncWindowsTabTheme?.();
   }
   syncModelQuotaTheme();
 

@@ -248,20 +248,65 @@
     if (!api?.windowsTabs || !api.onWindowsTabs) return;
     const bar = document.createElement('div');
     bar.id = 'hakimi-windows-tabs';
-    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:env(titlebar-area-height,32px);max-width:70vw;z-index:2147482000;-webkit-app-region:no-drag';
+    bar.hidden = true;
+    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:max(32px,env(titlebar-area-height,32px));max-width:min(88vw,960px);z-index:2147482000;-webkit-app-region:no-drag';
     const root = bar.attachShadow({mode:'open'});
     const style = document.createElement('style');
-    style.textContent = ':host{color-scheme:light dark}nav{display:flex;overflow:auto;max-width:70vw;border-radius:8px;background:Canvas;box-shadow:0 1px 5px #0003}button{background:none;color:CanvasText;border:0;max-width:180px;min-width:32px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;padding:6px 10px;font:12px "Segoe UI",sans-serif}button:hover,button[aria-selected=true]{background:Highlight;color:HighlightText}';
+    // Match the meter's segmented controls and the host's actual theme, even
+    // when it differs from the OS or a custom panel background is in use.
+    style.textContent = `
+      :host{font:12px/1.4 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;user-select:none}
+      :host([hidden]){display:none!important}
+      nav{display:flex;align-items:center;box-sizing:border-box;max-width:100%;gap:4px;padding:3px;
+        overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;overscroll-behavior:contain;
+        border:1px solid var(--ag-border-subcard);border-radius:7px;background:var(--ag-bg-subcard);box-shadow:0 2px 8px #0002}
+      button{flex:none;min-width:26px;height:26px;border:1px solid transparent;border-radius:5px;
+        background:transparent;color:var(--ag-text-muted);font:inherit;font-weight:500;cursor:pointer;
+        transition:background-color .15s ease,color .15s ease,border-color .15s ease}
+      button[role=tab]{flex:0 1 auto;min-width:min(86px,24vw);max-width:min(190px,42vw);padding:3px 10px;
+        font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      button:hover{color:var(--ag-text-primary);background:var(--ag-toolbar-bg-hover)}
+      button[aria-selected=true]{color:var(--ag-text-primary);font-weight:600;border-color:var(--ag-border-card);
+        background:var(--ag-unified-bg);box-shadow:0 1px 4px #0003}
+      button:not([role]){font-size:15px;line-height:1}
+      button:focus-visible{outline:2px solid var(--primary,#38bdf8);outline-offset:0}
+      @media(prefers-reduced-motion:reduce){button{transition:none}}
+      @media(forced-colors:active){button[aria-selected=true]{border-color:Highlight;color:Highlight}}
+    `;
+    state.syncWindowsTabTheme = () => {
+      const styles = getComputedStyle(host);
+      for (const name of ['bg-subcard','unified-bg','border-subcard','border-card','text-primary','text-muted','toolbar-bg-hover']) {
+        const prop = '--ag-' + name;
+        const value = styles?.getPropertyValue?.(prop);
+        if (value) bar.style.setProperty(prop,value);
+      }
+      bar.setAttribute('data-theme',host.getAttribute('data-panel-tone') || host.getAttribute('data-theme') || 'dark');
+    };
+    state.syncWindowsTabTheme();
     const nav = document.createElement('nav');
     nav.setAttribute('role','tablist');
     root.append(style,nav);
     document.body.appendChild(bar);
     let tabs = [];
-    const send = (action,id) => api.windowsTabs(action,id).then(draw).catch(() => draw([]));
+    let sequence = 0;
+    const send = async (action,id) => {
+      const current = ++sequence;
+      try {
+        const items = await api.windowsTabs(action,id);
+        if (current === sequence) draw(items);
+      } catch {
+        // Keep an existing working bar if a refresh races a window switch.
+        if (!tabs.length && current === sequence) draw([]);
+      }
+    };
     function draw(items) {
       if (state.disposed) return;
       if (!Array.isArray(items)) items = [];
       tabs = items;
+      nav.setAttribute('aria-label',t('windowTabs.title'));
+      const focused = root.activeElement?.getAttribute('role') === 'tab';
+      const scrollLeft = nav.scrollLeft;
+      let selected;
       nav.replaceChildren();
       bar.hidden = !items.length;
       for (const item of items) {
@@ -269,8 +314,19 @@
         button.textContent = button.title = item.title;
         button.setAttribute('role','tab');
         button.setAttribute('aria-selected',String(item.current));
+        button.tabIndex = item.current ? 0 : -1;
+        button.onkeydown = event => {
+          if (windowsTextComposition(event) || event.altKey || event.ctrlKey || event.metaKey) return;
+          const index = tabs.findIndex(tab=>tab.id===item.id);
+          const next = {ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:tabs.length-1}[event.key];
+          if (!Number.isInteger(next) || index<0) return;
+          event.preventDefault();
+          event.stopPropagation();
+          send('select',tabs[(next+tabs.length)%tabs.length].id);
+        };
         button.onclick = () => send('select',item.id);
         if (item.current) {
+          selected = button;
           button.draggable = true;
           button.ondragend = event => {
             const rect = bar.getBoundingClientRect();
@@ -295,7 +351,16 @@
         add.onclick = () => send('new');
         nav.appendChild(add);
       }
+      if (scrollLeft) nav.scrollLeft = scrollLeft;
+      if (focused) selected?.focus?.({preventScroll:true});
+      if (selected && nav.scrollWidth>nav.clientWidth) {
+        const bounds = nav.getBoundingClientRect();
+        const box = selected.getBoundingClientRect();
+        if (box.x<bounds.x+4) nav.scrollLeft += box.x-bounds.x-4;
+        else if (box.right+34>bounds.right) nav.scrollLeft += box.right+34-bounds.right;
+      }
     }
+    state.translateWindowsTabs = () => draw(tabs);
     function cycle(e) {
       if (tabs.length < 2 || e.defaultPrevented || windowsTextComposition(e) ||
           !e.ctrlKey || e.key !== 'Tab' || e.altKey || e.metaKey) return;
@@ -304,10 +369,16 @@
       const index = tabs.findIndex(item => item.current);
       send('select', tabs[(index + (e.shiftKey ? -1 : 1) + tabs.length) % tabs.length].id);
     }
-    const unsubscribe = api.onWindowsTabs(draw);
+    const unsubscribe = api.onWindowsTabs(items => {sequence++;draw(items);});
     window.addEventListener('keydown',cycle,true);
     send('list');
-    const dispose = () => { unsubscribe(); window.removeEventListener('keydown',cycle,true); bar.remove(); };
+    const dispose = () => {
+      sequence++;
+      unsubscribe();
+      state.translateWindowsTabs = state.syncWindowsTabTheme = null;
+      window.removeEventListener('keydown',cycle,true);
+      bar.remove();
+    };
     dispose.refresh = () => send('list');
     return dispose;
   }
@@ -630,6 +701,7 @@
       if (typeof shortcutsShadow !== 'undefined' && shortcutsShadow) {
         applyStaticPanelTranslations(shortcutsShadow);
       }
+      state.translateWindowsTabs?.();
       if (typeof accountsShadow !== 'undefined' && accountsShadow) {
         applyStaticPanelTranslations(accountsShadow);
       }

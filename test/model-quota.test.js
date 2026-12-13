@@ -1779,3 +1779,47 @@ test('Windows sign-out drops unowned, archived and mismatched quota without eras
     }
   } finally {api.dispose();}
 });
+
+test('Windows tab strip follows the meter theme and language and rejects late tab lists',async()=>{
+  const tabs=[{id:11,title:'First',current:true,canCreate:true},{id:12,title:'Second',current:false}];
+  let incoming,resolveList,removed=false;
+  const selected=[];
+  const {api,doc}=bootQuotaRendererFixture({platform:'Win32',contextMeterAPI:{
+    windowsTabs(action,id) {
+      if (action==='list') return new Promise(resolve=>{resolveList=resolve;});
+      selected.push([action,id]);
+      return Promise.resolve(tabs);
+    },
+    onWindowsTabs(fn){incoming=fn;return ()=>{removed=true;};}
+  }});
+  try {
+    incoming(tabs);
+    resolveList([]);
+    await new Promise(resolve=>setImmediate(resolve));
+    const bar=doc.getElementById('hakimi-windows-tabs');
+    const nav=bar.shadowRoot.lastElementChild;
+    assert.equal(bar.hidden,false);
+    assert.equal(nav.children.length,4);
+    assert.equal(nav.children[0].tabIndex,0);
+    assert.equal(nav.children[2].tabIndex,-1);
+    assert.equal(nav.children[1].getAttribute('aria-label'),'关闭窗口');
+    api.setTheme('light');
+    assert.equal(bar.getAttribute('data-theme'),'light');
+    api.setTheme('dark');
+    assert.equal(bar.getAttribute('data-theme'),'dark');
+    await api.setPanelLanguage('en',{persist:false});
+    assert.equal(nav.children[1].getAttribute('aria-label'),'Close window');
+    assert.equal(nav.children[3].getAttribute('aria-label'),'New local window');
+    const move=props=>nav.children[0].onkeydown({key:'ArrowRight',preventDefault(){},stopPropagation(){},...props});
+    move({isComposing:true});
+    move({altKey:true});
+    assert.deepEqual(selected,[]);
+    move({});
+    assert.deepEqual(selected,[['select',12]]);
+    await new Promise(resolve=>setImmediate(resolve));
+    incoming([]);
+    assert.equal(bar.hidden,true);
+  } finally {api.dispose();}
+  assert.equal(removed,true);
+  assert.equal(doc.getElementById('hakimi-windows-tabs'),null);
+});
