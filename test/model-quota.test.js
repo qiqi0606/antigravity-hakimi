@@ -1922,3 +1922,26 @@ test('Windows restores theme and independent swatches on a fresh origin without 
   } finally {api.dispose();}
 });
 
+
+test('Windows warns on a rejected appearance save and protects the unsaved swatch during refresh', async()=>{
+  const {doc,api}=bootQuotaRendererFixture({platform:'Win32',contextMeterAPI:{
+    getSettings:async()=>({ok:true,uiPreferences:{themeMode:'dark',color_ringUsed:'#123456'}}),
+    saveSettings:async({uiPreferences})=>{
+      if (uiPreferences.themeMode) throw Error('unavailable');
+      return {ok:false};
+    }
+  }});
+  try {
+    await new Promise(resolve=>setImmediate(resolve));
+    api.setTheme('light');
+    api.setCustomColor('ringUsed','#ff2211');
+    await new Promise(resolve=>setImmediate(resolve));
+    const toast=doc.getElementById('ag-model-shortcuts-host').shadowRoot.getElementById('model-switch-toast');
+    assert.equal(toast.hidden,false);
+    assert.match(toast.textContent,/外观设置未保存/);
+    await api.restoreSettingsForTest();
+    assert.equal(api.theme(),'light');
+    assert.equal(api.getCustomColors().ringUsed,'#ff2211');
+  } finally {api.dispose();}
+});
+

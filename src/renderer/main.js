@@ -2721,6 +2721,11 @@
         window.removeEventListener?.('blur', onWindowBlur);
         window.removeEventListener?.('mousemove', onPointerMove);
         window.removeEventListener?.('mouseup', onPointerUp);
+        if (windowsAppearance) {
+          onPointerUp();
+          window.removeEventListener?.('blur', onPointerUp);
+          window.removeEventListener?.('pagehide', onPointerUp);
+        }
         navigator?.windowControlsOverlay?.removeEventListener?.('geometrychange', onWindowResize);
       } catch {}
       try { document.removeEventListener?.('visibilitychange', onVisibilityChange); } catch {}

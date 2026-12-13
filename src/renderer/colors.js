@@ -83,6 +83,30 @@
   const heatSlots = Object.keys(COLOR_SLOTS).filter(key => key.startsWith('heat'));
   const appearanceEdits = new Map();
   let appearanceRevision = 0;
+  const pendingAppearance = new Set();
+  let appearanceDrag = {};
+  function flushWindowsAppearance() {
+    const patch = appearanceDrag;
+    appearanceDrag = {};
+    const keys = Object.keys(patch);
+    if (!keys.length || !window.contextMeterAPI?.saveSettings) return;
+    const versions = keys.map(key => appearanceEdits.get(key));
+    function settled(ok) {
+      let failed = false;
+      keys.forEach((key, index) => {
+        if (versions[index] !== appearanceEdits.get(key)) return;
+        if (ok) {
+          pendingAppearance.delete(key);
+          // A restore started during the write may still return the old value.
+          appearanceEdits.set(key, ++appearanceRevision);
+        } else failed = true;
+      });
+      if (failed && !state.disposed) showModelSwitchToast(t('theme.saveFailed'));
+    }
+    void saveSettingsPayloadBridge({ uiPreferences: patch }).then(
+      result => settled(result?.ok === true), () => settled(false)
+    );
+  }
   function saveWindowsAppearance(patch) {
     if (!windowsAppearance) return;
     const revision = ++appearanceRevision;
@@ -91,9 +115,10 @@
       const boot = window.__AGContextMeterSettings;
       if (boot?.ok) boot.uiPreferences = { ...boot.uiPreferences, ...patch };
     } catch {}
-    if (window.contextMeterAPI?.saveSettings) {
-      void saveSettingsPayloadBridge({ uiPreferences: patch }).catch(() => {});
-    }
+    if (!window.contextMeterAPI?.saveSettings) return;
+    for (const key of Object.keys(patch)) pendingAppearance.add(key);
+    Object.assign(appearanceDrag, patch);
+    if (!draggingSv && !draggingHue) flushWindowsAppearance();
   }
 
   function saveCustomColors(slots, includePreset = false) {
@@ -236,7 +261,7 @@
   function newerAppearanceSettings(revision) {
     const patch = {};
     for (const [key, editedAt] of appearanceEdits) {
-      if (editedAt > revision) {
+      if (editedAt > revision || pendingAppearance.has(key)) {
         patch[key] = key === 'themeMode' ? currentThemeMode : key === 'heatPreset' ? heatPreset : customColors[key.slice(6)];
       }
     }
@@ -244,7 +269,7 @@
   }
   function hydrateWindowsAppearance(prefs, revision, repaint = true) {
     if (!windowsAppearance || !prefs || typeof prefs !== 'object') return;
-    const canApply = key => (appearanceEdits.get(key) || 0) <= revision;
+    const canApply = key => !pendingAppearance.has(key) && (appearanceEdits.get(key) || 0) <= revision;
     if (canApply('themeMode') && ['light','dark','auto'].includes(prefs.themeMode)) {
       currentThemeMode = prefs.themeMode;
     }
@@ -968,9 +993,14 @@
   const onPointerUp = () => {
     draggingSv = false;
     draggingHue = false;
+    if (windowsAppearance) flushWindowsAppearance();
   };
   try {
     window.addEventListener?.('mousemove', onPointerMove);
     window.addEventListener?.('mouseup', onPointerUp);
+    if (windowsAppearance) {
+      window.addEventListener?.('blur', onPointerUp);
+      window.addEventListener?.('pagehide', onPointerUp);
+    }
   } catch {}
 
