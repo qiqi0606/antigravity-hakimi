@@ -1,0 +1,196 @@
+{
+  "synthetic": true,
+  "host": "Windows Edge",
+  "revision": "058e6f3868940532fb4687ce216c344d6b417f56",
+  "sources": {
+    "meter-renderer.js": {
+      "blob": "fe2da588215e0a7e3a581c1af888b3250c5d1529",
+      "sha256": "282905daefffb2e3b9e69db86357a8d6bf38151fd97dc5233d9183b24c22b4e5"
+    },
+    "meter-core.js": {
+      "blob": "e1d354affbe6055dadb819556880379a13fb3ccd",
+      "sha256": "f40e2fdd57a5a4824683e5c42030ea08f0e7286a6770ae6ae4c60a1a7c08ade0"
+    },
+    "i18n/i18n-runtime.js": {
+      "blob": "985ce8b92dbf16226c107084b5034194ac55eeff",
+      "sha256": "51e9ce0406bda6da3fdb905bbc926a77e9823380b72f3ecbc7e05b4ca00a5e72"
+    },
+    "i18n/zh-CN.json": {
+      "blob": "bb031b2d3fbc4bfc333e6685969cb03a2312d02e",
+      "sha256": "c022b249222cb9dab8b768d7aaea1fd12f1cd347aa100b2c52b7b184955dcc3c"
+    }
+  },
+  "expected": 6,
+  "passed": 6,
+  "distinct": true,
+  "rows": [
+    {
+      "scene": "platform",
+      "scale": 1,
+      "theme": "dark",
+      "base": "platform-dark-1",
+      "passed": true,
+      "sha256": "e9fa6a005dca36e8c14a01ab93573fcbcdf50a86341170fe39f676af5e04a713",
+      "controls": [
+        "tab-strip",
+        "title-space",
+        "reverse-palette",
+        "meter-palette",
+        "long-title",
+        "english-actions",
+        "chinese-actions",
+        "keyboard-focus",
+        "ctrl-tab",
+        "pointer-tab",
+        "no-automatic-read",
+        "current-account",
+        "status-only",
+        "manual-read",
+        "theme-write-order"
+      ],
+      "failedChecks": [],
+      "navColor": "rgb(34, 35, 41)",
+      "accountColor": "rgba(24, 24, 27, 0.96)"
+    },
+    {
+      "scene": "platform",
+      "scale": 1,
+      "theme": "light",
+      "base": "platform-light-1",
+      "passed": true,
+      "sha256": "3950183ebb3d2f32b6683afde9830fe7158092c35e35019f0c601e58e335b45d",
+      "controls": [
+        "tab-strip",
+        "title-space",
+        "reverse-palette",
+        "meter-palette",
+        "long-title",
+        "english-actions",
+        "chinese-actions",
+        "keyboard-focus",
+        "ctrl-tab",
+        "pointer-tab",
+        "no-automatic-read",
+        "current-account",
+        "status-only",
+        "manual-read",
+        "theme-write-order"
+      ],
+      "failedChecks": [],
+      "navColor": "rgb(247, 247, 248)",
+      "accountColor": "rgba(255, 255, 255, 0.97)"
+    },
+    {
+      "scene": "platform",
+      "scale": 1.5,
+      "theme": "dark",
+      "base": "platform-dark-1.5",
+      "passed": true,
+      "sha256": "9a97c2d10132a04c8a36e8d077abeddb941fbf5d9627c56885fd658dea492106",
+      "controls": [
+        "tab-strip",
+        "title-space",
+        "reverse-palette",
+        "meter-palette",
+        "long-title",
+        "english-actions",
+        "chinese-actions",
+        "keyboard-focus",
+        "ctrl-tab",
+        "pointer-tab",
+        "no-automatic-read",
+        "current-account",
+        "status-only",
+        "manual-read",
+        "theme-write-order"
+      ],
+      "failedChecks": [],
+      "navColor": "rgb(34, 35, 41)",
+      "accountColor": "rgba(24, 24, 27, 0.96)"
+    },
+    {
+      "scene": "platform",
+      "scale": 1.5,
+      "theme": "light",
+      "base": "platform-light-1.5",
+      "passed": true,
+      "sha256": "f8505702769db9d1c00dde95de5539415061341900beced1d367628c477f58be",
+      "controls": [
+        "tab-strip",
+        "title-space",
+        "reverse-palette",
+        "meter-palette",
+        "long-title",
+        "english-actions",
+        "chinese-actions",
+        "keyboard-focus",
+        "ctrl-tab",
+        "pointer-tab",
+        "no-automatic-read",
+        "current-account",
+        "status-only",
+        "manual-read",
+        "theme-write-order"
+      ],
+      "failedChecks": [],
+      "navColor": "rgb(247, 247, 248)",
+      "accountColor": "rgba(255, 255, 255, 0.97)"
+    },
+    {
+      "scene": "platform",
+      "scale": 2,
+      "theme": "dark",
+      "base": "platform-dark-2",
+      "passed": true,
+      "sha256": "5bd952a440b9a2b5ba7000155021d3bcb32a6e0f6a78cb22f658a05d5cc24681",
+      "controls": [
+        "tab-strip",
+        "title-space",
+        "reverse-palette",
+        "meter-palette",
+        "long-title",
+        "english-actions",
+        "chinese-actions",
+        "keyboard-focus",
+        "ctrl-tab",
+        "pointer-tab",
+        "no-automatic-read",
+        "current-account",
+        "status-only",
+        "manual-read",
+        "theme-write-order"
+      ],
+      "failedChecks": [],
+      "navColor": "rgb(34, 35, 41)",
+      "accountColor": "rgba(24, 24, 27, 0.96)"
+    },
+    {
+      "scene": "platform",
+      "scale": 2,
+      "theme": "light",
+      "base": "platform-light-2",
+      "passed": true,
+      "sha256": "317876f1f3bdef9ce26a294b6a75fb91f8684aad5613ef1d1fb86a52e07013d2",
+      "controls": [
+        "tab-strip",
+        "title-space",
+        "reverse-palette",
+        "meter-palette",
+        "long-title",
+        "english-actions",
+        "chinese-actions",
+        "keyboard-focus",
+        "ctrl-tab",
+        "pointer-tab",
+        "no-automatic-read",
+        "current-account",
+        "status-only",
+        "manual-read",
+        "theme-write-order"
+      ],
+      "failedChecks": [],
+      "navColor": "rgb(247, 247, 248)",
+      "accountColor": "rgba(255, 255, 255, 0.97)"
+    }
+  ]
+}
