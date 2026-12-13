@@ -119,6 +119,11 @@ $evidence = [ordered]@{
     initialTotal = $false
     updatedTotal = $false
     contextCloseVisible = $false
+    themeInitialAuto = $false
+    themeSelectedLight = $false
+    themeRestoredLight = $false
+    themeSelectedDark = $false
+    themeReturnedAuto = $false
     tokenCloseVisible = $false
     meter = $null -ne $meter
     tokens = $null -ne $tokens
@@ -207,6 +212,28 @@ if ($null -ne $meter -and $env:HK_PROBE_MODE -in @('exercise','restore','tokens'
                     $null -ne (Find-HakimiVisibleControl @('35.8K') $false $card)
             }
         } elseif ($evidence.tokenPanel) {
+            # Read only the accessible names on the visible theme switch.
+            # The relaunch must expose the saved mode before any interaction.
+            $autoLabels = @('切换浅色/深色主题 · 跟随宿主','切換淺色/深色主題 · 跟隨宿主','Toggle light/dark theme · Follow IDE')
+            $lightLabels = @('切换浅色/深色主题 · 浅色','切換淺色/深色主題 · 淺色','Toggle light/dark theme · Light')
+            $darkLabels = @('切换浅色/深色主题 · 深色','切換淺色/深色主題 · 深色','Toggle light/dark theme · Dark')
+            if ($env:HK_PROBE_MODE -eq 'exercise') {
+                $auto = Find-HakimiVisibleControl $autoLabels $true
+                $evidence.themeInitialAuto = $null -ne $auto
+                if (Invoke-HakimiVisibleButton $auto) {
+                    $evidence.themeSelectedLight = $null -ne (Wait-HakimiControl $lightLabels $true)
+                }
+            } elseif ($env:HK_PROBE_MODE -in @('tokens','restore')) {
+                $light = Find-HakimiVisibleControl $lightLabels $true
+                $evidence.themeRestoredLight = $null -ne $light
+                if (Invoke-HakimiVisibleButton $light) {
+                    $dark = Wait-HakimiControl $darkLabels $true
+                    $evidence.themeSelectedDark = $null -ne $dark
+                    if (Invoke-HakimiVisibleButton $dark) {
+                        $evidence.themeReturnedAuto = $null -ne (Wait-HakimiControl $autoLabels $true)
+                    }
+                }
+            }
             $days = @('每天','Daily')
             $evidence.initialDaily = Select-HakimiTab $heat $days $true
             if ($evidence.initialDaily) {

@@ -25,12 +25,12 @@ function sampleDefaults(phase) {
   save();
   return allAbsent(row);
 }
-function preferenceWritten(expected) {
+function preferenceWritten(expected,field='quotaDisplayMode') {
   try {
     const file=path.join(profile,'antigravity-data','custom_plan_v1.json');
     const stat=fs.lstatSync(file);
     if (!stat.isFile() || stat.isSymbolicLink() || stat.size>1024*1024) return false;
-    return JSON.parse(fs.readFileSync(file,'utf8')).uiPreferences?.quotaDisplayMode===expected;
+    return JSON.parse(fs.readFileSync(file,'utf8')).uiPreferences?.[field]===expected;
   } catch { return false; }
 }
 const report={authenticated:false,source:'official-download',crossVersion:false,officialInstalledCoexistence:false,defaultLocations:[],steps:[],windows:[],setup:[],deployment:{actions:[]}};
@@ -120,6 +120,7 @@ async function launch(id,mode,trial=null,append=null) {
       if (code!==0) throw Error('No clean close');
       await waitForExit(()=>observe(dir).count===0,{timeout:20000});
       sample.cleanClose=true;
+      if (!trial) sample.themeWritten=preferenceWritten(mode==='exercise'?'light':'auto','themeMode');
       sample.preferenceWritten=(mode==='exercise' && sample.interaction?.toggled && preferenceWritten('remaining')) ||
         (mode==='restore' && sample.interaction?.restored && preferenceWritten('used')) || false;
       if (trial) {

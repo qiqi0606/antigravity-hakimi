@@ -80,6 +80,9 @@ function desktopGate(report) {
   if (!['initialDaily','weeklySelected','monthlySelected','yearlySelected','cumulativeSelected','dailyReturned'].every(both)) {
     missing.push('heatmapTabs');
   }
+  if (!['themeInitialAuto','themeSelectedLight'].every(k=>first[k]===true) ||
+      !['themeRestoredLight','themeSelectedDark','themeReturnedAuto'].every(k=>second[k]===true) ||
+      windows?.[0]?.themeWritten!==true || windows?.[1]?.themeWritten!==true) missing.push('themeRestart');
   const pair=Array.isArray(windows) && windows.length===2 &&
     windows.every((item,index)=>item?.mode===(index?relaunchMode(first):'exercise') &&
       item.verifiedLaunch===true && item.spawned===true && item.responding===true && item.cleanClose===true &&
