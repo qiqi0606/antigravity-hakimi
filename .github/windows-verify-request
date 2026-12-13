@@ -1,2 +1,2 @@
-desktop
-Verify 54 visual pairs, tab navigation, quota identity transitions, install and rollback.
+renderer
+Compile appearance persistence, accessible theme switches and the fractional-DPI popup adjustment.
