@@ -1378,3 +1378,87 @@ test('Windows partial cycle data never chooses an owner, replaces another form o
     assert.equal(current().visible,true);
   } finally {api.dispose();}
 });
+
+test('Windows host changes start new history immediately and ignore both superseded responses',async()=>{
+  const requests=[];
+  const {api,doc,sandbox}=bootQuotaRendererFixture({platform:'Win32',
+    contextMeterAPI:{
+      getTokenHistory:force=>new Promise(finish=>requests.push({force,finish})),
+      getSessionMetadata:async()=>({ok:true,data:{generatorMetadata:[]}})
+    }});
+  const top=id=>doc.getElementById('ag-context-meter').shadowRoot.getElementById(id);
+  const reply=(n,email)=>requests[n].finish({ok:true,data:{planStatus:{status:'identified',email},
+    summary:{grandTotalTokens:1000*(n+1)},dailyMap:{'2026-11-13':{input:1000*(n+1),total:1000*(n+1)}}}});
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  try {
+    assert.equal(requests.length,1);
+    sandbox.__AGContextMeterHistory={planStatus:{email:'old-window@example.invalid'}};
+    for(const hostId of ['ssh-a','ssh-b']) {
+      sandbox.__AGContextMeterRemote={kind:'ssh',hostId};
+      api.tickForTest();
+      assert.notEqual(top('p-det-account').textContent,'old-window@example.invalid');
+    }
+    assert.equal(requests.length,3);
+    reply(0,'local@example.invalid');
+    await flush();
+    assert.notEqual(top('p-det-account').textContent,'local@example.invalid');
+    reply(2,'current@example.invalid');
+    await flush();
+    assert.equal(top('p-det-account').textContent,'current@example.invalid');
+    reply(1,'late@example.invalid');
+    await flush();
+    assert.equal(requests.length,3);
+    assert.equal(top('p-det-account').textContent,'current@example.invalid');
+    assert.equal(top('t-total-val').textContent,'3.0K');
+    assert.equal(sandbox.__AGContextMeterHistory.planStatus.email,'old-window@example.invalid');
+    delete sandbox.__AGContextMeterRemote;
+    api.tickForTest();
+    assert.equal(requests.length,4);
+    api.switchTokenSourceForTest('desktop');
+    api.switchTokenSourceForTest('all');
+    assert.notEqual(top('p-det-account').textContent,'current@example.invalid');
+    assert.equal(top('t-total-val').textContent,'3.0K');
+    reply(3,'returned@example.invalid');
+    await flush();
+    assert.equal(top('p-det-account').textContent,'returned@example.invalid');
+  } finally {api.dispose();}
+});
+
+test('Windows login transitions retire in-flight history and clear session samples before the next tick',async()=>{
+  const requests=[];
+  const {api,doc}=bootQuotaRendererFixture({platform:'Win32',
+    contextMeterAPI:{
+      getTokenHistory:force=>new Promise(finish=>requests.push({force,finish})),
+      getSessionMetadata:async()=>({ok:true,data:{generatorMetadata:[{chatModel:{
+        model:'Gemini 4 Neon',timeToFirstToken:'1s',streamingDuration:'3s',
+        usage:{responseId:'windows-history-turn',inputTokens:100,cacheReadTokens:300,outputTokens:80},
+        chatStartMetadata:{contextWindowMetadata:{maxContextTokens:960}}}}]}}),
+      recordCalls:async()=>({ok:true,changed:false})
+    }});
+  const top=id=>doc.getElementById('ag-context-meter').shadowRoot.getElementById(id);
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  const plan=email=>({planStatus:{status:'identified',email}});
+  try {
+    await flush();
+    assert.equal(api.snapshot().latest.speed.tps,20);
+    assert.equal(api.snapshot().sessionCalls.length,1);
+    assert.equal(top('cache-val').textContent,'75.0%');
+    api.applyTokenHistoryPayload(plan('new@example.invalid'));
+    assert.equal(api.snapshot().latest,null);
+    assert.equal(api.snapshot().sessionCalls.length,0);
+    assert.equal(top('cache-val').textContent,'—');
+    assert.equal(top('speed-amount').textContent.includes('20'),false);
+    assert.equal(requests.length,1);
+    requests[0].finish({ok:true,data:plan('old@example.invalid')});
+    await flush();
+    assert.equal(top('p-det-account').textContent,'new@example.invalid');
+    assert.equal(requests.length,2);
+    assert.equal(requests[1].force,true);
+    requests[1].finish({ok:true,data:plan('new@example.invalid')});
+    await flush();
+    api.tickForTest();
+    await flush();
+    assert.equal(api.snapshot().latest.speed.tps,20);
+    assert.equal(top('cache-val').textContent,'75.0%');
+  } finally {api.dispose();}
+});

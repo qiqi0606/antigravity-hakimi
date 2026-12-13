@@ -1194,13 +1194,15 @@
     const changed = state.windowsPlanEmail !== email;
     state.windowsPlanEmail = email;
     if (!changed && !payload.isAccountSwitched && !payload.forceReset) return false;
+    state.windowsHistoryEpoch = (state.windowsHistoryEpoch || 0) + 1;
     state.modelQuotaGroups = [];
     state.modelQuotaConfigs = [];
     state.cascadeModelConfigs = [];
-    if (state.windowsReceipts || state.requestBusy || state.routeHydrated) {
-      state.windowsReceipts = null;
-      state.generation++;
-      state.route = null;
+    if (state.windowsReceipts || state.requestBusy || state.routeHydrated || state.latest || state.requestError) {
+      resetSessionObservations(route());
+      hideContextTooltip();
+      hideTopbarActionTooltip(true);
+      render();
     }
     return true;
   }
@@ -1566,32 +1568,30 @@
     } catch {}
   }
 
-  let historySyncBusy = false;
-  let pendingHistoryForce = false;
-  let pendingHistorySync = false;
+  let historyFlight = null;
   async function syncTokenHistoryFromHost(force = false, opts = {}) {
     if (state.disposed) return;
-    if (historySyncBusy) {
-      if (force) {
-        pendingHistoryForce = true;
-      } else if (opts?.followUp) {
-        pendingHistorySync = true;
-      }
+    const host = windowsCycle ? (getRemoteSshMeta()?.hostId ?? null) : null;
+    const epoch = windowsCycle ? state.windowsHistoryEpoch : undefined;
+    if (historyFlight && historyFlight.host === host && historyFlight.epoch === epoch) {
+      if (force) historyFlight.force = true;
+      else if (opts?.followUp) historyFlight.followUp = true;
       return;
     }
-    historySyncBusy = true;
-    const requestHost = windowsCycle ? (getRemoteSshMeta()?.hostId ?? null) : null;
-    const requestEpoch = state.windowsHistoryEpoch;
+    // A slow SSH request may outlive its window. Let the new owner refresh
+    // immediately, without inheriting the previous owner's queued actions.
+    const flight = {host,epoch,force:false,followUp:false};
+    historyFlight = flight;
     const staleHistory = () => {
-      if (state.disposed) return true;
-      if (!windowsCycle || (requestHost === (getRemoteSshMeta()?.hostId ?? null) &&
-          requestEpoch === state.windowsHistoryEpoch)) return false;
-      pendingHistoryForce = true;
+      if (state.disposed || historyFlight !== flight) return true;
+      if (!windowsCycle || (host === (getRemoteSshMeta()?.hostId ?? null) &&
+          epoch === state.windowsHistoryEpoch)) return false;
+      flight.force = true;
       return true;
     };
     lastHistorySync = Date.now();
     try {
-      if (typeof window !== 'undefined' && window.__AGContextMeterHistory) {
+      if (!windowsCycle && typeof window !== 'undefined' && window.__AGContextMeterHistory) {
         if (!ANTIGRAVITY_TOKEN_DATA.updatedAt && !ANTIGRAVITY_TOKEN_DATA.summary?.grandTotalTokens) {
           applyTokenHistoryPayload(window.__AGContextMeterHistory);
         }
@@ -1600,7 +1600,7 @@
         const res = await window.contextMeterAPI.getTokenHistory(Boolean(force));
         if (staleHistory()) return;
         if (res?.ok && res.data) {
-          if (typeof window !== 'undefined') window.__AGContextMeterHistory = res.data;
+          if (!windowsCycle && typeof window !== 'undefined') window.__AGContextMeterHistory = res.data;
           applyTokenHistoryPayload(res.data);
         }
       } else if (typeof window !== 'undefined' && window.__AGContextMeterLive?.port) {
@@ -1614,25 +1614,20 @@
           const j = await r.json();
           if (staleHistory()) return;
           if (j?.ok && j.data) {
-            if (typeof window !== 'undefined') window.__AGContextMeterHistory = j.data;
+            if (!windowsCycle && typeof window !== 'undefined') window.__AGContextMeterHistory = j.data;
             applyTokenHistoryPayload(j.data);
           }
         }
       }
     } catch {}
     finally {
-      historySyncBusy = false;
-      if (!state.disposed && !state.quotaSynced) {
-        state.quotaSynced = true;
-        renderModelQuota(true);
-      }
-      if (pendingHistoryForce) {
-        pendingHistoryForce = false;
-        pendingHistorySync = false;
-        void syncTokenHistoryFromHost(true);
-      } else if (pendingHistorySync) {
-        pendingHistorySync = false;
-        void syncTokenHistoryFromHost(false);
+      if (historyFlight === flight) {
+        historyFlight = null;
+        if (!state.disposed && !state.quotaSynced) {
+          state.quotaSynced = true;
+          renderModelQuota(true);
+        }
+        if (flight.force || flight.followUp) void syncTokenHistoryFromHost(flight.force);
       }
     }
   }
@@ -2396,6 +2391,20 @@
 
   let lastHistorySync = 0;
 
+  function resetSessionObservations(id) {
+    state.windowsReceipts = null;
+    for (const controller of state.controllers) controller.abort();
+    state.controllers.clear();
+    state.generation++;
+    state.sessionCallsMap?.clear();
+    state.reportedFinalCallIds.clear();
+    state.reportedFinalCallOutputs.clear();
+    Object.assign(state, {
+      route: id, routeHydrated: false, count: 0, latest: null, sessionCalls: [],
+      requestAt: 0, requestError: '', requestBusy: false, requestNext: 0
+    });
+  }
+
   function tick() {
     if (!state.disposed && !host.isConnected) {
       ensureHostDocked();
@@ -2413,6 +2422,19 @@
         state.windowsPlanEmail = undefined;
         ANTIGRAVITY_TOKEN_DATA.planStatus = {status:'unidentified'};
         ANTIGRAVITY_TOKEN_DATA.rawPlanStatus = null;
+        ANTIGRAVITY_TOKEN_DATA.speedRecords = [];
+        const raw = ANTIGRAVITY_TOKEN_DATA.rawPayload;
+        if (raw) {
+          // Keep aggregate day/source counters, not per-window plan and sync
+          // state that language/source changes can render before IPC returns.
+          const retained = {...raw};
+          for (const key of ['planStatus','rawPlanStatus','quotaCycleSummary','customPlanSettings',
+              'cascadeModelConfigs','modelCapabilitiesById','speedRecords','remoteTokenSync']) delete retained[key];
+          ANTIGRAVITY_TOKEN_DATA.rawPayload = retained;
+        }
+        reconcileSshSyncFollowUp(null);
+        renderSshRemoteContextBanners();
+        renderSshTokenSyncMeta(ANTIGRAVITY_TOKEN_DATA.rawPayload);
         renderPlanDetail(ANTIGRAVITY_TOKEN_DATA.planStatus);
         state.windowsHistoryEpoch = (state.windowsHistoryEpoch || 0) + 1;
         state.modelQuotaGroups = [];
@@ -2422,17 +2444,7 @@
         renderModelQuota(true);
       }
       state.windowsHost = windowsHost;
-      state.windowsReceipts = null;
-      for (const controller of state.controllers) controller.abort(); state.controllers.clear(); state.generation++;
-      if (state.sessionCallsMap) state.sessionCallsMap.clear();
-      if (state.reportedFinalCallIds) state.reportedFinalCallIds.clear();
-      if (state.reportedFinalCallOutputs) state.reportedFinalCallOutputs.clear();
-      Object.assign(state, {
-        route: id, routeHydrated: false, count: 0, latest: null, sessionCalls: [],
-        requestAt: 0, requestError: '', requestBusy: false, requestNext: 0,
-        reportedFinalCallIds: state.reportedFinalCallIds || new Set(),
-        reportedFinalCallOutputs: state.reportedFinalCallOutputs || new Map()
-      });
+      resetSessionObservations(id);
       toggle(false); hideContextTooltip(); hideTopbarActionTooltip(true); render();
       if (typeof notifySideQuestionRouteChange === 'function') notifySideQuestionRouteChange();
       if (!state.quotaSynced || Date.now() - lastHistorySync >= HISTORY_RESUME_STALE_MS) {
