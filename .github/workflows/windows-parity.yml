@@ -1,7 +1,10 @@
-name: Windows parity
+name: Windows x64 build and desktop checks
 on:
   push:
-    branches: ['windows-parity', 'windows-parity-*']
+    branches: ['windows-parity']
+    # Only an explicit batch request schedules a Windows runner. Ordinary
+    # source, documentation and evidence pushes stay silent.
+    paths: ['.github/windows-verify-request']
   workflow_dispatch:
 permissions:
   contents: read
@@ -47,7 +50,7 @@ jobs:
           retention-days: 7
       - name: Run regressions, native setup and Edge checks against that renderer
         id: suites
-        if: "!cancelled() && steps.renderer.outcome == 'success'"
+        if: success() && steps.renderer.outcome == 'success' && steps.renderer.outputs.renderer_changed != 'true'
         shell: pwsh
         env:
           HK_RENDERER_RECORD: ${{ steps.renderer.outputs.renderer_record }}
@@ -60,14 +63,15 @@ jobs:
           path: artifacts/verify/ci/
           if-no-files-found: error
           retention-days: 7
-      - name: Run signed client and upgrade checks and evaluate the complete record
+      - name: Verify installation, restart, signed client upgrade and rollback
         id: inspect
         if: "!cancelled() && steps.suites.outcome == 'success'"
         shell: pwsh
         env:
           HK_RENDERER_RECORD: ${{ steps.suites.outputs.suite_record }}
         run: ./windows/verify.ps1 -Phase clients
-      - name: Verify installed Windows meter, quota and restart controls
+      - name: Verify account quota and saved preferences (requires sign-in)
+        if: success() && steps.inspect.outcome == 'success' && steps.inspect.outputs.awaiting_sign_in != 'true'
         shell: pwsh
         run: |
           $evidence = Get-Content -Raw -LiteralPath artifacts/verify/ci/commands.json | ConvertFrom-Json
@@ -93,13 +97,9 @@ jobs:
           path: artifacts/verify/ci/
           if-no-files-found: error
           retention-days: 14
-      - name: Check eligibility for a temporary isolated acceptance package
-        if: "!cancelled() && steps.inspect.outcome == 'failure' && github.event_name == 'push'"
-        id: isolated
-        shell: pwsh
-        run: node windows/isolated-build.js
-      - uses: actions/upload-artifact@v4
-        if: "!cancelled() && steps.isolated.outputs.isolated == 'true'"
+      - name: Upload isolated acceptance package (account checks pending)
+        uses: actions/upload-artifact@v4
+        if: success() && steps.inspect.outputs.awaiting_sign_in == 'true' && steps.inspect.outputs.renderer_current != 'true'
         with:
           name: windows-isolated-check-${{ github.sha }}-${{ github.run_attempt }}
           if-no-files-found: error

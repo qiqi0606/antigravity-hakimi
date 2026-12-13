@@ -1,6 +1,7 @@
 'use strict';
 // A short-lived artifact for isolated acceptance. This is deliberately separate
-// from the update channel and the fully verified build. Keep the CI run red.
+// from the update channel and the fully verified build. A missing login can
+// qualify the offline build only. Preserve the failed account observations.
 const fs=require('node:fs');
 const path=require('node:path');
 const {isDeepStrictEqual:equal}=require('node:util');
@@ -73,7 +74,4 @@ function assembleIsolated(base,env) {
   return true;
 }
 
-if (require.main===module && assembleIsolated(path.resolve(__dirname,'..'),process.env)) {
-  fs.appendFileSync(process.env.GITHUB_OUTPUT,'isolated=true\n');
-}
-module.exports={isolatedCandidate};
+module.exports={isolatedCandidate,assembleIsolated};

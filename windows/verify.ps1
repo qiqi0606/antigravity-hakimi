@@ -60,6 +60,7 @@ if ($Phase -eq 'renderer' -and $exitCode -eq 0) {
     "renderer_record=$sha" | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8NoBOM
     if ($first.rendererCurrent -eq $false) {
         'renderer_changed=true' | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8NoBOM
+        '## 仅生成渲染文件，等待将产物同步到分支。本轮未运行回归和桌面验收，未生成安装包。' | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8NoBOM
     }
     return
 }
