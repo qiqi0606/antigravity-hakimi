@@ -45,7 +45,8 @@ function Confirm-HakimiSetupVisible($Element) {
     }
 }
 function Get-HakimiSetupChoice($Source) {
-    $selection = $Source.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).GetSelection()
+    $pattern = $Source.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern)
+    $selection = $pattern.Current.GetSelection()
     if ($selection.Length -ne 1 -or $selection[0].Current.ProcessId -ne $setupProcess.Id) { throw 'Ambiguous source' }
     return $selection[0].Current.AutomationId
 }
