@@ -1,5 +1,5 @@
 'use strict';
-// Runs on a blank, synthetic loopback document in a fresh hosted Edge profile.
+// Runs on a blank, synthetic loopback document in a fresh hosted browser profile.
 // This script is never packaged, injected into the app or connected to a user.
 (()=>{
   const {scene,theme}=document.documentElement.dataset;

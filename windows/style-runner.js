@@ -19,7 +19,7 @@ const dest=path.join(base,'artifacts/verify',platformOnly?'platform':'styles');
 fs.mkdirSync(dest,{recursive:true});
 const edge=[env['ProgramFiles(x86)'],env.ProgramFiles].filter(Boolean)
   .map(dir=>path.join(dir,'Microsoft/Edge/Application/msedge.exe')).find(file=>fs.existsSync(file));
-if (!edge) throw Error('Edge unavailable');
+if (platformOnly && !edge) throw Error('Edge unavailable');
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const sources={};
 const resources={};
@@ -66,7 +66,8 @@ function markup({scene,theme,control}) {
 }
 // Avoid GPU and compositor scheduling differences between independent,
 // disposable Edge processes. Both sources use the same rendering path.
-const rasterFlags=['--disable-gpu','--run-all-compositor-stages-before-draw','--force-color-profile=srgb'];
+const rasterFlags=['--disable-gpu','--force-color-profile=srgb'];
+if (platformOnly) rasterFlags.push('--run-all-compositor-stages-before-draw');
 const childEnv={};
 const allowed=new Set(('PATH PATHEXT SYSTEMROOT SYSTEMDRIVE WINDIR COMSPEC PROGRAMFILES PROGRAMFILES(X86) PROGRAMW6432 '+
   'COMMONPROGRAMFILES COMMONPROGRAMFILES(X86) COMMONPROGRAMW6432 PROGRAMDATA USERNAME PROCESSOR_ARCHITECTURE NUMBER_OF_PROCESSORS PUBLIC').split(' '));
@@ -158,7 +159,7 @@ async function compareMatrix() {
   const {fixedSeries}=require('./style-evidence');
   const rows=[];
   function save() {
-    const report={baseline:pin,revision:env.GITHUB_SHA,synthetic:true,host:'Windows Edge',edgeVersion:visual.version,
+    const report={baseline:pin,revision:env.GITHUB_SHA,synthetic:true,host:'Windows Chromium',browserVersion:visual.version,
       rasterFlags,sources,expected:matrix.length,observed:rows.filter(row=>row.valid).length,
       initialMatches:rows.filter(row=>row.initial?.passed).length,stableMatches:rows.filter(row=>row.series?.stable).length,
       passed:rows.filter(row=>row.passed).length,platformLabels:rows.filter(row=>row.platformLabel).length,rows};
@@ -213,7 +214,7 @@ async function compareMatrix() {
   // Limit concurrent work to two pairs on the hosted four-core Windows VM.
   for (let i=0;i<matrix.length;i+=2) await Promise.all(matrix.slice(i,i+2).map(measure));
   const report=save();
-  const md=['## 同一 Windows Edge 环境下的上游与 Windows 渲染对照',
+  const md=['## 同一 Windows Chromium 环境下的上游与 Windows 渲染对照',
     '固定上游 '+pin+'，使用合成数据。每页固定采集四次，核对整张 PNG 和可见控件的位置、尺寸、样式，另查各自的相邻画面。首次差异不会由后续结果覆盖。',
     '首次完全匹配 '+report.initialMatches+' / '+matrix.length+'，后三次完全匹配 '+report.stableMatches+' / '+matrix.length+'，四次和连续性均匹配 '+report.passed+' / '+matrix.length+'。',
     '仅 CLI 标题文字不同且同文案对照完全匹配 '+report.platformLabels+'，单列为平台差异。未验证 macOS 原生字体、真实登录和桌面宿主。','',
@@ -247,7 +248,7 @@ async function main() {
     console.log('Visual runtime',process.version,require('./visual/node_modules/playwright-core/package.json').version);
     const {open}=require('./visual/runtime');
     phase('launch');
-    visual=await open(edge,rasterFlags,{...childEnv,USERPROFILE:profile.dir,
+    visual=await open(rasterFlags,{...childEnv,USERPROFILE:profile.dir,
       HOME:profile.dir,TEMP:profile.dir,TMP:profile.dir,LOCALAPPDATA:local,APPDATA:roaming});
     phase('capture');
     await compareMatrix();

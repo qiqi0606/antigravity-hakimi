@@ -81,6 +81,8 @@ jobs:
         run: |
           npm ci --prefix windows/visual --ignore-scripts --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { throw 'Pinned visual test runner unavailable' }
+          node windows/visual/node_modules/playwright-core/cli.js install chromium --only-shell
+          if ($LASTEXITCODE -ne 0) { throw 'Matching visual browser unavailable' }
           node windows/style-runner.js
           if ($LASTEXITCODE -ne 0) { throw 'Visual comparison failed. See the comparison index.' }
       - name: Record compact visual metrics before archiving all screenshots

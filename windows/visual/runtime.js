@@ -8,31 +8,29 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {imageRecord}=require('../layout-evidence');
 
-async function open(edge,flags,environment) {
+async function open(flags,environment) {
   if (process.env.GITHUB_ACTIONS!=='true' || process.env.RUNNER_ENVIRONMENT!=='github-hosted' ||
       process.env.GITHUB_REPOSITORY!=='qiqi0606/antigravity-hakimi' || process.env.HK_PUBLIC!=='true' ||
       process.env.GITHUB_REF_NAME!=='windows-parity' || process.platform!=='win32') throw Error('Hosted comparison only');
   let browser;
   try {
-    // Use the installed stable Edge channel's launch defaults, including
-    // Playwright's private temporary profile and browser communication pipe.
-    if (!fs.existsSync(edge)) throw Error('ENOENT');
-    browser=await chromium.launch({channel:'msedge',headless:true,chromiumSandbox:true,
-      args:flags,
+    // The headless shell belongs to the locked Playwright version. Keep
+    // the installed Edge separate for the platform and interaction tests.
+    browser=await chromium.launch({headless:true,chromiumSandbox:true,args:flags,
       env:environment,timeout:30000});
   } catch (error) {
     const message=String(error?.message || '');
     const failures=[
-      [/timeout/i,'EDGE_TIMEOUT'],[/executable doesn't exist|ENOENT/i,'EDGE_MISSING'],
-      [/EPERM|EACCES|access denied/i,'EDGE_ACCESS'],[/unknown option|unexpected argument|expected string/i,'EDGE_OPTIONS'],
-      [/invalid environment|env\[|env:|env\./i,'EDGE_ENVIRONMENT'],
-      [/browser .*not found|distribution|install msedge/i,'EDGE_CHANNEL'],
-      [/ECONNRESET|EPIPE|connection closed|protocol error/i,'EDGE_PIPE'],
-      [/closed|exitCode/i,'EDGE_EARLY_EXIT'],[/sandbox/i,'EDGE_SANDBOX']
+      [/timeout/i,'CHROMIUM_TIMEOUT'],[/executable doesn't exist|ENOENT/i,'CHROMIUM_MISSING'],
+      [/EPERM|EACCES|access denied/i,'CHROMIUM_ACCESS'],[/unknown option|unexpected argument|expected string/i,'CHROMIUM_OPTIONS'],
+      [/invalid environment|env\[|env:|env\./i,'CHROMIUM_ENVIRONMENT'],
+      [/browser .*not found|distribution|install msedge/i,'CHROMIUM_CHANNEL'],
+      [/ECONNRESET|EPIPE|connection closed|protocol error/i,'CHROMIUM_PIPE'],
+      [/closed|exitCode/i,'CHROMIUM_EARLY_EXIT'],[/sandbox/i,'CHROMIUM_SANDBOX']
     ];
-    const code=failures.find(([re])=>re.test(message))?.[1] || 'EDGE_LAUNCH';
+    const code=failures.find(([re])=>re.test(message))?.[1] || 'CHROMIUM_LAUNCH';
     const exit=/exitCode=(-?\d{1,12})/.exec(message)?.[1];
-    console.error('Hosted Edge:',code,exit || 'no exit status');
+    console.error('Hosted Chromium:',code,exit || 'no exit status');
     throw Object.assign(Error('Hosted browser launch failed'),{code});
   }
   return {

@@ -1,5 +1,5 @@
 'use strict';
-// Exact comparison of screenshots from the same Windows Edge build. The
+// Exact comparison of screenshots from the same Windows browser build. The
 // positive control is the upstream renderer, not a prior Windows screenshot.
 const {isDeepStrictEqual:equal}=require('node:util');
 const {inflateSync}=require('node:zlib');
@@ -54,12 +54,12 @@ function validMeasurement(sample,{scene,theme,scale}) {
       Array.isArray(css) && css.length===16 && css.every(v=>typeof v==='string');
   });
 }
-// Edge captures are non-interlaced 8-bit RGB or RGBA. Decode only in memory
+// Chromium captures are non-interlaced 8-bit RGB or RGBA. Decode only in memory
 // and only when the encoded PNG differs, to locate a change without masking it.
 function pixels(bytes) {
   const meta=imageRecord(bytes);
   if (!meta || !meta.width || !meta.height || meta.width>2880 || meta.height>1920 ||
-      bytes[24]!==8 || ![2,6].includes(bytes[25]) || bytes[26] || bytes[27] || bytes[28]) throw Error('Unsupported Edge PNG');
+      bytes[24]!==8 || ![2,6].includes(bytes[25]) || bytes[26] || bytes[27] || bytes[28]) throw Error('Unsupported Chromium PNG');
   const channels=bytes[25]===2?3:4;
   const chunks=[];
   for (let i=8;i<bytes.length;) {
