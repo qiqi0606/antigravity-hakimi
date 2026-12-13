@@ -218,7 +218,7 @@
       getTokenHistory:async()=>null,
       saveSettings:async p=>{
         if (typeof p.uiPreferences?.quotaLocalShareEnabled==='boolean') preferences.push(p.uiPreferences.quotaLocalShareEnabled);
-        return {ok:true};
+        return {ok:true,uiPreferences:structuredClone(p.uiPreferences)};
       },
       saveQuotaCycleConfig:async p=>{
         changes.push(['save',p]);
@@ -259,7 +259,9 @@
     api.applyTokenHistoryPayload({quotaCycleSummary:samples.start,
       rawPlanStatus:{email,status:'identified',modelQuotaGroups:samples.quotaGroups}});
     checks.cycleDefaults=await showSettings() && switchIs(false) && !cycle().visible && !snapshot().localShareVisible;
-    checks.cycleEnable=clickId('btn-toggle-quota-local-share') && switchIs(true) &&
+    const enableRequested=clickId('btn-toggle-quota-local-share');
+    await settle();
+    checks.cycleEnable=enableRequested && switchIs(true) && !top('btn-toggle-quota-local-share').disabled &&
       localStorage.getItem('ag_quota_local_share_enabled_v1')==='true' && clickId('close');
     await settle();
     checks.cycleAlert=snapshot().localShareVisible && snapshot().localShareAlert==='warn' &&
@@ -307,8 +309,9 @@
       cycle().summary.groups[0].canCalibrate===false && cycle().summary.groups[0].calibrationDrop===0 &&
       top('qc-groups').querySelectorAll('.qc-group-right button').length===1 && clickId('close-tokens');
     await settle();
-    checks.cycleDisable=await showSettings() && switchIs(true) && clickId('btn-toggle-quota-local-share') &&
-      switchIs(false) && localStorage.getItem('ag_quota_local_share_enabled_v1')==='false' &&
+    const disableRequested=await showSettings() && switchIs(true) && clickId('btn-toggle-quota-local-share');
+    await settle();
+    checks.cycleDisable=disableRequested && switchIs(false) && !top('btn-toggle-quota-local-share').disabled && localStorage.getItem('ag_quota_local_share_enabled_v1')==='false' &&
       preferences.join('/')==='true/false' && !snapshot().localShareVisible && !cycle().visible && clickId('close');
     await settle();
     api.ensureAlive();
