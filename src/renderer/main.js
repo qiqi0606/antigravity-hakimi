@@ -2516,6 +2516,7 @@
     if (id !== state.route || windowsHost !== (state.windowsHost ?? null)) {
       if (windowsHost !== (state.windowsHost ?? null)) {
         resetWindowsCycleBinding();
+        restoreWindowsCycleScope();
         invalidateWindowsAccount();
         state.windowsPlanEmail = undefined;
         ANTIGRAVITY_TOKEN_DATA.planStatus = {status:'unidentified'};

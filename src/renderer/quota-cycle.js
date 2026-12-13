@@ -5,6 +5,9 @@
   const windowsCycle = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
   const qcPrefKey = () => windowsCycle && getRemoteSshMeta() ? 'sshQuotaShareEnabled' : 'quotaLocalShareEnabled';
   const qcStorageKey = () => qcPrefKey() === 'sshQuotaShareEnabled' ? 'ag_ssh_quota_share_enabled_v1' : QC_ENABLED_STORAGE_KEY;
+  const qcDisplayHost = () => windowsCycle ? getRemoteSshMeta()?.hostId ?? null : null;
+  let qcLastDisplayHost = qcDisplayHost();
+  let qcDisplayEpoch = 0;
   let qcSaving = false;
   let qcSaveFailed = false;
   let quotaLocalShareEnabled = false;
@@ -663,7 +666,34 @@
     }
   }
 
+  function restoreWindowsCycleScope() {
+    const host = qcDisplayHost();
+    if (!windowsCycle || qcLastDisplayHost === host) return;
+    qcLastDisplayHost = host;
+    const epoch = ++qcDisplayEpoch;
+    const key = qcPrefKey();
+    qcSaving = false;
+    qcSaveFailed = false;
+    const boot = window.__AGContextMeterSettings?.uiPreferences?.[key];
+    let value = boot === true;
+    if (typeof boot !== 'boolean') {
+      try { value = localStorage?.getItem(qcStorageKey()) === 'true'; } catch {}
+    }
+    setQuotaLocalShareEnabled(value, false);
+    // A host transition has its own read. Old reads and writes, including
+    // those from A after A → B → A, may not change the new choice.
+    if (typeof window.contextMeterAPI?.getSettings !== 'function') return;
+    void (async () => {
+      let result;
+      try { result = await window.contextMeterAPI.getSettings({}); } catch { return; }
+      if (state.disposed || qcDisplayEpoch !== epoch || qcDisplayHost() !== host || !result?.ok) return;
+      hydrateQuotaLocalSharePref({[key]:result.uiPreferences?.[key] === true});
+    })();
+  }
+
   async function persistWindowsCycleDisplay(value) {
+    const epoch = ++qcDisplayEpoch;
+    const host = qcDisplayHost();
     const key = qcPrefKey();
     const saved = quotaLocalShareEnabled;
     userActionSeq++;
@@ -674,13 +704,12 @@
     try {
       result = await saveSettingsPayloadBridge({uiPreferences:{[key]:value}});
     } catch {}
-    qcSaving = false;
-    if (state.disposed) return;
-    if (key !== qcPrefKey()) {
-      const current = window.__AGContextMeterSettings?.uiPreferences?.[qcPrefKey()];
-      setQuotaLocalShareEnabled(current === true,false);
+    if (state.disposed || epoch !== qcDisplayEpoch) return;
+    if (host !== qcDisplayHost()) {
+      restoreWindowsCycleScope();
       return;
     }
+    qcSaving = false;
     // A failed write must not poison this origin or the next boot snapshot.
     if (!result?.ok || result.uiPreferences?.[key] !== value) {
       qcSaveFailed = true;
@@ -698,6 +727,10 @@
   function setQuotaLocalShareEnabled(next, persist = true) {
     const val = Boolean(next);
     if (persist && windowsCycle) {
+      if (qcLastDisplayHost !== qcDisplayHost()) {
+        restoreWindowsCycleScope();
+        return quotaLocalShareEnabled;
+      }
       if (!qcSaving) void persistWindowsCycleDisplay(val);
       return quotaLocalShareEnabled;
     }

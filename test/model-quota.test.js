@@ -1369,6 +1369,8 @@ test('Windows partial cycle data never chooses an owner, replaces another form o
       send(b,19,true);
       assert.equal(current().visible,true);
     }
+    // The SSH switch now has its own explicit opt-in.
+    sandbox.localStorage.setItem('ag_ssh_quota_share_enabled_v1','true');
     sandbox.__AGContextMeterRemote={kind:'ssh',hostId:'new-window'};
     send(b,92);
     assert.equal(current().visible,false);
@@ -2030,4 +2032,49 @@ test('Windows local and SSH cycle switches wait for a matching durable preferenc
       assert.equal(view.sandbox.localStorage.getItem(storage),'true');
     } finally {view.api.dispose();}
   }
+});
+
+test('Windows switching local and SSH scopes discards stale cycle display reads and writes, including A-B-A',async()=>{
+  const requests=[],writes=[];
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  const {sandbox,api}=bootQuotaRendererFixture({platform:'Win32',bootSettings:{ok:true,uiPreferences:{quotaLocalShareEnabled:true}},
+    contextMeterAPI:{
+      getSettings:()=>new Promise(resolve=>requests.push(resolve)),
+      saveSettings:()=>new Promise(resolve=>writes.push(resolve))
+    }});
+  const enabled=()=>api.getQuotaCycleSnapshotForTest().enabled;
+  const change=hostId=>{
+    sandbox.__AGContextMeterRemote=hostId?{kind:'ssh',hostId}:null;
+    api.tickForTest();
+  };
+  try {
+    await flush();
+    assert.equal(enabled(),true);
+    change('A');
+    const initialA=requests.at(-1);
+    assert.equal(enabled(),false);
+    api.setQuotaLocalShareEnabledForTest(true);
+    initialA({ok:true,uiPreferences:{sshQuotaShareEnabled:false}});
+    await flush();
+    assert.equal(enabled(),true);
+    change(null);
+    assert.equal(enabled(),true);
+    const local=requests.at(-1);
+    change('A');
+    assert.equal(enabled(),false);
+    const restoredA=requests.at(-1);
+    writes[0]({ok:true,uiPreferences:{sshQuotaShareEnabled:true}});
+    local({ok:true,uiPreferences:{quotaLocalShareEnabled:true}});
+    await flush();
+    assert.equal(enabled(),false);
+    restoredA({ok:true,uiPreferences:{sshQuotaShareEnabled:true}});
+    await flush();
+    assert.equal(enabled(),true);
+    change('B');
+    requests.at(-1)({ok:true,uiPreferences:{sshQuotaShareEnabled:false}});
+    await flush();
+    assert.equal(enabled(),false);
+    change(null);
+    assert.equal(enabled(),true);
+  } finally {api.dispose();}
 });
