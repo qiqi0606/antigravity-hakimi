@@ -1,6 +1,6 @@
 # AC-4 独立评审记录
 
-**结论仍为未通过。** 用户已明确授权本会话的独立子代理做只读评审。十六轮均只读本地已提交源码和证据，未执行测试、编译、联网、读取凭据或修改项目。下表的修正提交由实施方登记。第十六轮截至 3ab335e，其后的改动尚待独立复核。
+**结论仍为未通过。** 用户已明确授权本会话的独立子代理做只读评审。十七轮均只读本地已提交源码和证据，未执行测试、编译、联网、读取凭据或修改项目。下表的修正提交由实施方登记。第十七轮截至 4172125，其后的改动尚待独立复核。
 
 ## 第一轮
 
@@ -190,6 +190,14 @@ d77a638 与 d2a9fd0 另增加 Windows 日志及崩溃目录隔离，以及安装
 - P0 windows/inspect-setup.ps1 48、78 直接对 SelectionPattern 调用 GetSelection，读取默认来源时将中断。2d08883 按 [Microsoft 的方法示例](https://learn.microsoft.com/en-us/dotnet/api/system.windows.automation.selectionpattern.selectionpatterninformation.getselection?view=windowsdesktop-9.0) 从 Current 获取集合。
 - 环境风险。工作流设置的 Node.js 和图形安装器从 Program Files 读取的 Node.js 可能不同。f00705e 增加实际路径、平台、架构、最低版本与 SHA-256 复核。不会在 runner 上另行安装或替换系统运行时。
 - 两项修正晚于本轮比较终点。没有声称窗口或客户端已经通过。
+
+## 第十七轮
+
+复核 3ab335e 至 4172125。2d08883 和 f00705e 已修复选择接口与安装器实际 Node.js 预检，0ab1398 拒绝无归属周期摘要绑定或覆盖其他账号表单，4172125 隔离 SSH 主机间在途请求。上面这些结论只涉及源码。
+
+- P2 src/renderer/main.js 1201–1205、2394–2405、2419–2452 清理账号时提前更新路由，可能跳过关闭旧面板及 Side Question 通知。5d14f49 改为等待正常切页处理，补上会话和首页用例。
+- P2 payload/dist/meter-main.js 2289、2292 与 src/renderer/main.js 1599–1630 之间，SSH 未就绪也被标记已同步，旧账号请求异常没触发强制补读。17f9c39 将可见窗口重试限制为两次，分别覆盖新账号登录、旧请求抛错、未就绪、切换和恢复。
+- 新增两个修正及 bce6bd9 的 Edge 会话定时刷新样例均晚于本轮评审。
 
 ## 历史记录，独立进程未能启动评审
 

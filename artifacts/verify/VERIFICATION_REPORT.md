@@ -6,7 +6,7 @@
 | AC-1 | 未通过 | feature_list.json 和 windows/PARITY.md 已索引 292 项，含逐条核对要点，默认值、交互与错误行为仍需实测。 |
 | AC-2 | 未运行 | 个人 fork 已核实，Windows GitHub CLI 未授权。没有 CI run、远端执行 SHA、退出码或产物。未在本地编译或测试。 |
 | AC-3 | 未运行 | Edge 回环页面为模拟宿主。lifecycle 计划观察托管机窗口响应、可用控件、偏好重启、同版本切换与卸载。真实登录、额度刷新、历史、SSH、跨版本升级、回滚及原安装共存未验证。 |
-| AC-4 | 未通过 | 独立子代理完成 65c3116、a52a09b、b36af8f、7e7bace、bcb27af、ffc7e6e、1608ce9、602e2fc、07f39cb、de26d82、1eb0d9d、ce2d702、9271c16、35637f2、c9142bd、3ab335e 十六轮只读评审，见 [发现与修正记录](REVIEW.md)。新提交未复核。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
+| AC-4 | 未通过 | 独立子代理完成 65c3116、a52a09b、b36af8f、7e7bace、bcb27af、ffc7e6e、1608ce9、602e2fc、07f39cb、de26d82、1eb0d9d、ce2d702、9271c16、35637f2、c9142bd、3ab335e、4172125 十七轮只读评审，见 [发现与修正记录](REVIEW.md)。新提交未复核。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
 
 远端工作流 .github/workflows/windows-parity.yml 在公开个人 fork 运行。windows/verify.ps1 保存 Windows 镜像、架构、提交、Node 与 PowerShell 版本、命令及退出码到 ci/results.md，逐套件保留 TAP 和模拟页面截图。零退出码不能替代依赖平台的用例审计，特别是原测试内直接 return 的情形。
 
@@ -52,7 +52,7 @@
 | 3513725 | windows-state、windows-switch、windows-publication | 三版本恢复与启动后中断重试 |
 | 5f70c90、4822281 | windows-evidence、windows-ci、windows-source | 两次启动与原始动作、完整套件、逐个用例 |
 | 5aefc5f、5ff5365 | windows-deploy、windows-publication | 后台进程、占用保护、部分删除与未知内容保留 |
-| 1a6b736、d9ce411 | windows-fork、windows-evidence、windows-source、render-smoke | 三个缩放下六张模拟图和控件命中，另需真实会话分支证据 |
+| 1a6b736、d9ce411 | windows-fork、windows-evidence、windows-source、render-smoke | 三个缩放下普通页及分支菜单的六张模拟图和控件命中，另需真实会话分支证据 |
 | 678d5e9、014c86a、da27ed4 | windows-state、windows-publication | 双日志与损坏目标、可逆移除互斥、回收写入失败 |
 | 123b0b1 | windows-sender、windows-tabs | 取消导航后隐藏标签恢复、旧任务失效与主框架变化 |
 | 1efd0b4 | windows-history、quota-cycle | 镜像记录去重，只读桌面来源、历史账号归属与周期汇总 |
@@ -86,6 +86,8 @@
 | 0f73375、6df533d | windows-evidence、lifecycle | 在线、诊断、缓存、回滚、卸载的进程协议及两次受管启动 |
 | 35637f2、928ebf5 | windows-source、native-setup | WPF 窗口、四种来源、忙碌保护、截图、程序及配置摘要与交付字节 |
 | 861590a、c92097e、3ab335e、2d08883、f00705e | windows-evidence、windows-source、lifecycle | 正式安装器通过缓存来源启动客户端。核对安装器摘要、机器默认运行时、安装回执、客户端响应、快捷方式和正常退出后清理 |
+| 0ab1398、4172125、5d14f49、17f9c39 | model-quota、quota-cycle、windows-sender | 周期校准表单归属，登录、切页及 SSH 乱序返回，失败时可见页面的有限重试 |
+| bce6bd9 | windows-evidence、render-smoke | 另加三张模拟会话图，核对页面四次轮询的上下文、速率、缓存、额度及历史，必须观察网络故障及恢复 |
 
 install-click.json 计划独立记录从图形界面调用缓存安装到卸载的结果，不能代替首次在线安装、实际鼠标键盘、跨版更新或登录后的数据验证。以上入口均未在远端执行。不得把提交、候选入口或文本审查视为成功的测试结果。
 
