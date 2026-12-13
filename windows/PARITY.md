@@ -1,6 +1,6 @@
 # Windows 对照表
 
-292 项。提交标识实现位置，未运行的命令和未核对的行为不计通过。逐项依赖、受阻原因和待执行命令见 [清单](../feature_list.json)。同一套件的通过不能自动证明各项功能。
+293 项。提交标识实现位置，未运行的命令和未核对的行为不计通过。逐项依赖、受阻原因和待执行命令见 [清单](../feature_list.json)。同一套件的通过不能自动证明各项功能。
 
 | ID | 行为 | 基线 | Windows 入口 | 核对要点 | 状态 | 证据 |
 |---|---|---|---|---|---|---|
@@ -81,6 +81,7 @@
 |UI-2|英文切换|src/renderer/settings-panel.js|src/renderer/settings-panel.js + src/renderer/i18n.js + src/renderer/model-switcher.js + src/renderer/model-quota.js + src/renderer/main.js|切换英文恢复宿主文案，重启保持，面板语言独立核对|in_progress|源码 6038671，未运行验收 / 29e936e 输入法和 AltGr 不抢键，保留 Alt+F4，Ctrl+Tab 只响应一次，并提供三语提示。待远端验证 / c9341c9 账号局部刷新保留日统计，移除失效计划及配额池，语言和来源切换不重新绑定。待远端验证 / 49143448967 以 a78a2b5 完成 Windows Edge 合成数据 6 组各 19 步。长中文标题、语言、焦点、Ctrl+Tab、拖动预览、单次提交、重置及只读账户面板均有记录。无真实 SSH 或身份操作。|
 |UI-3|单波浪线 Markdown|payload/dist/modular-installer.js|payload/dist/modular-installer.js|单波浪线不触发删除线，双波浪线正常，仅限可信主框架的本地 Markdown 显示|in_progress|源码 6038671，未运行验收|
 |UI-4|主题|src/renderer/colors.js|src/renderer/colors.js|亮色、暗色与跟随模式在切换后同步顶栏、额度及浮层|in_progress|源码 6038671，未运行验收 / eab7ded 与 5aebbf3 经 49142327084 生成，31c657c 同步。跨端口恢复、分色块保存、拖动合并、失败提示待实机验证。|
+|UI-6|记住上下文面板分页|src/renderer/main.js · ag_ctx_active_tab|src/renderer/main.js + payload/dist/windows-preferences.js|初始显示当前会话。手动选择后跨启动来源保留，新操作优先于过时的宿主回包。|pending|上游以 localStorage 记录当前会话、速度对比或配置|
 |UI-5|顶层弹窗|src/renderer/topbar-layout.js|src/renderer/topbar-layout.js + src/renderer/template.html + windows/inspect-window.ps1 + windows/fixture.js + windows/evidence.js + src/renderer/model-quota.js + windows/layout-evidence.js + windows/render-smoke.js|弹层位于宿主层级之上，外部点击、Esc、切换面板后清理和恢复焦点|in_progress|源码 6038671，未运行验收 / d18d5e0 模拟紧凑、最小与仅圆环布局，真实探针只通过可见按钮进入面板并观察热力图入口。待远端验证 / 5f18f29 Edge 录入框边界、冲突、取消、清空、输入法与退出交互。待远端验证 / 13931bb 托管 Edge 本机占比与校准 16 项观察，虚构数据及页内复制。待远端验证 / 49135504459 真实未登录的 2.40.0 可展开和收起上下文及 Token 面板，热力图在两次启动都可见。未证明登录后的统计资料或账号数据。 / 49141282874 的 54 组离线画面中 30 组完全匹配，12 组仅见标题区域差异，余 12 组待确认。cf0646d 修正 150% 边框，fd65729 增加实际填充宽度与等文案复核。|
 |RUN-1|代码块运行|payload/dist/meter-shell-runner.js + src/renderer/code-block-runner.js|payload/dist/meter-shell-runner.js + payload/dist/windows-shell.js + payload/dist/windows-sender.js + payload/dist/meter-main.js|只在本地 Shell 代码块显示运行，单击执行所选代码，排除编辑器、非 Shell 和终端卡片|in_progress|源码 f577a62，未运行验收 / 86a1b73 源码和用例，待远端验证 / 65c3116 源码和用例，待远端验证 / e34499f 跨文档任务撤销和数据发送边界，待远端验证|
 |RUN-2|实时输出|payload/dist/meter-shell-runner.js + src/renderer/code-block-runner.js|payload/dist/meter-shell-runner.js + payload/dist/windows-sender.js + payload/dist/meter-main.js|抽屉显示 stdout、stderr、生效目录、耗时和退出码，支持折叠、重跑与复制|in_progress|源码 f577a62，未运行验收 / 86a1b73 源码和用例，待远端验证 / e34499f 跨文档任务撤销和数据发送边界，待远端验证|
