@@ -5,8 +5,8 @@
 |---|---|---|
 | AC-1 | 未通过 | feature_list.json 和 windows/PARITY.md 已索引 292 项，含逐条核对要点，默认值、交互与错误行为仍需实测。 |
 | AC-2 | 未通过 | 已在个人公开 fork 的 Windows Actions 运行。失败、未运行和跳过均无通过记录。未在本地编译或测试。 |
-| AC-3 | 未通过 | 真实 2.40.0 客户端已启动，顶栏计量和 Token 按钮可见。已观察在线及缓存安装、正常退出、同版回滚和卸载。第三、四轮均发现默认目录写入，未观察到额度卡和登录数据。 |
-| AC-4 | 未通过 | 前二十六轮独立评审截至 2cf312d。见 [发现与修正记录](REVIEW.md)。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
+| AC-3 | 未通过 | 已实测 2.40.0 两次启动、正常退出、在线与缓存安装、同版和跨版回滚、卸载。第六及第七轮均未发现默认目录写入。图形安装流程、登录后额度与交互仍未完全验证。 |
+| AC-4 | 未通过 | 前二十七轮独立评审截至 a9728ca。见 [发现与修正记录](REVIEW.md)。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
 
 ## 当前证据
 
@@ -36,6 +36,15 @@
 [第五轮 49132270765](https://github.com/qiqi0606/antigravity-hakimi/actions/runs/49132270765/attempts/1) 使用 133d3c32e79ad8247a1d75ddb93f3380a52aa62f。[命令与窗口](runs/49132270765-1.json) 记录 419 例通过、1 例失败、1 例取消。windows-history 遇到时间戳和长度均未变化的历史文件更正，windows-shortcut 超时，lifecycle 和 upgrade 的默认目录观察失败。真实窗口可见 Google 登录入口，未执行登录。5fc4064 调整历史缓存失效。
 
 [第七轮分段记录](https://github.com/qiqi0606/antigravity-hakimi/actions/runs/49134597421/artifacts/16684627720) 对应 2cf312d7eb7759d0bf5ed67dbe423e63c138ae7c。106 条前置命令均退出 0。423 个适用用例通过，0 失败、取消、跳过和待办，原先排除项不计入。Unicode 快捷方式用例耗时 1780 毫秒，WPF 18 个检查及 Edge 三组场景各三档缩放均通过。分段记录没有客户端与跨版结论。
+
+### 隔离和真实跨版本回滚
+
+[第六轮 49133554099](https://github.com/qiqi0606/antigravity-hakimi/actions/runs/49133554099/attempts/1) 对应 11543b7e61b52218ac5926d38f8e8984c3d3a27e，106 条命令成功，windows-shortcut 和 lifecycle 退出 1。[完整命令和窗口记录](runs/49133554099-1.json) 含 422 个通过用例和 1 个取消用例。
+
+[第七轮 49134597421](https://github.com/qiqi0606/antigravity-hakimi/actions/runs/49134597421/attempts/1) 对应 2cf312d7eb7759d0bf5ed67dbe423e63c138ae7c，107 条命令成功，lifecycle 退出 1。[完整命令和窗口记录](runs/49134597421-1.json) 包含 423 个通过用例。窗口观察程序退出 1，未得到安装点击的有效记录。登录前两次看到计量器和 Token 按钮，均未打开面板。未观察到额度卡。
+
+- 两轮均在全新的 Windows Server 2022 托管机验证 Google 签名和两个来源摘要。node windows/upgrade-journey.js 退出 0，2.39.0 首次安装、冷升级至 2.40.0、回滚至 2.39.0 均有响应窗口且正常退出。卸载后不留受管版本，保留合成资料。四个节点均复核两个来源原样保留。
+- 两次真实 2.40.0 启动、卸载前后及外层 runner 的常用客户端目录检查均符合预期。第七轮诊断 16 项正常、3 项警告。空环境不能证明已有官方安装、账号和历史会话完全不受影响。未登录、未发起模型请求、未验证真实额度刷新。
 
 ### Edge 离线界面观察
 
@@ -120,13 +129,13 @@
 | 4a0cd91、bba6a5d | windows-feed、upgrade | 两个固定官方来源、切换助手、窗口响应、回滚和卸载。只取得公开元数据 |
 | 8103017、fa5a535 | windows-update、windows-evidence、windows-ci、upgrade | 文件占用时拒绝旧指针，核对原目录、额外版本、回执、资料标记及原始日志 |
 | 9f10652 | windows-state、windows-setup | 首装和重装明确空槽及激活操作校验，已独立静态复核 |
-| 51072b1 | windows-ci | 单次生成和提前上传，校验同一运行、同一尝试、日志和渲染器摘要。未执行 |
+| 51072b1 | windows-ci | 第七轮 windows-ci 9 例通过，另见真实流程的分段与完整记录 |
 | 8fe1e46、06a97b7 | power-save-and-compact-settings | 模拟 Electron 句柄丢失、查询失败、释放失败及界面读数。无设备休眠证据 |
-| 43a57c5 | network-settings | 子进程模拟受管代理重启、混合大小写还原、未知会话拒绝。尚未执行 |
+| 43a57c5 | network-settings | 第七轮 network-settings 13 例通过，含受管代理、环境还原及会话拒绝。真实代理线路未测 |
 
-cross-version.json 和 upgrade-profile.json 计划记录三个未登录窗口、两个版本和隔离目录的变化，仍无远端实测。详见[跨版本验收](../../windows/README.md#跨版本验收)。
+cross-version.json 和 upgrade-profile.json 已在第六和第七轮记录三个未登录窗口、两个版本和隔离目录的变化。详见[跨版本验收](../../windows/README.md#跨版本验收)。
 
-install-click.json 计划独立记录从图形界面调用缓存安装到卸载的结果，不能代替首次在线安装、实际鼠标键盘、跨版更新或登录后的数据验证。以上入口均未在远端执行。不得把提交、候选入口或文本审查视为成功的测试结果。
+install-click.json 单独记录图形界面调用缓存安装到卸载的结果。第六和第七轮未取得安装器交互的有效记录。不得把提交、候选入口或文本审查视为成功的测试结果。
 
 ## 明确缺口
 - README 第 34 行声明输入与输出速率。payload/dist/meter-core.js 第 505 至 524 行的计算没有独立输入耗时，先保留 METER-7 阻塞，待实机核对。
@@ -135,4 +144,4 @@ install-click.json 计划独立记录从图形界面调用缓存安装到卸载�
 - SSH-7 未实现。[官方 SSH 条件](https://antigravity.google/docs/ssh/) 仅列 Linux x64 和 arm64 远端，没有找到获准的已有 Mac 桌面附着接口。阶段性本地接入不代表已连接。
 - 账号冷切换依赖 macOS Keychain，Windows 未取得可用官方接口，禁止搬运登录凭据。未复用官方 Electron 配置目录。
 - 桌面图标仅覆盖窗口和快捷方式，未改写签名 EXE。分组窗口与 macOS 原生标签不同。路径默认打开仅允许部分文件类型。卸载保留版本目录及用户数据。可另行移除未修改的非活动版本。
-- 上游中文、主题、计量、统计、代理、远端聚合等通过打包器复用，待确认真实 Windows ASAR 结构、签名策略、运行布局和接口。仅有源代码不能证明可用。
+- 受管客户端的 ASAR、原始程序签名和未登录窗口已有实测。中文、主题、统计、代理、远端聚合与登录后交互仍需进一步验证。
