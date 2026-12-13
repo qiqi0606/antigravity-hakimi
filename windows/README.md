@@ -48,6 +48,10 @@
 
 本场景由更新助手发起，不验证应用内点击、账号、注册安装共存或真实会话。尚未执行。
 
+## 首次生成渲染器
+
+同一 Windows 作业只构建一次渲染器。如果生成文件与提交不同，Actions 先上传 `windows-renderer-<提交>-<尝试次数>`，含 meter-renderer.js、renderer.txt 和仅有第一条命令的 commands.json。参见 [GitHub 的制品说明](https://github.blog/news-insights/product-news/get-started-with-v4-of-github-actions-artifacts/)。取用前核对作业、提交、分支、生成命令退出码及文件 SHA-256。该制品不包含可安装程序，不代表回归已完成。续跑会核对同次作业记录和工具清单。只有后续提交包含对应生成物并完整通过验收，才有资格组装工具包。
+
 ## 远端证据
 
 三个缩放比例的会话页各有一份 fixture-session-倍率.json 和同名 PNG。页面在加载渲染器前注入纯离线的测试接口，让真实页面定时器轮询四次。timeline 依次记录上下文百分比、输出 tok/s、缓存命中千分比、周和五小时已用百分比、累计千 Token。模拟网络故障时前三列为空，后面三项保留前值。恢复后重新显示速率和缓存。这里只验证模拟接口下的页面行为，没有调用真实服务。
@@ -55,6 +59,12 @@
 托管机的安装窗口验收分两次进行。第一次只读检查界面和默认值，并生成 setup-window.png。第二次使用同一摘要的正式安装器，复用前一步已验证的官方缓存，在卸载原测试版本后通过 UI Automation 选择离线缓存，确认默认自动启动、调用安装按钮，并观察版本变化和客户端响应。随后核对受管快捷方式，正常关闭测试客户端并卸载，保留资料与原缓存。install-click.json 记录这些操作与退出码，程序文件和账号页面不上传。窗口使用的系统 Node.js 单独检查，不从工作流所选的 Node.js 版本推断。
 
 工具与证据分开上传。setup.json 记录编译及窗口检查退出码、程序和配置文件的 SHA-256。setup-checks.txt、setup-window.png 来自中文路径下的 WPF 安装窗口，无真实账户或安装操作。lifecycle.json 的 setup 字段另行记录真实安装后台的五次调用。commands.json 记录环境、命令、耗时、退出码、TAP 和不适用项。feature-evidence.json 只索引相关命令。fixture-*.png 与同名 JSON 来自三个缩放比例的 Edge 模拟页面。每个倍率各记录普通页、展开的分支菜单及会话页，复核原图摘要和按钮命中。窄屏检查通过实际可见的“更多统计指标”入口打开 Token 面板，只有圆环时单独记录。生成来源记录前再次核对每份命令日志、PowerShell 解析结果、生命周期和九张截图。模拟程序点击不能证明真实鼠标、键盘或会话服务可用。lifecycle.json 使用独立桌面客户端，检查窗口响应、正常关闭和重新打开、复用缓存、同版本重装、回滚和卸载。Windows UI Automation 仅按已知控件名查找并调用当前测试进程的面板与额度按钮，不拍摄登录界面。首次额度开关不可用时，第二次仍独立检查 Token 面板，额度和偏好不得计通过。runner-profile.json 只记录隔离环境以外的默认位置是否保持为空，lifecycle.json 另存五个阶段的目录观察。未观测到的交互、授权数据、跨版本和真实官方安装共存均需单独验收。CI 排除项仅按已审计的完整用例名匹配，单独记录原因。要求套件中的其余名称与 TAP 逐条相符，不能用通过总数抵消漏跑或重名。
+
+## 休眠和本机代理
+
+Windows 依照 [Electron 电源请求状态](https://www.electronjs.org/docs/latest/api/power-save-blocker) 区分保持唤醒的偏好与当前生效模式。[恢复或解锁](https://www.electronjs.org/docs/latest/api/power-monitor)时仅恢复仍被请求且已经丢失的句柄。任务结束后不会因唤醒重新开始。开关默认允许显示器熄屏。
+
+Windows 的[进程环境变量不区分大小写](https://nodejs.org/api/process.html#processenv)。显式重启后还原代理时，每个变量只恢复一次。仅本机默认会话可配置代理，未知分区和 SSH 会话保持原状态。两项均待远端运行。
 
 ## 窗口和账号
 

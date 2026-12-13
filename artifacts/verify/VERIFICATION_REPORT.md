@@ -6,7 +6,7 @@
 | AC-1 | 未通过 | feature_list.json 和 windows/PARITY.md 已索引 292 项，含逐条核对要点，默认值、交互与错误行为仍需实测。 |
 | AC-2 | 未运行 | 个人 fork 已核实，Windows GitHub CLI 未授权。没有 CI run、远端执行 SHA、退出码或产物。未在本地编译或测试。 |
 | AC-3 | 未运行 | Edge 回环页面为模拟宿主。lifecycle 计划观察托管机窗口响应、可用控件、偏好重启、同版本切换与卸载。独立的 upgrade 任务计划执行 2.39.0 → 2.40.0 → 2.39.0。真实登录、额度刷新、历史、SSH、跨版本升级、回滚及原安装共存未验证。 |
-| AC-4 | 未通过 | 独立子代理完成 65c3116、a52a09b、b36af8f、7e7bace、bcb27af、ffc7e6e、1608ce9、602e2fc、07f39cb、de26d82、1eb0d9d、ce2d702、9271c16、35637f2、c9142bd、3ab335e、4172125、17f9c39、bba6a5d、fa5a535 二十轮只读评审，见 [发现与修正记录](REVIEW.md)。已补查 9f10652 对首装的修正。尚无运行证据。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
+| AC-4 | 未通过 | 独立子代理完成 65c3116、a52a09b、b36af8f、7e7bace、bcb27af、ffc7e6e、1608ce9、602e2fc、07f39cb、de26d82、1eb0d9d、ce2d702、9271c16、35637f2、c9142bd、3ab335e、4172125、17f9c39、bba6a5d、fa5a535、43a57c5 二十一轮只读评审，见 [发现与修正记录](REVIEW.md)。已补查 9f10652 对首装的修正。06a97b7 尚未独立复查。尚无运行证据。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
 
 远端工作流 .github/workflows/windows-parity.yml 在公开个人 fork 运行。windows/verify.ps1 保存 Windows 镜像、架构、提交、Node 与 PowerShell 版本、命令及退出码到 ci/results.md，逐套件保留 TAP 和模拟页面截图。零退出码不能替代依赖平台的用例审计，特别是原测试内直接 return 的情形。
 
@@ -92,6 +92,9 @@
 | 4a0cd91、bba6a5d | windows-feed、upgrade | 两个固定官方来源、切换助手、窗口响应、回滚和卸载。只取得公开元数据 |
 | 8103017、fa5a535 | windows-update、windows-evidence、windows-ci、upgrade | 文件占用时拒绝旧指针，核对原目录、额外版本、回执、资料标记及原始日志 |
 | 9f10652 | windows-state、windows-setup | 首装和重装明确空槽及激活操作校验，已独立静态复核 |
+| 51072b1 | windows-ci | 单次生成和提前上传，校验同一运行、同一尝试、日志和渲染器摘要。未执行 |
+| 8fe1e46、06a97b7 | power-save-and-compact-settings | 模拟 Electron 句柄丢失、查询失败、释放失败及界面读数。无设备休眠证据 |
+| 43a57c5 | network-settings | 子进程模拟受管代理重启、混合大小写还原、未知会话拒绝。尚未执行 |
 
 cross-version.json 和 upgrade-profile.json 计划记录三个未登录窗口、两个版本和隔离目录的变化，仍无远端实测。详见[跨版本验收](../../windows/README.md#跨版本验收)。
 
