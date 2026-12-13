@@ -27,14 +27,16 @@ function powershell(env,script,extra,timeout=20000) {
     });
 }
 
-function readInteraction(result) {
-  try {
-    const raw=JSON.parse(result.stdout);
-    if (Object.keys(raw).length!==uiChecks.length || !uiChecks.every(k=>typeof raw[k]==='boolean')) return null;
-    // Do not transport unrecognized UI text or exception information.
-    return Object.fromEntries(uiChecks.map(k=>[k,raw[k]]));
-  } catch {return null;}
+function parseInteraction(result) {
+  if (typeof result?.stdout!=='string' || !result.stdout.trim()) return {issue:'empty'};
+  let raw;
+  try { raw=JSON.parse(result.stdout); } catch { return {issue:'invalid_json'}; }
+  if (!raw || typeof raw!=='object' || Array.isArray(raw) || Object.keys(raw).length!==uiChecks.length ||
+      !uiChecks.every(k=>typeof raw[k]==='boolean')) return {issue:'invalid_fields'};
+  // Only the fixed boolean fields and fixed diagnostic names may be recorded.
+  return {ui:Object.fromEntries(uiChecks.map(k=>[k,raw[k]]))};
 }
+function readInteraction(result) {return parseInteraction(result).ui||null;}
 
 // setup-node selects the runner's PATH. The shipped Windows GUI uses
 // Program Files, which can be a different installation and version.
@@ -72,7 +74,9 @@ async function useSetup(dir,env,row,save) {
     row.observerExit=command.status;
     const line=/^HK_SETUP_AT=([1-9][0-9]{0,3})$/m.exec(command.stderr||'');
     if (line) row.observerLine=Number(line[1]);
-    row.ui=readInteraction(command);
+    const snapshot=parseInteraction(command);
+    row.ui=snapshot.ui||null;
+    if (snapshot.issue) row.observerIssue=snapshot.issue;
     save();
     if (row.ui?.setupClosed) {
       let timer;
@@ -215,4 +219,4 @@ async function exerciseSetup({clean,original,report,save}) {
     throw Error('Native installation journey incomplete');
   }
 }
-module.exports={exerciseSetup,readInteraction,machineNode,inspectClient};
+module.exports={exerciseSetup,readInteraction,parseInteraction,machineNode,inspectClient};

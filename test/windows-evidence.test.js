@@ -236,6 +236,10 @@ test('a real setup click binds all controls, the observed app and the exact pack
     assert.equal(readInteraction({stdout:JSON.stringify(invalid)}),null);
   }
   assert.equal(readInteraction({stdout:'incomplete'}),null);
+  const {parseInteraction}=require('../windows/setup-journey');
+  assert.deepEqual(parseInteraction({stdout:''}),{issue:'empty'});
+  assert.deepEqual(parseInteraction({stdout:'extra '+JSON.stringify(ui)}),{issue:'invalid_json'});
+  assert.deepEqual(parseInteraction({stdout:JSON.stringify({...ui,other:'private'})}),{issue:'invalid_fields'});
   for (const key of [...uiChecks,...clientChecks]) {
     const desktop=fresh();
     const part=uiChecks.includes(key)?desktop.installClick.ui:desktop.installClick;
