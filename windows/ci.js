@@ -87,6 +87,9 @@ function snapshot() {
       lines.push('| '+key+' | '+(seen?'observed':'unverified')+' |');
     }
     for (const [index,sample] of (report.desktop.windows || []).entries()) {
+      if (sample.interaction?.googleContinueVisible || sample.interaction?.signInVisible) {
+        lines.push('','Window '+(index+1)+' · sign-in control visible. No sign-in attempted. This does not satisfy any meter, quota or account gate.');
+      }
       const absent=sample.missingControls?.join(', ') || (sample.interaction?.available ? 'none observed missing' : 'probe unavailable');
       lines.push('','Launch '+(index+1)+' · '+sample.mode+' · missing controls · '+absent);
     }

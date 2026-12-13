@@ -42,6 +42,9 @@ $usedLabels = @('显示已用额度', '顯示已用額度', 'Show quota used')
 $remaining = Find-HakimiVisibleControl $remainingLabels
 $used = Find-HakimiVisibleControl $usedLabels
 $evidence = [ordered]@{
+    # Fixed labels only. Never invoke an identity control or inspect form values.
+    googleContinueVisible = $null -ne (Find-HakimiVisibleControl @('Continue with Google','通过 Google 继续','透過 Google 繼續'))
+    signInVisible = $null -ne (Find-HakimiVisibleControl @('Log in','Sign In','Sign in','登录','登入') $true)
     meter = $null -ne $meter
     tokens = $null -ne $tokens
     tokenDirect = $null -ne $tokens
