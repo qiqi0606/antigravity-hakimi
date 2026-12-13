@@ -50,6 +50,10 @@ function fixture(t) {
     desktop:require('./helpers/windows-observations').desktopFixture(source)};
   const env={GITHUB_SHA:source,GITHUB_REF_NAME:branch,GITHUB_REPOSITORY:repo,HK_PUBLIC:'true',
     GITHUB_RUN_ID:'42',GITHUB_RUN_ATTEMPT:'1',GITHUB_EVENT_NAME:'push',RUNNER_ENVIRONMENT:'github-hosted'};
+  // A test-only positive control. No login or service call is made.
+  report.desktop.authenticated=true;
+  report.desktop.interactions.liveQuotaRefresh=true;
+  for (const w of report.desktop.windows) Object.assign(w.interaction,{googleContinueVisible:false,signInVisible:false});
   const proof=buildRecord(profile,report,env);
   const request=({corrupt,missing=false}={})=>async(url,options)=>{
     assert.equal(options.maxRedirects,0);
@@ -84,6 +88,11 @@ test('only a confirmed Windows push with current renderer and real desktop inter
     {commands:[{status:'ok',exit:0}]},{commands:report.commands.slice(1)},{missingSuites:['windows-deploy']},
     {run:'another-job'},{powershellSyntax:[]},{runnerDefaults:[]},{excluded:[]},{rendererBuilt:false},
     {desktop:{...report.desktop,lifecycleComplete:false}},
+    {desktop:{...report.desktop,authenticated:false}},
+    {desktop:{...report.desktop,authenticated:undefined}},
+    {desktop:{...report.desktop,interactions:{...report.desktop.interactions,liveQuotaRefresh:false}}},
+    {desktop:{...report.desktop,windows:report.desktop.windows.map((w,i)=>i?w:
+      {...w,interaction:{...w.interaction,googleContinueVisible:true}})}},
     {upgrade:null},{upgradeDefaults:[]},{upgrade:{...report.upgrade,rollbackVerified:false}},
     {desktop:{...report.desktop,installClick:null}},
     {nativeSetup:{...report.nativeSetup,manifest:'9'.repeat(64)}},
@@ -98,7 +107,7 @@ test('the active packer must match every packaging input used in the approved bu
   const {proof}=fixture(t);
   assert.equal(selectFiles(proof,revision,branch).length,files.length);
   for(const bad of [{branch:'main'},{source:revision},{files:proof.files.slice(1)},{repository:'other/repo'},
-    {desktopControls:false},{rendererCurrent:false},{event:'pull_request'},{attempt:0}]) {
+    {desktopControls:false},{accountRefresh:false},{accountRefresh:undefined},{rendererCurrent:false},{event:'pull_request'},{attempt:0}]) {
     assert.throws(()=>selectFiles({...proof,...bad},revision,branch));
   }
   for(const name of packingInputs) {

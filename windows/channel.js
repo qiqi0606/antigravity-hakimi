@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {repo}=require('./source');
 const {files,identify,verifyManifest}=require('./toolset');
-const {desktopGate}=require('./evidence');
+const {desktopGate,signedInEvidence}=require('./evidence');
 const {verificationPlan,commandGate,rawEvidence}=require('./qualification');
 
 function buildRecord(base,report,env) {
@@ -14,13 +14,14 @@ function buildRecord(base,report,env) {
       env.GITHUB_EVENT_NAME!=='push' || !Number.isSafeInteger(run) || run<1 || !Number.isSafeInteger(attempt) ||
       attempt<1 || report?.ok!==true || report.commit!==revision || report.ref!==branch ||
       report.rendererCurrent!==true || report.desktop?.lifecycleComplete!==true || !desktopGate(report.desktop).observed ||
+      !signedInEvidence(report.desktop) ||
       report.desktop.revision!==revision || report.run!=='https://github.com/'+repo+'/actions/runs/'+run+'/attempts/'+attempt ||
       !commandGate(verificationPlan(base),report).complete) throw Error('Missing Windows verification evidence');
   const tools=verifyManifest(base);
   if (tools.revision!==revision || tools.branch!==branch ||
       tools.sha256['payload/dist/meter-renderer.js']!==report.rendererSha256) throw Error('Build identity changed');
   return {schema:1,repository:repo,branch,source:revision,workflow:'windows-parity.yml',runner:'windows-2022',
-    run,attempt,event:'push',desktopControls:true,rendererCurrent:true,
+    run,attempt,event:'push',desktopControls:true,accountRefresh:true,rendererCurrent:true,
     files:files.map(name=>({path:name,size:fs.statSync(path.join(base,name)).size,sha256:tools.sha256[name]}))};
 }
 if (require.main===module) {

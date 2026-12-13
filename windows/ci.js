@@ -10,7 +10,7 @@ const {tapResult} = require('./ci-policy');
 const {verificationPlan,commandGate,rawEvidence}=require('./qualification');
 const {readLayout,layoutGate,captures}=require('./layout-evidence');
 const {observeDefaults,allAbsent,observedAt,runnerChecks}=require('./profile-observation');
-const {tapCases,caseCoverage,featureEvidence,desktopGate}=require('./evidence');
+const {tapCases,caseCoverage,featureEvidence,desktopGate,signedInEvidence}=require('./evidence');
 const env=process.env;
 if (process.platform!=='win32' || process.arch!=='x64' || env.GITHUB_ACTIONS!=='true' ||
     env.HK_PUBLIC!=='true' || env.RUNNER_ENVIRONMENT!=='github-hosted' ||
@@ -95,7 +95,7 @@ function snapshot() {
       const absent=sample.missingControls?.join(', ') || (sample.interaction?.available ? 'none observed missing' : 'probe unavailable');
       lines.push('','Launch '+(index+1)+' · '+sample.mode+' · missing controls · '+absent);
     }
-    lines.push('','No live sign-in, cross-version upgrade or coexistence assurance. See lifecycle.json.');
+    lines.push('','Interactive account checks and installed coexistence require separate evidence. The signed upgrade record is in cross-version.json.');
   }
   lines.push('','## Outside the applicable Windows suites','','Unexecuted entries have no pass credit. See commands.json for exact arguments, timings and source lines.','');
   for (const e of report.excluded) lines.push('- '+e.file+' L'+e.line+' · '+e.name+' · '+e.reason);
@@ -240,7 +240,7 @@ report.rendererGate=desktopGate(report.desktop);
 report.commandGate=commandGate(plan,report);
 report.rawEvidence=rawEvidence(plan,report,output);
 report.ok=report.rawEvidence.complete && report.rendererGate.observed && report.desktop?.lifecycleComplete===true &&
-  report.desktop.revision===report.commit && report.commandGate.complete;
+  report.desktop.revision===report.commit && signedInEvidence(report.desktop) && report.commandGate.complete;
 const index=featureEvidence(features,report.commands);
 write('feature-evidence.json',index);
 snapshot();

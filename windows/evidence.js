@@ -53,6 +53,14 @@ function tokenAccess(sample) {
 function relaunchMode(first) {
   return first?.available === true && first.toggled === true ? 'restore' : 'tokens';
 }
+// A visible quota widget can contain cached data while signed out. The
+// unauthenticated public job has no means of proving this prerequisite.
+function signedInEvidence(report) {
+  return report?.authenticated===true && report.interactions?.liveQuotaRefresh===true &&
+    Array.isArray(report.windows) && report.windows.length===2 &&
+    report.windows.every(row=>row?.interaction?.googleContinueVisible===false &&
+      row.interaction.signInVisible===false && row.interaction.quota===true);
+}
 function desktopGate(report) {
   const windows=report?.windows;
   const first=windows?.[0]?.interaction || {},second=windows?.[1]?.interaction || {};
@@ -98,4 +106,4 @@ function desktopGate(report) {
         .every(k=>deploy[k]===true)) missing.push('deployment');
   return {observed:missing.length===0,missing};
 }
-module.exports={tapCases,caseCoverage,featureEvidence,desktopGate,desktopEnvironment,tokenAccess,relaunchMode};
+module.exports={tapCases,caseCoverage,featureEvidence,desktopGate,signedInEvidence,desktopEnvironment,tokenAccess,relaunchMode};

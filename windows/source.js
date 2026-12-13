@@ -37,7 +37,7 @@ function selectFiles(proof,revision,branch,base=path.resolve(__dirname,'..')) {
   if (!proof || proof.schema!==1 || proof.repository!==repo || proof.branch!==branch ||
       proof.workflow!=='windows-parity.yml' || proof.runner!=='windows-2022' || proof.event!=='push' ||
       !Number.isSafeInteger(proof.run) || proof.run<1 || !Number.isSafeInteger(proof.attempt) || proof.attempt<1 ||
-      proof.desktopControls!==true || proof.rendererCurrent!==true || proof.source===revision ||
+      proof.desktopControls!==true || proof.accountRefresh!==true || proof.rendererCurrent!==true || proof.source===revision ||
       !Array.isArray(proof.files) || proof.files.length!==files.length) throw Error('无效的 Windows 构建记录');
   identify(proof.source,branch);
   const rows=[];

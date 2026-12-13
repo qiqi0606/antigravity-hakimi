@@ -45,6 +45,7 @@ if (require.main===module) {
   const report=JSON.parse(fs.readFileSync(path.join(base,'artifacts/verify/ci/commands.json'),'utf8'));
   if (report.ok!==true || report.commit!==env.GITHUB_SHA || report.ref!==env.GITHUB_REF_NAME ||
       report.rendererCurrent!==true) throw Error('Incomplete Windows verification');
+  require('./channel').buildRecord(base,report,env);
   const target=path.join(base,'artifacts/windows-build-tools');
   const record=readNative(path.join(base,'artifacts/verify/ci'));
   if (!require('node:util').isDeepStrictEqual(record,report.nativeSetup)) throw Error('Installer evidence changed');
