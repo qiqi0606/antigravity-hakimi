@@ -10,13 +10,14 @@
 
 ## 原版与 Windows 画面对照
 
-对照在个人 fork 免费 Windows 托管机上的全新 Edge 用户目录进行。两个页面各自加载原版或 Windows 的渲染脚本、计量器逻辑和本地化文件。输入为公开的固定模拟值，窗口内容区 1440 × 960 CSS 像素，浅色与深色各覆盖 100%、150%、200%。对比原始 PNG 全图，同时检查组件矩形、16 项样式、百分比与实际进度条宽度。这些截图没有连接个人账号，也不是 macOS 实录。
+对照在个人 fork 免费 Windows 托管机上的独立浏览器目录进行。旧版使用 Edge 的单次截图。49147145567 使用与 Playwright 固定版本匹配的 Chromium 160.0.8195.19 连续截图。两个页面各自加载原版或 Windows 的渲染脚本、计量器逻辑和本地化文件。输入为公开的固定模拟值，窗口内容区 1440 × 960 CSS 像素，浅色与深色各覆盖 100%、150%、200%。对比原始 PNG 全图，同时检查组件矩形、16 项样式、百分比与实际进度条宽度。这些截图没有连接个人账号，也不是 macOS 实录。
 
 | 运行 | 完全匹配 | 另列的 CLI 文字差异 | 未通过 |
 |---|---|---|---|
 | [49141282874](previews/49141282874/comparison.md) | 30 / 54 | 12，仅根据范围分类 | 12，其中 150% 快捷键弹出层宽差 0.67 CSS 像素 |
 | [49142450796](previews/49142450796/comparison.md) | 38 / 54 | 12，另用相同标题复现全部 12 组整图零差异 | 4，均已保留原图和像素数 |
 | [49144046502](previews/49144046502/comparison.md) | 36 / 54 | 12，同文案复测一致 | 6，首次不同 1 至 50 像素。复拍结果另列，不覆盖第一次 |
+| [49147145567](previews/49147145567/comparison.md) | 42 / 54 | 12，全部同文案对照也连续匹配 | 0，原始标题差异没有算成完全一致 |
 
 | 49142450796 的画面 | 上游 | Windows | 测量 |
 |---|---|---|---|
@@ -28,6 +29,22 @@
 [Windows 专属场景第一版](previews/49142867317/platform.json) 通过每组 15 步的六个模拟场景。[人工核图](previews/49142867317/platform-light-1-windows.png) 仍见隐藏计数占位，400ff74 已纠正，并补充实际显示框检查。没有把账号状态查询认定为真实账号切换。
 
 [49143448967](previews/49143448967/platform.json) 以 a78a2b5 补测 Windows 专属控件，在浅色和深色各三种缩放下通过 19 步模拟。核对隐藏区的实际布局框、键盘焦点、语言、只读刷新、连续拖动只提交一次、单个色块复位。重看[浅色](previews/49143448967/platform-light-1-windows.png)和[深色](previews/49143448967/platform-dark-1-windows.png)原图，空白徽章与 0 已消失。
+
+## 四次连续截图
+
+[49147145567](https://github.com/qiqi0606/antigravity-hakimi/actions/runs/49147145567) 检查 39bd183873c874f3b929fb9517456100741e0eef。首次测量及其后三次分别比较，每个版本还要逐对比较相邻画面。测量在页面就绪后开始，不代表启动首帧。保留[逐次结果与摘要](previews/49147145567/comparison.json)和 [480 张原始截图](https://github.com/qiqi0606/antigravity-hakimi/actions/runs/49147145567/artifacts/16689889692)。后者受 Actions 保存期限限制。
+
+| 模拟页面 | 上游 | Windows | 四次结果 |
+|---|---|---|---|
+| 深色当前会话 | [上游图](previews/49147145567/context-dark-1-upstream.png) | [Windows 图](previews/49147145567/context-dark-1-windows.png) | 每次 0 不同像素 |
+| 浅色用量 | [上游图](previews/49147145567/history-light-1-upstream.png) | [Windows 图](previews/49147145567/history-light-1-windows.png) | 每次 0 不同像素 |
+| 深色速度 | [上游图](previews/49147145567/speed-dark-1-upstream.png) | [Windows 图](previews/49147145567/speed-dark-1-windows.png) | 每次 0 不同像素 |
+| 浅色剩余 | [上游图](previews/49147145567/remaining-light-1-upstream.png) | [Windows 图](previews/49147145567/remaining-light-1-windows.png) | 每次 0 不同像素 |
+| 150% 快捷键 | [上游图](previews/49147145567/shortcuts-dark-1.5-upstream.png) | [Windows 图](previews/49147145567/shortcuts-dark-1.5-windows.png) | 每次 0 不同像素 |
+| 浅色配置 | [上游图](previews/49147145567/settings-light-1-upstream.png) | [Windows 图](previews/49147145567/settings-light-1-windows.png) | 每次 492 个不同像素，仅标题 |
+| 浅色调色 | [上游图](previews/49147145567/palette-light-1-upstream.png) | [Windows 图](previews/49147145567/palette-light-1-windows.png) | 每次 492 个不同像素，仅标题 |
+
+离线配置页未接入客户端服务，截图中部分卡片显示读取中或读取失败。Windows 的 agy CLI / VS Code 入口只提供配套能力，保留服务限制。12 个原始标题差异全部保留。此前 [49146924998](https://github.com/qiqi0606/antigravity-hakimi/actions/runs/49146924998) 在启动 Edge 测量前退出，未计入有效测量。独立的 Windows 界面与模拟交互仍在 Edge 运行。
 
 ## 真实客户端的主题和重启
 
