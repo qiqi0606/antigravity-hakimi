@@ -833,3 +833,28 @@ test('Power settings distinguish the effective Windows mode from the saved choic
     assert.match(note.textContent,/Windows could not confirm/);
   } finally {local.meter.dispose();}
 });
+
+test('Windows retains the first sleep blocker ID when the initial confirmation is temporarily unavailable', {
+  skip:process.platform!=='win32',
+},()=>{
+  withTempStateDir(()=>{
+    const psb=createFakePowerSaveBlocker();
+    const Host=createOfficialStyleSleepBlocker(psb);
+    const read=psb.isStarted;
+    let unavailable=true;
+    psb.isStarted=id=>{
+      if (unavailable) {unavailable=false;throw Error('transient');}
+      return read(id);
+    };
+    powerSave.patchSleepBlocker(Host,psb);
+    const holder=Host.getInstance();
+    holder.shouldKeepComputerAwake(true);
+    assert.equal(holder.currentBlockerId,0);
+    assert.equal(powerSave.getSleepBlockerSettings().nativeKeepAwakeActive,true);
+    assert.equal(powerSave.syncActiveSleepBlocker(),true);
+    assert.deepEqual(psb.events,[{action:'start',id:0,type:'prevent-app-suspension'}]);
+    holder.shouldKeepComputerAwake(false);
+    assert.deepEqual(psb.events.at(-1),{action:'stop',id:0});
+    assert.equal(psb.started.size,0);
+  });
+});

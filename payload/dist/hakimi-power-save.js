@@ -74,7 +74,9 @@ function applyWindowsBlocker(instance, psb, keep, desired) {
     try { next = psb.start(desired); } catch {}
     if (Number.isInteger(next)) {
       const started = windowsStarted(psb, next);
-      if (started === true) {
+      // If this is the only handle, an inconclusive first query cannot
+      // justify stopping it. A later status read can confirm the same ID.
+      if (started === true || (started === null && live === false)) {
         if (live && previous !== next) retiring.set(previous, before);
         retiring.delete(next);
         instance.currentBlockerId = next;
