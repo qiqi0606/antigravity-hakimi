@@ -78,7 +78,11 @@ jobs:
           !cancelled() && (steps.scope.outputs.mode == 'styles' || steps.scope.outputs.mode == 'desktop') &&
           steps.renderer.outcome == 'success' && steps.renderer.outputs.renderer_changed != 'true'
         shell: pwsh
-        run: node windows/style-runner.js
+        run: |
+          npm ci --prefix windows/visual --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned visual test runner unavailable' }
+          node windows/style-runner.js
+          if ($LASTEXITCODE -ne 0) { throw 'Visual comparison failed. See the comparison index.' }
       - name: Record compact visual metrics before archiving all screenshots
         if: always() && (steps.styles.outcome == 'success' || steps.styles.outcome == 'failure')
         uses: actions/upload-artifact@v4

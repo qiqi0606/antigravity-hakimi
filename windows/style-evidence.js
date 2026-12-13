@@ -36,7 +36,9 @@ const platformSteps=['tab-strip','title-space','reverse-palette','meter-palette'
   'current-account','status-only','manual-read','theme-write-order'];
 function validMeasurement(sample,{scene,theme,scale}) {
   const m=sample?.metrics, image=sample?.image;
-  if (sample?.exit!==0 || m?.ready!==true || m.scene!==scene || m.theme!==theme || m.scale!==scale ||
+  const captured=sample?.exit===0 || (sample?.exit===undefined && sample?.captured===true &&
+    [0,1,2,3].includes(sample.index) && Number.isFinite(sample.elapsedMs));
+  if (!captured || m?.ready!==true || m.scene!==scene || m.theme!==theme || m.scale!==scale ||
       !equal(m.viewport,[1440,960]) || !image || image.width!==1440*scale || image.height!==960*scale ||
       !/^[0-9a-f]{64}$/.test(image.sha256) || !m.parts) return false;
   if (scene==='platform' && (!equal(m.controls,platformSteps) ||
@@ -140,3 +142,27 @@ function compare(item,upstream,windows,a,b) {
   return {...item,valid,delta,parts,platformLabel,passed:valid && delta.changed===0 && !parts.length};
 }
 module.exports={pin,assets,matrix,platformSteps,expectedParts,validMeasurement,difference,labelDifference,compare};
+
+// The initial measurement and all three later observations are fixed in
+// advance. A later match never cancels an initial mismatch.
+function fixedSeries(item,one,two) {
+  if (![one,two].every(side=>Array.isArray(side?.series) && side.series.length===4 &&
+    side.series.every(({sample},i)=>sample?.index===i && sample.captured===true &&
+      Number.isFinite(sample.elapsedMs) && (i===0 || sample.elapsedMs>side.series[i-1].sample.elapsedMs)))) {
+    throw Error('Incomplete frame series');
+  }
+  const inspect=(a,b)=>{
+    const result=compare(item,a.sample,b.sample,a.bytes,b.bytes);
+    return {valid:result.valid,parts:result.parts,delta:result.delta,passed:result.passed,label:result.platformLabel,
+      sha256:[a.sample.image?.sha256,b.sample.image?.sha256]};
+  };
+  const observations=one.series.map((a,i)=>inspect(a,two.series[i]));
+  const continuity=side=>side.series.slice(1).map((row,i)=>inspect(side.series[i],row));
+  const upstream=continuity(one),windows=continuity(two);
+  const unchanging=rows=>rows.every(row=>row.passed);
+  const exact=unchanging(observations) && unchanging(upstream) && unchanging(windows);
+  const labels=observations.every(row=>row.label) && unchanging(upstream) && unchanging(windows);
+  return {observations,upstream,windows,exact,labels,
+    stable:unchanging(observations.slice(1)) && unchanging(upstream.slice(1)) && unchanging(windows.slice(1))};
+}
+module.exports.fixedSeries=fixedSeries;

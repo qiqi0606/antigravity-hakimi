@@ -51,7 +51,9 @@ function markup({scene,theme,control}) {
   const surface=theme==='light'?'#ececf0':'#1b1c22';
   return '<!doctype html><html lang="zh-CN" data-scene="'+scene+'" data-theme="'+theme+'" data-control="'+(control||'')+'"><head><meta charset="utf-8">'+
     '<title>哈基米 · 离线界面对照</title><style>body{margin:0;font:14px Segoe UI;background:'+background+';color:'+foreground+'}'+
-    'nav{width:248px;height:calc(100vh - 54px);display:flex;flex-direction:column;padding:0 8px;background:'+surface+'}'+
+    // Isolate the mock sidebar and footer so an animated widget does not
+    // change their raster layer. No rule targets the measured shadow trees.
+    'nav,footer{will-change:transform}nav{width:248px;height:calc(100vh - 54px);display:flex;flex-direction:column;padding:0 8px;background:'+surface+'}'+
     'button{color:inherit;background:transparent;border:1px solid #85859055;border-radius:5px;padding:7px}'+
     'footer button{width:244px;height:36px}.title{height:40px;display:flex;align-items:center;padding-left:16px;background:'+surface+'}'+
     '#trigger{position:fixed;left:340px;bottom:35px}nav span{margin:14px 8px;color:#888892}</style></head>'+
@@ -69,6 +71,7 @@ const childEnv={};
 const allowed=new Set(('PATH PATHEXT SYSTEMROOT SYSTEMDRIVE WINDIR COMSPEC PROGRAMFILES PROGRAMFILES(X86) PROGRAMW6432 '+
   'COMMONPROGRAMFILES COMMONPROGRAMFILES(X86) COMMONPROGRAMW6432 PROGRAMDATA USERNAME PROCESSOR_ARCHITECTURE NUMBER_OF_PROCESSORS PUBLIC').split(' '));
 for (const [name,value] of Object.entries(env)) if (allowed.has(name.toUpperCase())) childEnv[name]=value;
+let visual;
 async function render(item,variant) {
   const key=randomUUID();
   const name=item.base+'-'+variant;
@@ -111,6 +114,7 @@ async function render(item,variant) {
   });
   try {
     await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
+    if (!platformOnly) return await visual.capture({item,variant,origin:'http://127.0.0.1:'+server.address().port,key,dest,name});
     const args=['--headless',...rasterFlags,'--no-first-run','--disable-extensions','--disable-background-networking','--no-default-browser-check',
       '--user-data-dir='+path.join(profile.dir,'edge'),'--window-size=1440,960','--force-device-scale-factor='+item.scale,
       '--virtual-time-budget='+(platformOnly?8500:4600),'--screenshot='+output,'http://127.0.0.1:'+server.address().port+'/frame/'+key];
@@ -150,55 +154,73 @@ async function platformChecks() {
     '## Windows 标签与只读账号面板\n合成环境 '+passed+' / 6，深浅配色可区分 '+distinct+'。没有使用登录信息或操作真实账号。\n');
   if (!distinct || passed!==6) process.exitCode=1;
 }
-async function main() {
-  if (platformOnly) return await platformChecks();
+async function compareMatrix() {
+  const {fixedSeries}=require('./style-evidence');
   const rows=[];
-  for (const item of matrix) {
+  function save() {
+    const report={baseline:pin,revision:env.GITHUB_SHA,synthetic:true,host:'Windows Edge',edgeVersion:visual.version,
+      rasterFlags,sources,expected:matrix.length,observed:rows.filter(row=>row.valid).length,
+      initialMatches:rows.filter(row=>row.initial?.passed).length,stableMatches:rows.filter(row=>row.series?.stable).length,
+      passed:rows.filter(row=>row.passed).length,platformLabels:rows.filter(row=>row.platformLabel).length,rows};
+    fs.writeFileSync(path.join(dest,'comparison.json'),JSON.stringify(report,null,2));
+    return report;
+  }
+  async function measure(item) {
+    const result={...item,valid:false,passed:false,platformLabel:false,issues:[]};
+    rows.push(result);
     try {
       const [a,b]=await Promise.all(['upstream','windows'].map(v=>render(item,v)));
-      const result=compare(item,a.sample,b.sample,a.bytes,b.bytes);
-      if (result.platformLabel) {
+      const first=compare(item,a.sample,b.sample,a.bytes,b.bytes);
+      Object.assign(result,{initial:first,valid:first.valid,parts:first.parts,delta:first.delta,
+        upstream:a.sample.image?.sha256,windows:b.sample.image?.sha256,
+        issues:[a.sample,b.sample].map(x=>x.metrics?.failure||(!x.metrics?'no measurement':null))});
+      save();
+      result.series=fixedSeries(item,a,b);
+      result.passed=result.series.exact;
+      if (result.series.labels) {
         const control={...item,base:item.base+'-label-control',control:'label'};
         const c=await render(control,'upstream');
-        const matched=compare(item,c.sample,b.sample,c.bytes,b.bytes);
-        result.sameLabel={sha256:c.sample.image?.sha256,delta:matched.delta,parts:matched.parts,
-          passed:matched.passed && c.sample.metrics?.cli?.text===b.sample.metrics?.cli?.text};
+        const checks=fixedSeries(item,c,b);
+        result.sameLabel={...checks,sha256:c.sample.image?.sha256,
+          passed:checks.exact && c.series.every((x,i)=>x.sample.metrics?.cli?.text===b.series[i].sample.metrics?.cli?.text)};
         result.platformLabel=result.sameLabel.passed;
       }
-      if (result.valid && !result.platformLabel && !result.passed && !result.parts.length) {
-        // Diagnose repeatability with identical code. Keep the first mismatch
-        // as a failure even if a subsequent render happens to agree.
-        const replay={...item,base:item.base+'-repeat'};
-        const [c,d]=await Promise.all(['upstream','windows'].map(v=>render(replay,v)));
-        result.repeat={
-          upstream:compare(item,a.sample,c.sample,a.bytes,c.bytes).delta,
-          windows:compare(item,b.sample,d.sample,b.bytes,d.bytes).delta,
-          pair:compare(item,c.sample,d.sample,c.bytes,d.bytes).delta
-        };
-      }
-      Object.assign(result,{upstream:a.sample.image?.sha256,windows:b.sample.image?.sha256,
-        issues:[a.sample,b.sample].map(x=>x.metrics?.failure||(!x.metrics?'no measurement':null))});
-      rows.push(result);
-      console.log(item.base,result.valid,result.delta?.changed,result.parts.join(','),result.issues.join('/'));
     } catch (error) {
-      rows.push({...item,valid:false,passed:false,reason:error.code||error.name});
-      console.error(item.base,error.code||error.name);
+      result.reason=error.code||error.name;
+      result.passed=false;
+      result.platformLabel=false;
     }
-    const passed=rows.filter(row=>row.passed).length;
-    const observed=rows.filter(row=>row.valid).length;
-    const report={baseline:pin,revision:env.GITHUB_SHA,synthetic:true,host:'Windows Edge',rasterFlags,sources,
-      expected:matrix.length,observed,passed,platformLabels:rows.filter(r=>r.platformLabel).length,rows};
-    fs.writeFileSync(path.join(dest,'comparison.json'),JSON.stringify(report,null,2));
+    save();
+    console.log(item.base,result.valid,result.delta?.changed,result.passed,result.platformLabel,
+      result.parts?.join(','),result.issues.join('/'),result.reason||'');
   }
-  const count=rows.filter(r=>r.passed).length;
-  const labels=rows.filter(r=>r.platformLabel).length;
+  // Limit concurrent work to two pairs on the hosted four-core Windows VM.
+  for (let i=0;i<matrix.length;i+=2) await Promise.all(matrix.slice(i,i+2).map(measure));
+  const report=save();
   const md=['## 同一 Windows Edge 环境下的上游与 Windows 渲染对照',
-    '固定上游 '+pin+'，使用合成数据。相同 DPI、语言、尺寸和数据，逐像素比较整张 PNG，并比较可见控件的位置、尺寸和样式。',
-    '整图和样式完全匹配 '+count+' / '+matrix.length+'。仅 CLI 标题文字不同且同文案对照完全匹配 '+labels+'，单列为平台差异。此项未验证 macOS 原生字体、真实登录和桌面宿主。','',
-    '| 场景 | 控件可见 | 不同像素 | 样式差异 |','|---|---|---|---|',
-    ...rows.map(r=>'| '+r.base+' | '+(r.valid?'是':'未核实')+' | '+(r.delta?.changed??'未比较')+' | '+(r.platformLabel?'仅 CLI 平台文案':r.parts?.join(', ')||'—')+' |'),''];
+    '固定上游 '+pin+'，使用合成数据。每页固定采集四次，核对整张 PNG 和可见控件的位置、尺寸、样式，另查各自的相邻画面。首次差异不会由后续结果覆盖。',
+    '首次完全匹配 '+report.initialMatches+' / '+matrix.length+'，后三次完全匹配 '+report.stableMatches+' / '+matrix.length+'，四次和连续性均匹配 '+report.passed+' / '+matrix.length+'。',
+    '仅 CLI 标题文字不同且同文案对照完全匹配 '+report.platformLabels+'，单列为平台差异。未验证 macOS 原生字体、真实登录和桌面宿主。','',
+    '| 场景 | 首次有效 | 四次各自不同像素 | 四次及连续性一致 | 说明 |','|---|---|---|---|---|',
+    ...rows.map(r=>'| '+r.base+' | '+(r.valid?'是':'未核实')+' | '+
+      (r.series?.observations.map(row=>row.delta?.changed??'未比较').join(' / ')||'未比较')+' | '+(r.passed?'是':'否')+
+      ' | '+(r.platformLabel?'仅 CLI 平台文案':r.reason||r.parts?.join(', ')||r.issues.filter(Boolean).join(', ')||'—')+' |'),''];
   fs.writeFileSync(path.join(dest,'comparison.md'),md.join('\n'));
   if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY,md.join('\n'));
-  if (count+labels!==matrix.length) process.exitCode=1;
+  if (report.passed+report.platformLabels!==matrix.length) process.exitCode=1;
+}
+async function main() {
+  if (platformOnly) return await platformChecks();
+  const profile=temporary(os.tmpdir(),'hakimi-measurements-');
+  try {
+    const local=path.join(profile.dir,'local'),roaming=path.join(profile.dir,'roaming');
+    fs.mkdirSync(local);
+    fs.mkdirSync(roaming);
+    visual=await require('./visual/runtime').open(edge,rasterFlags,{...childEnv,USERPROFILE:profile.dir,
+      HOME:profile.dir,TEMP:profile.dir,TMP:profile.dir,LOCALAPPDATA:local,APPDATA:roaming});
+    await compareMatrix();
+  } finally {
+    try {await visual?.close();} finally {profile.remove();}
+  }
 }
 main().catch(error=>{console.error(error.code||error.name);process.exitCode=1;});

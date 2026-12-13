@@ -50,8 +50,10 @@
         return style.visibility==='visible' && Number(style.opacity)>0 && box.width>0 && box.height>0 &&
           box.x>=-.01 && box.y>=-.01 && box.right<=innerWidth+.01 && box.bottom<=innerHeight+.01;
       };
+      const measured=new Map();
       function inspect(node,alias) {
         const id=alias || node?.id;
+        measured.set(id,node);
         if (!id || !visible(node)) throw Error('visibility:'+(id||'unknown'));
         const box=node.getBoundingClientRect(),style=getComputedStyle(node);
         const properties=['display','fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','color',
@@ -105,7 +107,7 @@
       await delay(800);
       // Force layout in each shadow tree. A virtual clock can otherwise take
       // its screenshot on the first frame of the 280ms quota transition.
-      for (const root of [document,...Array.from(document.querySelectorAll('*'),el=>el.shadowRoot).filter(Boolean)]) {
+      if (platform) for (const root of [document,...Array.from(document.querySelectorAll('*'),el=>el.shadowRoot).filter(Boolean)]) {
         (root.host || document.body).getBoundingClientRect();
         for (const animation of root.getAnimations?.() || []) {
           if (Number.isFinite(animation.effect?.getComputedTiming().endTime)) animation.finish();
@@ -140,7 +142,7 @@
         const remaining=scene==='remaining';
         for (const [id,percent] of [['progress',remaining?47:53],['5h-progress',remaining?10:90]]) {
           const fill=quota(id+'-fill');
-          for (const animation of fill.getAnimations()) animation.finish();
+          if (platform) for (const animation of fill.getAnimations()) animation.finish();
           inspect(fill);
           const expected=quota(id).getBoundingClientRect().width*percent/100;
           if (Math.abs(fill.getBoundingClientRect().width-expected)>.05) throw Error('data:fill');
@@ -162,9 +164,31 @@
         else if (top('tab-ctx-speed').getAttribute('aria-selected')!=='true') throw Error('control:speed');
       }
       compare.ready=true;
+      window.hakimiFixtureSample=()=>{
+        try {
+          if (api.theme()!==theme) throw Error('theme:changed');
+          for (const [id,node] of measured) {
+            if (!node.isConnected) throw Error('control:detached');
+            inspect(node,id);
+          }
+          if (compare.cli) {
+            const title=top('btn-collapse-cli-unlock').querySelector('[data-i18n="settings.cliUnlock.title"]');
+            const range=document.createRange();
+            range.selectNodeContents(title);
+            const {left,top:y,right,bottom}=range.getBoundingClientRect();
+            const style=getComputedStyle(title);
+            compare.cli={text:title.textContent.trim(),rect:[left,y,right,bottom],
+              css:[style.color,style.fontFamily,style.fontSize,style.fontWeight,style.lineHeight,style.letterSpacing]};
+          }
+          return {...compare,scale:devicePixelRatio,viewport:[innerWidth,innerHeight]};
+        } catch {
+          return {...compare,ready:false,failure:'control:sample'};
+        }
+      };
     } catch (e) {
       compare.failure=/^(control|obstructed|theme|visibility|data):[a-z0-9-]+$/i.test(e.message) ? e.message : e.name;
     }
-    await fetch('/measure/'+key,{method:'POST',body:JSON.stringify(compare)});
+    if (!compare.ready) window.hakimiFixtureSample=()=>compare;
+    if (platform) await fetch('/measure/'+key,{method:'POST',body:JSON.stringify(compare)});
   },{once:true});
 })();

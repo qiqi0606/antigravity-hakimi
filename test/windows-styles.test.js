@@ -3,13 +3,13 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {crc32,deflateSync}=require('node:zlib');
 const {matrix,difference,validMeasurement,expectedParts}=require('../windows/style-evidence');
-function fixturePng(raw) {
+function fixturePng(raw,width=2,height=2) {
   const u32=n=>{const data=Buffer.alloc(4);data.writeUInt32BE(n);return data;};
   const chunk=(type,bytes)=>{
     const body=Buffer.concat([Buffer.from(type),bytes]);
     return Buffer.concat([u32(bytes.length),body,u32(crc32(body))]);
   };
-  const header=Buffer.concat([u32(2),u32(2),Buffer.from([8,2,0,0,0])]);
+  const header=Buffer.concat([u32(width),u32(height),Buffer.from([8,2,0,0,0])]);
   return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',header),
     chunk('IDAT',deflateSync(Buffer.from(raw))),chunk('IEND',Buffer.alloc(0))]);
 }
@@ -87,3 +87,33 @@ test('The Windows-only strip and current account require every interaction and r
   assert.equal(validMeasurement(accepted,item),false);
 });
 
+
+test('A later visual match cannot override the initial image, missing observations or an invalid digest',()=>{
+  const {imageRecord}=require('../windows/layout-evidence');
+  const {fixedSeries}=require('../windows/style-evidence');
+  const item={scene:'context',theme:'light',scale:1};
+  const bytes=fixturePng(Buffer.alloc((1440*3+1)*960),1440,960);
+  const parts=Object.fromEntries(expectedParts(item.scene).map(id=>[id,{rect:[3,5,75,28],css:Array(16).fill('auto')}]));
+  const side=()=>({series:Array.from({length:4},(_,index)=>({bytes,sample:{
+    index,elapsedMs:100+175*index,captured:true,image:imageRecord(bytes),
+    metrics:{...item,ready:true,viewport:[1440,960],parts:structuredClone(parts)}
+  }}))});
+  const a=side(),b=side();
+  assert.equal(fixedSeries(item,a,b).exact,true);
+  b.series[0].sample.metrics.parts.badge.rect[0]++;
+  const early=fixedSeries(item,a,b);
+  assert.equal(early.exact,false);
+  assert.equal(early.stable,true);
+  assert.equal(early.observations[0].passed,false);
+  b.series[3].sample.image.sha256='0'.repeat(64);
+  assert.equal(fixedSeries(item,a,b).stable,false);
+  const both=side();
+  both.series[2].sample.metrics.parts.badge.rect[0]++;
+  const unstable=fixedSeries(item,both,both);
+  assert.equal(unstable.observations.every(r=>r.passed),true);
+  assert.equal(unstable.exact,false);
+  b.series[2].sample.index=1;
+  assert.throws(()=>fixedSeries(item,a,b),/Incomplete/);
+  a.series.pop();
+  assert.throws(()=>fixedSeries(item,a,side()),/Incomplete/);
+});
