@@ -534,6 +534,10 @@ function registerIpcOnce() {
   ipcMain.handle('context-meter:sleep-blocker-settings', handleSleepBlockerSettings);
   ipcMain.handle('context-meter:window-tabs-settings', handleWindowTabsSettings);
   if (process.platform === 'win32') {
+    ipcMain.handle('context-meter:windows-side-marks', (event, payload) => {
+      if (!isLocalMainFrameSender(event)) return {ok:false};
+      return require('./windows-unread').apply(event.sender,payload);
+    });
     ipcMain.handle('context-meter:windows-tabs', (event, action, id) => {
       if (!isLocalMainFrameSender(event)) return [];
       return require('./windows-tabs').request(event.sender, action, id);
@@ -2286,10 +2290,15 @@ async function handleTokenHistory(event, force, deps = {}) {
     : collectTokenHistoryAsync;
   const windows = (deps.platform || process.platform) === 'win32';
   const collectHistory = async options => {
+    const unread = windows && ipcMain && process.platform==='win32' && event?.sender && event.senderFrame
+      ? require('./windows-unread').observe(event.sender,options.remoteUserStatusOptions?.remoteHostId ?? null,captureDocument(event,deps))
+      : null;
     const data = await collect(options);
     if (!windows || !data) return data;
     const {customPlanSettings,uiPreferences,...result} = require('./meter-core').windowsHistoryForDisplay(data);
     result.uiPreferences = require('./windows-preferences').uiProjection(uiPreferences,Boolean(options.remoteUserStatusOptions));
+    delete result.windowsSideRevision;
+    if (unread) result.windowsSideRevision = unread(result);
     return result;
   };
 
