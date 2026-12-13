@@ -1,2 +1,2 @@
-renderer
-Compile appearance persistence, accessible theme switches and the fractional-DPI popup adjustment.
+desktop
+Measure visual controls against upstream and verify real theme restoration, regressions, setup and signed upgrade.
