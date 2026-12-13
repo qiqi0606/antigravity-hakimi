@@ -3326,6 +3326,7 @@
     'colors.btn.preset': { 'zh-CN': '预设', 'zh-TW': '預設', en: 'Preset' },
     'colors.btn.restorePreset': { 'zh-CN': '恢复预设', 'zh-TW': '恢復預設', en: 'Reset Preset' },
     'colors.btn.restoreDefault': { 'zh-CN': '恢复默认', 'zh-TW': '恢復預設', en: 'Default' },
+    'tokens.colors.toggleAria': { 'zh-CN': '热力图色阶与面板外观', 'zh-TW': '熱力圖色階與面板外觀', en: 'Heatmap palette and panel appearance' },
     'theme.saveFailed': { 'zh-CN': '外观设置未保存，重启后可能恢复旧设置。', 'zh-TW': '外觀設定未儲存，重新啟動後可能恢復舊設定。', en: 'Appearance could not be saved. Restarting may restore the previous settings.' },
     'theme.auto': { 'zh-CN': '跟随宿主', 'zh-TW': '跟隨宿主', en: 'Follow IDE' },
     'theme.light': { 'zh-CN': '浅色', 'zh-TW': '淺色', en: 'Light' },
@@ -4492,6 +4493,7 @@
   const windowsAppearance = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
   const heatSlots = Object.keys(COLOR_SLOTS).filter(key => key.startsWith('heat'));
   const appearanceEdits = new Map();
+  const appearanceValues = {};
   let appearanceRevision = 0;
   const pendingAppearance = new Set();
   let appearanceDrag = {};
@@ -4520,6 +4522,7 @@
   function saveWindowsAppearance(patch) {
     if (!windowsAppearance) return;
     const revision = ++appearanceRevision;
+    Object.assign(appearanceValues, patch);
     for (const key of Object.keys(patch)) appearanceEdits.set(key, revision);
     try {
       const boot = window.__AGContextMeterSettings;
@@ -4672,14 +4675,17 @@
     const patch = {};
     for (const [key, editedAt] of appearanceEdits) {
       if (editedAt > revision || pendingAppearance.has(key)) {
-        patch[key] = key === 'themeMode' ? currentThemeMode : key === 'heatPreset' ? heatPreset : customColors[key.slice(6)];
+        patch[key] = appearanceValues[key];
       }
     }
     return patch;
   }
+  function canRestoreAppearance(key, revision) {
+    return !pendingAppearance.has(key) && (appearanceEdits.get(key) || 0) <= revision;
+  }
   function hydrateWindowsAppearance(prefs, revision, repaint = true) {
     if (!windowsAppearance || !prefs || typeof prefs !== 'object') return;
-    const canApply = key => !pendingAppearance.has(key) && (appearanceEdits.get(key) || 0) <= revision;
+    const canApply = key => canRestoreAppearance(key, revision);
     if (canApply('themeMode') && ['light','dark','auto'].includes(prefs.themeMode)) {
       currentThemeMode = prefs.themeMode;
     }
@@ -16537,6 +16543,13 @@
       activeContextTab = savedTab;
     }
   } catch {}
+  function validContextTab(value) {
+    return value === 'session' || value === 'speed' || value === 'settings';
+  }
+  if (windowsAppearance && window.__AGContextMeterSettings?.ok) {
+    const bootTab = window.__AGContextMeterSettings.uiPreferences?.contextTab;
+    if (validContextTab(bootTab)) activeContextTab = bootTab;
+  }
   let isContextSettingsView = activeContextTab === 'settings';
   let needsRestartAfterApply = false;
   let restartTimeoutTimer = null;
@@ -16832,15 +16845,20 @@
 
   let prevTabBeforeSettings = 'session';
 
-  function switchContextTab(tabName) {
-    if (tabName !== 'session' && tabName !== 'speed' && tabName !== 'settings') return;
+  function switchContextTab(tabName, persist = true) {
+    if (!validContextTab(tabName)) return;
     if (activeContextTab !== 'settings') {
       prevTabBeforeSettings = activeContextTab;
     }
     activeContextTab = tabName;
     isContextSettingsView = tabName === 'settings';
-    try { localStorage?.setItem(CTX_ACTIVE_TAB_KEY, tabName); } catch {}
+    if (persist) {
+      try { localStorage?.setItem(CTX_ACTIVE_TAB_KEY, tabName); } catch {}
+      if (windowsAppearance) saveWindowsAppearance({ contextTab: tabName });
+    }
     applyContextViewVisibility();
+    // Restoring a closed panel must not trigger service or account reads.
+    if (!persist && el('panel')?.hidden) return;
     if (tabName === 'speed') {
       renderSpeedComparisonTab();
     } else if (tabName === 'settings') {
@@ -19416,6 +19434,10 @@
 
   // 二级抽屉 2（面板 A 内就近设置）: 热力图色阶与面板外观自定义抽屉折叠展开
   const btnTokenColors = el('btn-toggle-token-colors');
+  if (windowsAppearance && btnTokenColors) {
+    btnTokenColors.setAttribute('data-i18n-aria','tokens.colors.toggleAria');
+    btnTokenColors.setAttribute('aria-controls','token-color-drawer-body');
+  }
   const tokenColorDrawerBody = el('token-color-drawer-body');
   const tokenColorDrawerArrow = el('token-color-drawer-arrow');
   function toggleTokenColorsDrawer(forceOpen) {
@@ -20244,7 +20266,14 @@
 
       // 若在网络等待期间有更新的恢复请求完成或用户发生了最新主动修改，丢弃旧回包！
       if (state.disposed || thisSeq < restoreRequestSeq) return;
-      if (settingsRes?.ok) hydrateWindowsAppearance(settingsRes.uiPreferences, startAppearance);
+      if (settingsRes?.ok) {
+        hydrateWindowsAppearance(settingsRes.uiPreferences, startAppearance);
+        const savedTab = settingsRes.uiPreferences?.contextTab;
+        if (windowsAppearance && validContextTab(savedTab) && savedTab !== activeContextTab &&
+            canRestoreAppearance('contextTab', startAppearance)) {
+          switchContextTab(savedTab, false);
+        }
+      }
       if (userActionSeq > startActionSeq) {
         return;
       }
