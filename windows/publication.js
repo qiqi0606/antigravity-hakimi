@@ -23,6 +23,20 @@ function readStage(root) {
   return row;
 }
 
+// Never unlink a newer or unrelated pointer. An activation is already
+// committed by this point, so a sharing violation can be retried by recover.
+function clearConsumed(root,installed) {
+  if (!installed.active) return true;
+  try {
+    const staged=readStage(root);
+    if (staged && staged.id===installed.active && staged.base===installed.previous) {
+      if (!isDeepStrictEqual(readState(root),installed)) return false;
+      fs.unlinkSync(pointer(root));
+    }
+    return true;
+  } catch { return false; }
+}
+
 function begin(root,info) {
   const old=readState(root);
   const displaced=readStage(root);
@@ -267,4 +281,4 @@ function reclaim(root,removeBuild) {
   return result;
 }
 
-module.exports={file,validStage,readStage,retirementFile,begin,resume,isolate,remember,reclaim,deferred,retirements,unfinished,outgoingRollback,retireRollback,finishSwitch};
+module.exports={file,validStage,readStage,clearConsumed,retirementFile,begin,resume,isolate,remember,reclaim,deferred,retirements,unfinished,outgoingRollback,retireRollback,finishSwitch};

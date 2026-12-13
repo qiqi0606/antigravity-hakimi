@@ -4,7 +4,7 @@ const {spawn} = require('node:child_process');
 const {main,verifyForActivation,versionPath,removeBuild} = require('./deploy');
 const {outgoingRollback,retireRollback,finishSwitch} = require('./publication');
 const {isDeepStrictEqual} = require('node:util');
-const {guard,withLock,regular,journalFile,readState,readJson,atomic,marker,uuid,alive,reserveSwitch,releaseSwitch,checkSwitch,switchedState} = require('../payload/dist/windows-state');
+const {guard,withLock,regular,journalFile,readState,currentStage,readJson,atomic,marker,uuid,alive,reserveSwitch,releaseSwitch,checkSwitch,switchedState} = require('../payload/dist/windows-state');
 const {observe,startIfIdle} = require('./observe');
 
 const pause = ms => new Promise(resolve => setTimeout(resolve,ms));
@@ -150,9 +150,9 @@ async function switchBuild(root,from,to,pid,originIdentity,targetIdentity) {
       verifyPair() {
         const pending = readJson(path.join(root,'staged.json'));
         if (active()!==from || pending.base!==from || pending.id!==to || !alive(pid)) throw Error('Changed versions');
-        for (const id of [from,to]) {
-          verifyForActivation(root,id,expected(id));
-        }
+        verifyForActivation(root,from,expected(from));
+        const target=verifyForActivation(root,to,expected(to));
+        if (!currentStage(readState(root),pending,target)) throw Error('Staged operation changed');
         if (!empty(to)) throw Error('Target in use');
       },
       waitClosed:()=>waitForExit(()=>!alive(pid) && empty(from)),

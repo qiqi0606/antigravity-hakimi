@@ -16,7 +16,7 @@ const installed={marker:state.marker,version:'2.40.0',revision,branch:'windows-p
 function fixture(t) {
   const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'双源 Windows '));
   t.after(()=>fs.rmSync(root,{force:true,recursive:true}));
-  state.atomic(path.join(root,'installation.json'),{marker:state.marker,active:installed.id,previous:null});
+  state.atomic(path.join(root,'installation.json'),{marker:state.marker,active:installed.id,previous:null,operation:randomUUID()});
   const getContext=()=>({root,info:installed});
   function stage(ctx,target,onProgress) {
     const id=randomUUID();
@@ -26,7 +26,8 @@ function fixture(t) {
     fs.mkdirSync(path.join(dir,'hakimi-tools'));
     fs.writeFileSync(path.join(dir,'Antigravity.exe'),'synthetic');
     fs.writeFileSync(path.join(dir,'resources','app.asar'),'fixture');
-    const build={...installed,id,version:target.version,revision:target.revision,installerSha512:target.sha512};
+    const build={...installed,id,version:target.version,revision:target.revision,installerSha512:target.sha512,
+      stagedFor:ctx.info.id,stageOperation:state.readState(root).operation};
     state.atomic(path.join(root,id,'hakimi-build.json'),build);
     require('../payload/dist/windows-integrity').writeReceipt(root,build);
     state.atomic(path.join(root,'staged.json'),{base:ctx.info.id,id});
@@ -213,3 +214,59 @@ test('Windows stage inspection uses the physical ASAR and restores Electron mode
     process.noAsar=previous;
   }
 });
+
+test('Windows rollback rejects a consumed update even when a real sharing lock keeps staged.json',
+  {skip:process.platform!=='win32',timeout:45000},async t=>{
+    const {spawn}=require('node:child_process');
+    const {once}=require('node:events');
+    const {clearConsumed}=require('../windows/publication');
+    const {verifyStage}=require('../windows/official');
+    const {readBuild,buildIdentity}=require('../payload/dist/windows-integrity');
+    const {pending}=require('../payload/dist/windows-update');
+    const f=fixture(t);
+    const updater=f.make();
+    assert.equal((await updater.check()).ready,true);
+    const ctx={root:f.root,info:installed};
+    const update=pending(ctx);
+    const original=state.readState(f.root);
+    assert.ok(update && update.stageOperation===original.operation);
+    const file=path.join(f.root,'staged.json');
+    const record=path.join(f.root,'installation.json');
+    const switched={...original,active:update.id,previous:installed.id,operation:randomUUID()};
+    const rollback={...original,previous:update.id,operation:randomUUID()};
+    const lock=spawn(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),
+      ['-NoProfile','-NonInteractive','-Command',[
+        "$ErrorActionPreference='Stop'",
+        '$stream=[IO.File]::Open($env:HK_POINTER,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite)',
+        "try {[Console]::WriteLine('locked'); [void][Console]::ReadLine()} finally {$stream.Dispose()}",
+      ].join(';')],{windowsHide:true,timeout:25000,env:{...process.env,HK_POINTER:file},stdio:['pipe','pipe','ignore']});
+    const closed=once(lock,'close');
+    lock.stdin.on('error',()=>{});
+    try {
+      const ready=await Promise.race([once(lock.stdout,'data').then(([data])=>data.toString().trim()),closed.then(()=>null)]);
+      assert.equal(ready,'locked');
+      state.atomic(record,switched);
+      assert.equal(clearConsumed(f.root,switched),false);
+      assert.equal(state.readJson(file).id,update.id);
+      state.atomic(record,rollback);
+      assert.equal(clearConsumed(f.root,rollback),true);
+    } finally {
+      lock.stdin.end('\n');
+      assert.equal((await closed)[0],0);
+    }
+    assert.equal(state.readJson(file).id,update.id);
+    assert.equal(pending(ctx),null);
+    assert.equal(updater.status().staged,null);
+    assert.throws(()=>verifyStage(f.root,installed.id,update.id,buildIdentity(update),readBuild),/changed/);
+    assert.equal(clearConsumed(f.root,switched),false);
+    assert.equal(state.readJson(file).id,update.id);
+    // A new stage under the new operation is still eligible.
+    assert.equal((await updater.check()).ready,true);
+    const fresh=pending(ctx);
+    assert.notEqual(fresh.id,update.id);
+    assert.equal(fresh.stageOperation,rollback.operation);
+    const latest={...switched,active:fresh.id,operation:randomUUID()};
+    state.atomic(record,latest);
+    assert.equal(clearConsumed(f.root,latest),true);
+    assert.equal(fs.existsSync(file),false);
+  });

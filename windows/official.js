@@ -180,13 +180,15 @@ function verifyStage(root,base,id,identity,verify=require('./deploy').verifyForA
   const state=require('../payload/dist/windows-state');
   if (![base,id].every(v=>typeof v==='string' && uuid.test(v)) ||
       id===base || typeof identity!=='string' || !/^[a-f0-9]{64}$/.test(identity)) throw Error('Invalid candidate');
-  const matches=()=>{
+  const matches=info=>{
     const staged=state.readJson(path.join(root,'staged.json'));
-    return state.readState(root).active===base && staged.base===base && staged.id===id;
+    const installed=state.readState(root);
+    return installed.active===base && staged.base===base && staged.id===id &&
+      (!info || state.currentStage(installed,staged,info));
   };
   if (!matches()) throw Error('Stage changed before verification');
   const info=verify(root,id,identity);
-  if (require('../payload/dist/windows-integrity').buildIdentity(info)!==identity || !matches()) {
+  if (require('../payload/dist/windows-integrity').buildIdentity(info)!==identity || !matches(info)) {
     throw Error('Stage changed during verification');
   }
   return {type:'verified',base,id,identity};

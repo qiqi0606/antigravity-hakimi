@@ -160,7 +160,7 @@ function stage(root,source,toolRoot=path.resolve(__dirname,'..'),expected={}) {
   const hashes = {[exe]:digest(path.join(dir,exe)),[archive]:digest(dest)};
   const info = { marker,id,...provenance,header:result.sha256,hashes,
     revision,branch,node:process.execPath,nodeHash:seal.nodeHash,toolsHash:seal.toolsHash,created:new Date().toISOString(),
-    stagedFor:expected.expectedActive || null };
+    stagedFor:expected.expectedActive || null,stageOperation:state.readState(root).operation ?? null };
   info.tree = treeDigest(dir);
   atomic(path.join(dir,'hakimi-build.json'),info);
   publication.begin(root,info);
@@ -334,6 +334,7 @@ function main(action,input,options={}) {
     if (action!=='recover' || pending) removal.checkReferences(root);
     const staged=pending ? finishPublication(root) : null;
     if (action==='recover') {
+      if (!publication.clearConsumed(root,state.readState(root))) console.warn('Staging pointer retained');
       const cleanup=publication.reclaim(root,removeBuild);
       const result=recoverySummary(resumed,recovered,staged,cleanup,removals);
       if (removals.retained) console.warn('Unfinished removals retained. Check doctor before retrying recover.');
@@ -345,7 +346,10 @@ function main(action,input,options={}) {
     if (Object.hasOwn(options,'expectedActive') && old.active!==options.expectedActive) throw Error('Active version changed');
     if (options.expectedStage) {
       const staged = readJson(path.join(root,'staged.json'));
-      if (staged.base!==old.active || staged.id!==options.expectedStage) throw Error('Staged version changed');
+      if (staged.id!==options.expectedStage ||
+          !state.currentStage(old,staged,readBuild(root,staged.id,options.expectedIdentity))) {
+        throw Error('Staged version changed');
+      }
     }
     if (!operation && ['install','activate','rollback','uninstall'].includes(action) &&
         !require('./observe').profileIdle(root)) throw Error('请先正常退出当前客户端');
@@ -393,13 +397,10 @@ function mutate(root,action,input,installing,old,options,operation) {
   if (!operation && old.active!==next.active) next.operation=randomUUID();
   const committed=commitShortcut(root,old,next,options.expectedIdentity);
   if (committed.cleanupPending) console.warn('Activation confirmed. Retry journal cleanup with recover.');
-  if (old.active!==next.active) {
-    // Invalidate a consumed stage even when rolling back to its former base.
-    const queued=path.join(root,'staged.json');
-    try {
-      const staged=readJson(queued);
-      if (staged.base===old.active && staged.id===next.active) fs.unlinkSync(queued);
-    } catch {}
+  if (old.active!==next.active && !publication.clearConsumed(root,next)) {
+    // The receipt binds the candidate to the prior operation even if the
+    // physical pointer remains locked. A committed activation stays valid.
+    console.warn('Could not clear the old staging pointer. Retry cleanup with recover.');
   }
   if (!options.quiet) console.log(JSON.stringify(next));
   return next;

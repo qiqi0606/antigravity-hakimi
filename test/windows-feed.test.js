@@ -26,7 +26,10 @@ test('stage is tied to the installed build and cannot downgrade the official cli
   const meta = path.join(stage,'hakimi-build.json');
   try {
     fs.writeFileSync(record,JSON.stringify({base:info.id,id}));
-    const update={...info,id,version:'2.41.0'};
+    const {atomic}=require('../payload/dist/windows-state');
+    const operation=require('node:crypto').randomUUID();
+    atomic(path.join(root,'installation.json'),{marker:info.marker,active:info.id,previous:null,operation});
+    const update={...info,id,version:'2.41.0',stageOperation:operation};
     fs.writeFileSync(meta,JSON.stringify(update));
     assert.equal(pending({root,info}),null);
     require('../payload/dist/windows-integrity').writeReceipt(root,update);

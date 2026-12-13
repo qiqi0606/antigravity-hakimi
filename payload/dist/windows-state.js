@@ -54,6 +54,15 @@ function stateRecord(data) {
 function readState(root) {
   return stateRecord(readJson(path.join(root,'installation.json')));
 }
+// Rollback can reactivate the same UUID under a new operation. A locked
+// staged.json must never make the consumed candidate eligible a second time.
+// Legacy records without an operation can only match a legacy installation.
+function currentStage(installed,pointer,build) {
+  return Boolean(installed?.active && pointer?.base===installed.active &&
+    build?.id && build.id===pointer.id && build.id!==installed.active &&
+    (build.stagedFor==null || build.stagedFor===installed.active) &&
+    (build.stageOperation ?? null)===(installed.operation ?? null));
+}
 function alive(pid) {
   if (!Number.isSafeInteger(pid) || pid<1 || pid>0x7fffffff) throw Error('Invalid owner');
   try { process.kill(pid,0); return true; }
@@ -234,5 +243,5 @@ function commit(root,before,after,apply,cleanup=fs.unlinkSync) {
   }
   return {cleanupPending:false};
 }
-module.exports = {marker,uuid,guard,regular,atomic,readJson,stateRecord,readState,alive,removalEntries,checkRemovals,withLock,recover,commit,journalFile,
+module.exports = {marker,uuid,guard,regular,atomic,readJson,stateRecord,readState,currentStage,alive,removalEntries,checkRemovals,withLock,recover,commit,journalFile,
   checkSwitch,reserveSwitch,releaseSwitch,readSwitch,switchedState,switchTarget};
