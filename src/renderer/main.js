@@ -305,7 +305,12 @@
       const modeTxt = ps.status === 'identified'
         ? t('plan.summary.identified')
         : t('plan.summary.unknown');
-      sumTxt.textContent = `${tier} · ${modeTxt} · ${t('plan.summary.justNow')}`;
+      if (windowsCycle && !ps.email) {
+        sumTxt.textContent = t(ps.isArchiveFallback ? 'plan.summary.archived' :
+          ps.isUnavailable ? 'plan.summary.unavailable' : 'plan.account.unknown');
+      } else {
+        sumTxt.textContent = `${tier} · ${modeTxt} · ${t('plan.summary.justNow')}`;
+      }
     }
 
     const detName = el('p-det-name');
@@ -1239,6 +1244,9 @@
       if (Number(ANTIGRAVITY_TOKEN_DATA.summary?.grandTotalTokens) > 0) return false;
     }
 
+    if (windowsCycle && !opts.sourceOnly && !payload.loading) {
+      payload = globalThis.__AGContextMeterCore.windowsHistoryForDisplay(payload);
+    }
     const scopeChanged = !payload.loading && !opts.sourceOnly && updateWindowsHistoryScope(payload);
     if (windowsCycle && !opts.sourceOnly && !payload.loading &&
         (scopeChanged || Object.hasOwn(payload,'planStatus') || Object.hasOwn(payload,'rawPlanStatus'))) {

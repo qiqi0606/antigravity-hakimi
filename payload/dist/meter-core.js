@@ -1097,6 +1097,26 @@
     };
   }
 
+  // Project a history response to the current Windows profile. Archived
+  // counters remain useful without proving ownership of a current balance.
+  function windowsHistoryForDisplay(data) {
+    if (!data || typeof data !== 'object' || data.loading ||
+        (!Object.hasOwn(data,'planStatus') && !Object.hasOwn(data,'rawPlanStatus') &&
+         !data.isAccountSwitched && !data.forceReset)) return data;
+    const plan = Object.hasOwn(data,'planStatus') ? data.planStatus : data.rawPlanStatus;
+    const raw = Object.hasOwn(data,'rawPlanStatus') ? data.rawPlanStatus : plan;
+    const key = status => typeof status?.email === 'string' ? status.email.trim().toLowerCase() : '';
+    const archive = !!(plan?.isArchiveFallback || raw?.isArchiveFallback);
+    const unavailable = !!(plan?.isUnavailable || raw?.isUnavailable);
+    if (!archive && !unavailable && key(plan) && key(plan) === key(raw)) return data;
+    const unknown = {status:'unidentified', ...(archive ? {isArchiveFallback:true} : {}),
+      ...(unavailable ? {isUnavailable:true} : {})};
+    const result = {...data,planStatus:unknown,rawPlanStatus:unknown,
+      cascadeModelConfigs:[],modelCapabilitiesById:null,quotaCycleSummary:null};
+    delete result.customPlanSettings;
+    return result;
+  }
+
   function validWindowsReceiptId(id) {
     return typeof id === 'string' && id.length <= 1024 && !!id.trim() &&
       !Object.hasOwn(Object.prototype, id) && !/transcript\.jsonl#/i.test(id) &&
@@ -1711,6 +1731,7 @@
     parseUserPlanStatus,
     windowsModelFields,
     validWindowsReceiptId,
+    windowsHistoryForDisplay,
     parseGeneratorCall,
     extractModelString,
     normalizeTokenHistoryPayload,

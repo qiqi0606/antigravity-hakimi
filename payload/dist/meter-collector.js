@@ -1204,7 +1204,10 @@ async function fetchLiveUserStatus(request, prevStatus = null, options = {}) {
     parsed.modelQuotaGroups = quotaGroups;
   } else if (
     Array.isArray(prevStatus?.modelQuotaGroups) &&
-    (!parsed.email || !prevStatus.email || parsed.email === prevStatus.email)
+    (process.platform === 'win32'
+      ? Boolean(normalizeEmailKey(parsed.email)) &&
+        normalizeEmailKey(parsed.email) === normalizeEmailKey(prevStatus.email)
+      : (!parsed.email || !prevStatus.email || parsed.email === prevStatus.email))
   ) {
     parsed.modelQuotaGroups = prevStatus.modelQuotaGroups;
   }
@@ -1245,6 +1248,11 @@ async function fetchUserStatusFromHost(options = {}) {
       }
       return parsed;
     } catch {
+      if (process.platform === 'win32') {
+        // A concurrent successful response may already have replaced this entry.
+        if (remoteHostUserStatusCache.get(cacheKey) === cached) remoteHostUserStatusCache.delete(cacheKey);
+        return null;
+      }
       return options.requireLive ? null : (cached?.data || null);
     }
   }
@@ -1252,6 +1260,7 @@ async function fetchUserStatusFromHost(options = {}) {
   if (!options.agDir && !options.requireLive && !options.force && !shouldForceQuota && cachedHostUserStatus && now - cachedHostUserStatusAt < 60000) {
     return cachedHostUserStatus;
   }
+  const previous = options.agDir ? null : cachedHostUserStatus;
   try {
     const { connect } = require('./local-api');
     const api = await connect();
@@ -1270,6 +1279,13 @@ async function fetchUserStatusFromHost(options = {}) {
     }
     return parsed;
   } catch {
+    if (process.platform === 'win32') {
+      if (!options.agDir && cachedHostUserStatus === previous) {
+        cachedHostUserStatus = null;
+        cachedHostUserStatusAt = cachedTokenHistoryAt = 0;
+      }
+      return null;
+    }
     return options.requireLive ? null : (cachedHostUserStatus || null);
   }
 }
@@ -2187,6 +2203,7 @@ async function collectTokenHistoryAsync(options = {}) {
       };
     }
     const emptyRemotePlan = parseUserPlanStatus(null);
+    if (process.platform === 'win32') emptyRemotePlan.isUnavailable = true;
     return {
       ...base,
       cascadeModelConfigs: [],
@@ -2666,7 +2683,8 @@ async function collectTokenHistoryAsync(options = {}) {
   const currentAccountKey = liveFetchSucceeded
     ? (livePlanStatus?.email || null)
     : (livePlanStatus?.email || archiveV2.planStatus?.email || null);
-  const currentCustom = resolveAccountCustomPlan(customSettingsAll, currentAccountKey);
+  const currentCustom = localWindows && (!liveFetchSucceeded || !normalizeEmailKey(currentAccountKey))
+    ? null : resolveAccountCustomPlan(customSettingsAll, currentAccountKey);
 
   const effectivePlanStatus = resolveEffectivePlanStatus(livePlanStatus, currentCustom, {
     cachedLivePlan: liveFetchSucceeded ? null : archiveV2.planStatus,
@@ -2674,6 +2692,9 @@ async function collectTokenHistoryAsync(options = {}) {
   });
   if (usedArchiveFallback && effectivePlanStatus && typeof effectivePlanStatus === 'object') {
     effectivePlanStatus.isArchiveFallback = true;
+  }
+  if (localWindows && !liveFetchSucceeded && effectivePlanStatus && !usedArchiveFallback) {
+    effectivePlanStatus.isUnavailable = true;
   }
 
   // 结合持久化逐请求账本与本次新解析的调用（仅统计 Token 与测速样本）

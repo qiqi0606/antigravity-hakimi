@@ -1183,7 +1183,7 @@ test('Windows shortcut recording respects composition, the close shortcut and Ct
   });
   try {
     const model=attachMockModelSelectorFiber(trigger);
-    api.applyTokenHistoryPayload({rawPlanStatus:{status:'identified',
+    api.applyTokenHistoryPayload({rawPlanStatus:{status:'identified',email:'shortcuts@example.invalid',
       modelQuotaGroups:[{displayName:'Gemini Models',buckets:[{window:'weekly',remainingFraction:.7}]}]},
       summary:{grandTotalTokens:0},dailyMap:{}});
     await new Promise(resolve=>setImmediate(resolve));
@@ -1324,7 +1324,7 @@ test('Windows retains historical totals without restoring an old account from la
         assert.equal(top('t-total-val').textContent,'3.0K');
         assert.notEqual(top('p-det-account').textContent,email);
         if (next?.email) assert.equal(top('p-det-account').textContent,next.email);
-        assert.equal(top('p-det-name').textContent,next?.tierName || '—');
+        assert.equal(top('p-det-name').textContent,next?.isArchiveFallback ? '—' : next?.tierName || '—');
         assert.equal(top('p-det-credits').textContent,'—');
         assert.equal(top('p-det-flow-credits').textContent,'—');
         assert.equal(api.getModelQuotaStateForTest().groupsCount,0);
@@ -1720,5 +1720,62 @@ test('Windows account controls refresh only the current plan and clear it across
     await api.setPanelLanguage('en',{persist:false});
     assert.equal(ui().titleText,'Account status');
     assert.equal(read.every(o=>Object.keys(o).join() === 'readLiveStatus'),true);
+  } finally {api.dispose();}
+});
+
+test('Windows quota fallback needs two matching identities and expires after a failed account read',async()=>{
+  if (process.platform!=='win32') return;
+  const remoteHostId='windows-expire-quota';
+  const email='owner@example.invalid';
+  const read=(account,quota,force=true)=>fetchUserStatusFromHost({remoteHostId,force,requestFn:async method=>{
+    if (method==='GetUserStatus') {
+      if (account===null) throw Error('offline');
+      return {userStatus:{email:account}};
+    }
+    if (method==='RetrieveUserQuotaSummary') {
+      if (!quota) throw Error('no quota');
+      return {response:{groups:[{displayName:'Gemini Models',buckets:[{window:'weekly',remainingFraction:.55}]}]}};
+    }
+    return {};
+  }});
+  assert.equal((await read(email,true)).modelQuotaGroups.length,1);
+  assert.equal((await read(' OWNER@example.invalid ',false)).modelQuotaGroups.length,1);
+  assert.equal((await read('',false)).modelQuotaGroups,undefined);
+  assert.equal((await read(email,true)).modelQuotaGroups.length,1);
+  assert.equal(await read(null,false),null);
+  assert.equal((await read('other@example.invalid',false,false)).modelQuotaGroups,undefined);
+  assert.equal((await read(email,true)).modelQuotaGroups.length,1);
+  assert.equal((await read('other@example.invalid',false)).modelQuotaGroups,undefined);
+});
+
+test('Windows sign-out drops unowned, archived and mismatched quota without erasing historical totals',()=>{
+  const {api,doc}=bootQuotaRendererFixture({platform:'Win32'});
+  const top=id=>doc.getElementById('ag-context-meter').shadowRoot.getElementById(id);
+  const email='previous@example.invalid';
+  const plan={email,status:'identified',tierName:'Old',promptCredits:{available:762,monthly:800}};
+  const group={displayName:'Gemini Models',buckets:[{window:'weekly',remainingFraction:.84}]};
+  const raw={...plan,modelQuotaGroups:[group]};
+  const config=[{modelId:'a',maxTokens:30000,label:'Before'}];
+  try {
+    for (const payload of [
+      {planStatus:null,rawPlanStatus:raw},
+      {planStatus:{...plan,email:''},rawPlanStatus:{...raw,email:''}},
+      {planStatus:{...plan,isArchiveFallback:true},rawPlanStatus:raw},
+      {planStatus:{...plan,isUnavailable:true},rawPlanStatus:raw},
+      {planStatus:{...plan,email:'other@example.invalid'},rawPlanStatus:raw},
+      {planStatus:plan,rawPlanStatus:{...raw,email:null}},
+    ]) {
+      api.applyTokenHistoryPayload({planStatus:plan,rawPlanStatus:raw,cascadeModelConfigs:config,
+        dailyMap:{'2026-11-24':{total:3000,input:2600,cache:200,output:200,steps:1}},summary:{grandTotalTokens:3000}});
+      assert.equal(api.getModelQuotaStateForTest().groupsCount,1);
+      assert.equal(top('p-det-account').textContent,email);
+      api.applyTokenHistoryPayload({...payload,cascadeModelConfigs:config});
+      assert.equal(api.getModelQuotaStateForTest().groupsCount,0);
+      assert.equal(api.getModelQuotaStateForTest().configsCount,0);
+      assert.equal(top('p-det-credits').textContent,'—');
+      assert.doesNotMatch(top('plan-summary-text').textContent,/刚刚更新|Old/);
+      assert.notEqual(top('p-det-account').textContent,email);
+      assert.equal(top('t-total-val').textContent,'3.0K');
+    }
   } finally {api.dispose();}
 });

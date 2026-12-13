@@ -39,7 +39,7 @@
       api.applyTokenHistoryPayload({
         summary:{grandTotalTokens:1000,totalInputTokens:600,totalOutputTokens:200,totalCacheTokens:200},
         dailyMap:{[date]:{total:1000,input:600,output:200,cache:200,steps:1}},
-        rawPlanStatus:{status:'identified',modelQuotaGroups:[{displayName:'Gemini Models',
+        rawPlanStatus:{status:'identified',email:'layout@example.invalid',modelQuotaGroups:[{displayName:'Gemini Models',
           buckets:[{window:'weekly',remainingFraction,resetTime:new Date(Date.now()+86400000).toISOString()},
             {window:'5h',remainingFraction:.12,resetTime:new Date(Date.now()+3600000).toISOString()}]}]},
       });

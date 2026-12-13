@@ -2288,7 +2288,7 @@ async function handleTokenHistory(event, force, deps = {}) {
   const collectHistory = async options => {
     const data = await collect(options);
     if (!windows || !data) return data;
-    const {customPlanSettings,uiPreferences,...result} = data;
+    const {customPlanSettings,uiPreferences,...result} = require('./meter-core').windowsHistoryForDisplay(data);
     result.uiPreferences = require('./windows-preferences').uiProjection(uiPreferences,Boolean(options.remoteUserStatusOptions));
     return result;
   };
