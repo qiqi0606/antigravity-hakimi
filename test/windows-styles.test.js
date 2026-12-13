@@ -31,7 +31,7 @@ test('Windows reference views require each visible control, 16 computed properti
   for (const item of matrix) {
     const {scene,theme,scale}=item;
     const parts=Object.fromEntries(expectedParts(scene).map(id=>[id,{rect:[3,5,75,28],css:Array(16).fill('auto')}]));
-    const sample={exit:0,metrics:{scene,theme,scale,ready:true,viewport:[1440,960],parts},
+    const sample={exit:0,metrics:{scene,theme,scale,ready:true,viewport:[1440,960],parts,themeColors:['rgb(1, 2, 3)','rgb(5, 6, 7)']},
       image:{width:1440*scale,height:960*scale,sha256:'b'.repeat(64)}};
     assert.equal(validMeasurement(sample,item),true);
     for (const change of [
@@ -43,5 +43,21 @@ test('Windows reference views require each visible control, 16 computed properti
       change(invalid);
       assert.equal(validMeasurement(invalid,item),false);
     }
+  }
+});
+
+test('Windows platform text policy cannot hide a change outside the two exact CLI labels',()=>{
+  const {labelDifference}=require('../windows/style-evidence');
+  const item={scene:'settings',scale:1.5};
+  const upstream={text:'⌨️ agy CLI 地区解锁',rect:[100,200,225,215],css:Array(6).fill('a')};
+  const windows={...upstream,text:'⌨️ agy CLI / VS Code',rect:[100,200,236,215]};
+  const delta={changed:223,bounds:[215,302,346,322]};
+  assert.equal(labelDifference(item,upstream,windows,delta),true);
+  for (const bad of [{text:'other'},{css:[]},{rect:[101,200,236,215]},{rect:[100,200,800,215]}]) {
+    assert.equal(labelDifference(item,upstream,{...windows,...bad},delta),false);
+  }
+  assert.equal(labelDifference({...item,scene:'context'},upstream,windows,delta),false);
+  for (const bounds of [[100,302,346,322],[215,280,346,322],[215,302,380,322],[215,302,346,334]]) {
+    assert.equal(labelDifference(item,upstream,windows,{...delta,bounds}),false);
   }
 });

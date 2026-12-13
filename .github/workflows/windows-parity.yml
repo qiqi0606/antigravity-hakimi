@@ -60,6 +60,16 @@ jobs:
         if: success() && steps.scope.outputs.mode != 'renderer' && steps.renderer.outputs.renderer_changed != 'true'
         shell: pwsh
         run: node windows/style-runner.js
+      - name: Record compact visual metrics before archiving all screenshots
+        if: always() && (steps.styles.outcome == 'success' || steps.styles.outcome == 'failure')
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-style-index-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            artifacts/verify/styles/comparison.json
+            artifacts/verify/styles/comparison.md
+          if-no-files-found: error
+          retention-days: 14
       - name: Preserve both sides of the visual comparison
         if: always() && (steps.styles.outcome == 'success' || steps.styles.outcome == 'failure')
         uses: actions/upload-artifact@v4

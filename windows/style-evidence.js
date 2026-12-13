@@ -33,6 +33,8 @@ function validMeasurement(sample,{scene,theme,scale}) {
   if (sample?.exit!==0 || m?.ready!==true || m.scene!==scene || m.theme!==theme || m.scale!==scale ||
       !equal(m.viewport,[1440,960]) || !image || image.width!==1440*scale || image.height!==960*scale ||
       !/^[0-9a-f]{64}$/.test(image.sha256) || !m.parts) return false;
+  if (scene==='auto' && (!Array.isArray(m.themeColors) || m.themeColors.length!==2 ||
+      m.themeColors[0]===m.themeColors[1] || m.themeColors.some(c=>!/^rgb\(/.test(c)))) return false;
   const ids=expectedParts(scene);
   return Object.keys(m.parts).length===ids.length && ids.every(id=>{
     const {rect,css}=m.parts[id]||{};
@@ -94,11 +96,30 @@ function difference(one,two) {
   }
   return {changed,bounds:changed?[x0,y0,x1,y1]:null};
 }
+// Keep the full image delta. The only allowed textual divergence is the
+// real Windows CLI / VS Code entry instead of unsupported regional controls.
+// Require the measured text bounds, style and exact labels on both sides.
+function labelDifference(item,first,second,delta) {
+  if (!['settings','palette'].includes(item.scene) || !delta?.changed || !delta.bounds ||
+      first?.text!=='⌨️ agy CLI 地区解锁' || second?.text!=='⌨️ agy CLI / VS Code' ||
+      !Array.isArray(first.css) || first.css.length!==6 || !equal(first.css,second.css)) return false;
+  const boxes=[first.rect,second.rect];
+  if (!boxes.every(r=>Array.isArray(r) && r.length===4 && r.every(Number.isFinite) &&
+      r[0]>=0 && r[1]>=0 && r[2]<=1440 && r[3]<=960 && r[0]<r[2] && r[1]<r[3] &&
+      r[2]-r[0]<=180 && r[3]-r[1]<=26)) return false;
+  if (first.rect[0]!==second.rect[0] || first.rect[1]!==second.rect[1] || first.rect[3]!==second.rect[3]) return false;
+  const [x,y,right,bottom]=delta.bounds;
+  return x>=Math.floor(first.rect[0]*item.scale)-1 && y>=Math.floor(first.rect[1]*item.scale)-1 &&
+    right<=Math.ceil(Math.max(first.rect[2],second.rect[2])*item.scale)+1 &&
+    bottom<=Math.ceil(first.rect[3]*item.scale)+1;
+}
 function compare(item,upstream,windows,a,b) {
   const valid=[upstream,windows].every(v=>validMeasurement(v,item)) &&
     equal(imageRecord(a),upstream.image) && equal(imageRecord(b),windows.image);
   const parts=expectedParts(item.scene).filter(name=>!equal(upstream?.metrics?.parts?.[name],windows?.metrics?.parts?.[name]));
   const delta=valid?difference(a,b):null;
-  return {...item,valid,delta,parts,passed:valid && delta.changed===0 && !parts.length};
+  if (!equal(upstream?.metrics?.themeColors,windows?.metrics?.themeColors)) parts.push('auto-theme');
+  const platformLabel=valid && !parts.length && labelDifference(item,upstream.metrics.cli,windows.metrics.cli,delta);
+  return {...item,valid,delta,parts,platformLabel,passed:valid && delta.changed===0 && !parts.length};
 }
-module.exports={pin,assets,matrix,expectedParts,validMeasurement,difference,compare};
+module.exports={pin,assets,matrix,expectedParts,validMeasurement,difference,labelDifference,compare};

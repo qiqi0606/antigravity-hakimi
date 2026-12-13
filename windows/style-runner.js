@@ -77,7 +77,16 @@ async function render(item,variant) {
     if ('http://'+req.headers.host!==origin) return res.writeHead(403).end();
     res.setHeader('Cache-Control','no-store');
     res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'");
+    // Edge reserves space for browser chrome during page load, then resizes
+    // to the screenshot bounds. Keep CSS dimensions fixed through both steps.
+    if (req.method==='GET' && req.url==='/frame/'+key) {
+      res.setHeader('Content-Security-Policy',"default-src 'none'; frame-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'");
+      return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(
+        '<!doctype html><style>body{margin:0;overflow:hidden}iframe{display:block;border:0;width:1440px;height:960px}</style>'+
+        '<iframe title="Offline UI comparison" src="/c/'+key+'"></iframe>');
+    }
     if (req.method==='GET' && req.url==='/c/'+key) {
+      res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self'");
       return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(markup(item));
     }
     if (req.method==='GET' && resources[variant].has(req.url.slice(1))) {
@@ -99,7 +108,7 @@ async function render(item,variant) {
     await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
     const args=['--headless','--no-first-run','--disable-extensions','--disable-background-networking','--no-default-browser-check',
       '--user-data-dir='+path.join(profile.dir,'edge'),'--window-size=1440,960','--force-device-scale-factor='+item.scale,
-      '--virtual-time-budget=4600','--screenshot='+output,'http://127.0.0.1:'+server.address().port+'/c/'+key];
+      '--virtual-time-budget=4600','--screenshot='+output,'http://127.0.0.1:'+server.address().port+'/frame/'+key];
     const exit=await new Promise((resolve,reject)=>{
       const child=spawn(edge,args,{cwd:profile.dir,stdio:'ignore',timeout:45000,windowsHide:true,env:{...childEnv,
         USERPROFILE:profile.dir,HOME:profile.dir,TEMP:profile.dir,TMP:profile.dir,LOCALAPPDATA:local,APPDATA:roaming}});
@@ -129,17 +138,18 @@ async function main() {
     const passed=rows.filter(row=>row.passed).length;
     const observed=rows.filter(row=>row.valid).length;
     const report={baseline:pin,revision:env.GITHUB_SHA,synthetic:true,host:'Windows Edge',sources,
-      expected:matrix.length,observed,passed,rows};
+      expected:matrix.length,observed,passed,platformLabels:rows.filter(r=>r.platformLabel).length,rows};
     fs.writeFileSync(path.join(dest,'comparison.json'),JSON.stringify(report,null,2));
   }
   const count=rows.filter(r=>r.passed).length;
+  const labels=rows.filter(r=>r.platformLabel).length;
   const md=['## 同一 Windows Edge 环境下的上游与 Windows 渲染对照',
     '固定上游 '+pin+'，使用合成数据。相同 DPI、语言、尺寸和数据，逐像素比较整张 PNG，并比较可见控件的位置、尺寸和样式。',
-    '通过 '+count+' / '+matrix.length+'。此项未验证 macOS 原生字体、真实登录和桌面宿主。','',
+    '整图和样式完全匹配 '+count+' / '+matrix.length+'。仅 CLI 标题文字不同 '+labels+'，单列为平台差异。此项未验证 macOS 原生字体、真实登录和桌面宿主。','',
     '| 场景 | 控件可见 | 不同像素 | 样式差异 |','|---|---|---|---|',
-    ...rows.map(r=>'| '+r.base+' | '+(r.valid?'是':'未核实')+' | '+(r.delta?.changed??'未比较')+' | '+(r.parts?.join(', ')||'—')+' |'),''];
+    ...rows.map(r=>'| '+r.base+' | '+(r.valid?'是':'未核实')+' | '+(r.delta?.changed??'未比较')+' | '+(r.platformLabel?'仅 CLI 平台文案':r.parts?.join(', ')||'—')+' |'),''];
   fs.writeFileSync(path.join(dest,'comparison.md'),md.join('\n'));
   if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY,md.join('\n'));
-  if (count!==matrix.length) process.exitCode=1;
+  if (count+labels!==matrix.length) process.exitCode=1;
 }
 main().catch(error=>{console.error(error.code||error.name);process.exitCode=1;});

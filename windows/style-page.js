@@ -67,10 +67,20 @@
       await delay(750);
       if (scene==='auto') {
         // Exercise the normal observer instead of explicitly setting the theme.
-        document.body.className='theme-'+(theme==='light'?'dark':'light');
-        await delay(200);
-        if (api.theme()===theme) throw Error('theme:intermediate');
-        document.body.className='theme-'+theme;
+        const switchTo=async name=>{
+          document.body.className='theme-'+name;
+          await delay(300);
+          const meter=document.getElementById('ag-context-meter');
+          const card=document.getElementById('ag-model-quota-host');
+          if (api.theme()!==name || meter.getAttribute('data-theme')!==name ||
+              card.getAttribute('data-theme')!==name) throw Error('theme:host');
+          return getComputedStyle(meter).color;
+        };
+        const reverse=theme==='light'?'dark':'light';
+        const before=await switchTo(reverse);
+        const after=await switchTo(theme);
+        if (!before || !after || before===after) throw Error('theme:paint');
+        compare.themeColors=[before,after];
       } else api.setTheme(theme);
       await delay(350);
       if (api.theme()!==theme) throw Error('theme:requested');
@@ -90,6 +100,19 @@
       }
       await document.fonts.ready;
       await delay(800);
+      // Compare settled states, not two independently sampled transition frames.
+      for (const animation of document.getAnimations()) {
+        if (Number.isFinite(animation.effect?.getComputedTiming().endTime)) animation.finish();
+      }
+      if (scene==='settings' || scene==='palette') {
+        const title=top('btn-collapse-cli-unlock').querySelector('[data-i18n="settings.cliUnlock.title"]');
+        const range=document.createRange();
+        range.selectNodeContents(title);
+        const {left,top:y,right,bottom}=range.getBoundingClientRect();
+        const style=getComputedStyle(title);
+        compare.cli={text:title.textContent.trim(),rect:[left,y,right,bottom],
+          css:[style.color,style.fontFamily,style.fontSize,style.fontWeight,style.lineHeight,style.letterSpacing]};
+      }
       for (const id of ['badge','badge-pct-val','badge-speed','badge-cache','badge-tokens','token-amount']) inspect(top(id));
       if (top('badge-pct-val').textContent.trim()!=='60%' || top('token-amount').textContent.trim()!=='120.0K') {
         throw Error('data:counters');
