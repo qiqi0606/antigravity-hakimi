@@ -1573,3 +1573,57 @@ test('Windows rejects a late history error from account A and reads account B ag
     assert.equal(account(),'second@example.invalid');
   } finally {api.dispose();}
 });
+
+test('Windows visibly labels last-known SSH quota until a successful same-host retry replaces it',async()=>{
+  let now=Date.parse('2026-11-14T12:00:00.000Z'),reads=0;
+  class Clock extends Date { static now(){return now;} }
+  const {api,doc}=bootQuotaRendererFixture({clock:Clock,platform:'Win32',remote:{kind:'ssh',hostId:'same-host'},
+    contextMeterAPI:{
+      getSessionMetadata:async()=>({ok:true,data:{generatorMetadata:[]}}),
+      getTokenHistory:async()=>{
+        if (++reads===2) return {ok:false,code:'REMOTE_HISTORY_UNAVAILABLE'};
+        const buckets=[{window:'weekly',remainingFraction:reads===1 ? .62 : .47},
+          {window:'5h',remainingFraction:reads===1 ? .73 : .55}];
+        return {ok:true,data:{dailyMap:{'2026-11-13':{total:3000,input:3000}},
+          rawPlanStatus:{status:'identified',email:'same@example.invalid',
+            modelQuotaGroups:[{displayName:'Gemini Models',buckets}]}}};
+      }
+    }});
+  const host=doc.getElementById('ag-model-quota-host');
+  const card=id=>host.shadowRoot.getElementById('model-quota-'+id);
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  const state=()=>api.getModelQuotaStateForTest();
+  try {
+    await flush();
+    assert.equal(state().quotaSynced,true);
+    assert.equal(state().progressValue,38);
+    assert.equal(card('sync').hidden,true);
+    now+=120000;
+    api.tickForTest();
+    await flush();
+    assert.equal(reads,2);
+    assert.equal(state().quotaSynced,false);
+    assert.equal(state().progressValue,38);
+    assert.equal(state().progress5hValue,27);
+    assert.equal(card('sync').hidden,false);
+    assert.match(card('sync').textContent,/未同步/);
+    assert.equal(host.getAttribute('data-unsynced'),'true');
+    for (const id of ['progress','5h-progress']) assert.match(card(id).getAttribute('aria-describedby'),/model-quota-sync/);
+    assert.equal(doc.getElementById('ag-context-meter').shadowRoot.getElementById('t-total-val').textContent,'3.0K');
+    await api.setPanelLanguage('en',{persist:false});
+    assert.match(card('sync').textContent,/Last known quota/);
+    card('minimize').click();
+    assert.match(card('dot').getAttribute('aria-label'),/Last known quota/);
+    now+=2500;
+    api.tickForTest();
+    await flush();
+    assert.equal(reads,3);
+    assert.equal(state().quotaSynced,true);
+    assert.equal(state().progressValue,53);
+    assert.equal(state().progress5hValue,45);
+    assert.equal(host.hasAttribute('data-unsynced'),false);
+    assert.equal(card('sync').hidden,true);
+    assert.equal(card('dot').getAttribute('aria-label'),'Expand model quota');
+    assert.equal(card('progress').getAttribute('aria-describedby'),'model-quota-amount');
+  } finally {api.dispose();}
+});

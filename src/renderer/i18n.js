@@ -634,6 +634,8 @@
 
       'quota.label': { 'zh-CN': '模型额度', 'zh-TW': '模型額度', en: 'Model quota' },
       'quota.unavailable': { 'zh-CN': '暂无额度数据', 'zh-TW': '暫無額度資料', en: 'Quota unavailable' },
+      'quota.stale': { 'zh-CN': '未同步，显示上次额度', 'zh-TW': '未同步，顯示上次額度', en: 'Not synced · Last known quota' },
+      'quota.syncFailed': { 'zh-CN': '暂时无法同步额度', 'zh-TW': '暫時無法同步額度', en: 'Quota sync unavailable' },
       'quota.windowUsed': { 'zh-CN': '{window}已用 {percent}%', 'zh-TW': '{window}已用 {percent}%', en: '{window} · {percent}% used' },
       'quota.window.5h': { 'zh-CN': '5 小时', 'zh-TW': '5 小時', en: '5h' },
       'quota.window.daily': { 'zh-CN': '每日', 'zh-TW': '每日', en: 'Daily' },

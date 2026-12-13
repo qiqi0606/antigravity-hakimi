@@ -193,7 +193,9 @@
       border-radius:999px;background:var(--ag-quota-bg);cursor:pointer;
       transition:transform .15s ease,border-color .15s ease,background-color .15s ease;
     }
-    #model-quota-dot[hidden]{display:none!important}
+    #model-quota-dot[hidden],#model-quota-sync[hidden]{display:none!important}
+    #model-quota-sync{font-size:11px;line-height:1.35;color:var(--ag-quota-warn);overflow-wrap:anywhere}
+    :host([data-unsynced]) #model-quota-dot{border:1px dashed var(--ag-quota-warn)}
     :host([data-dock="fixed"]) #model-quota-dot{
       background:var(--ag-quota-fixed-bg);
       backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
@@ -290,6 +292,7 @@
         </span>
       </div>
     </div>
+    <div id="model-quota-sync" hidden role="status" aria-live="polite"></div>
     <span id="model-quota-description" class="sr-only" data-i18n="quota.label">模型额度用量</span>
     <div id="model-quota-row-primary" class="quota-row" data-state="normal">
       <div class="quota-row-meta">
@@ -531,6 +534,7 @@
   const msEl = id => shortcutsShadow.getElementById(id);
   const qDom = {
     card: qEl('model-quota'),
+    sync: qEl('model-quota-sync'),
     dotBtn: qEl('model-quota-dot'),
     dotOuterRing: qEl('model-quota-dot-outer-ring'),
     dotInnerTrack: qEl('model-quota-dot-inner-track'),
@@ -1752,6 +1756,7 @@
       configuredShortcutCount,
       shortcutsPopoverOpen ? 'pop1' : 'pop0',
       state.quotaSynced ? '1' : '0',
+      state.windowsHistoryUnavailable ? 'stale' : '',
       show5hQuota ? '5h1' : '5h0',
       quotaDisplayMode,
       effectiveMinimized ? 'min1' : 'min0',
@@ -1851,6 +1856,13 @@
     if (effectiveMinimized && typeof closeAccountsPopover === 'function') closeAccountsPopover();
     if (typeof syncQuotaCardAccountsButton === 'function') syncQuotaCardAccountsButton();
     qSetText(qDom.label, model);
+    const syncNotice = state.windowsHistoryUnavailable
+      ? t(hasPrimary ? 'quota.stale' : 'quota.syncFailed') : '';
+    qSetText(qDom.sync, syncNotice);
+    qSetHidden(qDom.sync, !syncNotice);
+    qSetAttr(quotaHost, 'data-unsynced', syncNotice ? 'true' : null);
+    qSetAttr(qDom.primary.progress, 'aria-describedby', 'model-quota-amount' + (syncNotice ? ' model-quota-sync' : ''));
+    qSetAttr(qDom.fiveHour.progress, 'aria-describedby', 'model-quota-5h-amount' + (syncNotice ? ' model-quota-sync' : ''));
 
     // 快捷切换设置按钮与已配置指示点
     if (qDom.shortcutsBtn) {
@@ -1962,7 +1974,7 @@
       ? `${model} (${switcherInfo.effortLabel})`
       : (selected.rawText || model);
     const tooltipParts = [
-      modelDispForTip,
+      modelDispForTip, syncNotice,
       hasPrimary ? formatQuotaTooltipEntry(primaryBucket, primaryPercent) : t('quota.unavailable')
     ];
     if (secondary5hBucket) tooltipParts.push(formatQuotaTooltipEntry(secondary5hBucket, percent5h));
@@ -1971,7 +1983,7 @@
     if (qDom.dotBtn) {
       const dotTip = `${tooltip} · ${t('quota.expand')}`;
       if (qDom.dotBtn.title !== dotTip) qDom.dotBtn.title = dotTip;
-      qSetAttr(qDom.dotBtn, 'aria-label', t('quota.expand'));
+      qSetAttr(qDom.dotBtn, 'aria-label', syncNotice ? dotTip : t('quota.expand'));
     }
 
     if (shortcutsPopoverOpen) {
