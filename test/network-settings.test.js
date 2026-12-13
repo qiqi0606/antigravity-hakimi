@@ -362,3 +362,51 @@ test('configureProxySession never overwrites non-default or Remote SSH partition
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Windows proxy restarts restore inherited single-case aliases and never claim an unidentified SSH session', {
+  skip:process.platform!=='win32',
+},()=>{
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'代理 设置 '));
+  try {
+    const file=path.resolve(__dirname,'../payload/dist/hakimi-network.js');
+    const program=`(async()=>{
+      const assert=require('node:assert/strict');
+      const network=require(${JSON.stringify(file)});
+      const inherited={HTTP_PROXY:'http://inherited.invalid:8000',https_proxy:'http://inherited.invalid:8443',NO_PROXY:'intranet.invalid'};
+      process.env.HAKIMI_NETWORK_ORIGINAL_ENV=JSON.stringify(inherited);
+      network.applyProxyEnvironment({enabled:false});
+      assert.equal(process.env.http_proxy,inherited.HTTP_PROXY);
+      assert.equal(process.env.HTTPS_PROXY,inherited.https_proxy);
+      assert.equal(process.env.no_proxy,inherited.NO_PROXY);
+      assert.equal(process.env.HAKIMI_NETWORK_ORIGINAL_ENV,undefined);
+      const url='http://127.0.0.1:7897';
+      const local=[],other=[];
+      const primary={setProxy:async settings=>local.push(settings)};
+      const ssh={setProxy:async settings=>other.push(settings)};
+      const host={app:{whenReady:async()=>{}},session:{defaultSession:primary}};
+      network.saveNetworkSettings({enabled:true,url});
+      network.initializeNetwork(host);
+      await new Promise(setImmediate);
+      assert.equal(process.env.https_proxy,url);
+      assert.equal(process.env.HTTP_PROXY,url);
+      assert.deepEqual(process.env.NO_PROXY.split(','),['intranet.invalid','localhost','127.0.0.1','::1']);
+      await network.configureProxySession(ssh,{session:{}});
+      await network.configureProxySession(ssh,{get session(){throw Error('not ready');}});
+      await network.configureProxySession(ssh,host);
+      assert.equal(other.length,0);
+      assert.equal(local.length,1);
+      assert.equal(local[0].proxyRules,url);
+      network.applyProxyEnvironment({enabled:true,url:'http://127.0.0.1:8888'});
+      network.applyProxyEnvironment({enabled:false});
+      network.applyProxyEnvironment({enabled:false});
+      assert.equal(process.env.Http_Proxy,inherited.HTTP_PROXY);
+      assert.equal(process.env.https_proxy,inherited.https_proxy);
+      assert.equal(process.env.No_Proxy,inherited.NO_PROXY);
+      assert.equal(process.env.HAKIMI_NETWORK_ORIGINAL_ENV,undefined);
+    })();`;
+    const child=spawnSync(process.execPath,['-e',program],{
+      env:{...process.env,AG_METER_STATE_DIR:directory},windowsHide:true,encoding:'utf8',timeout:15000,
+    });
+    assert.equal(child.status,0,child.stderr);
+  } finally {fs.rmSync(directory,{recursive:true,force:true});}
+});

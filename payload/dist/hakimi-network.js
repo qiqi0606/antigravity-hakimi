@@ -3,6 +3,7 @@
 const { loadModulesConfig, saveModulesConfig } = require('./modules-config');
 
 const ENV_KEYS = ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 'NO_PROXY', 'no_proxy'];
+const WINDOWS_ENV_KEYS = ['HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY'];
 const ORIGINAL_ENV = 'HAKIMI_NETWORK_ORIGINAL_ENV';
 let active = { enabled: false, url: '' };
 
@@ -30,27 +31,33 @@ function normalizeProxy(config) {
   return { enabled, url: normalizedUrl };
 }
 
-function readOriginalEnvSnapshot(env) {
+function readOriginalEnvSnapshot(env, keys) {
   if (typeof env[ORIGINAL_ENV] === 'string' && env[ORIGINAL_ENV].trim()) {
     try {
       const parsed = JSON.parse(env[ORIGINAL_ENV]);
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         const out = {};
-        for (const key of ENV_KEYS) {
-          if (typeof parsed[key] === 'string') out[key] = parsed[key];
+        for (const key of keys) {
+          // A snapshot from a previous launcher may only use the lower-case
+          // spelling. Windows process.env exposes both aliases as one slot.
+          const value = keys === WINDOWS_ENV_KEYS ? parsed[key] ?? parsed[key.toLowerCase()] : parsed[key];
+          if (typeof value === 'string') out[key] = value;
         }
         return out;
       }
     } catch {}
   }
-  return Object.fromEntries(ENV_KEYS.filter(key => env[key] !== undefined).map(key => [key, env[key]]));
+  return Object.fromEntries(keys.filter(key => env[key] !== undefined).map(key => [key, env[key]]));
 }
 
 // Preserve the launcher's environment across app.relaunch and detached cold restarts.
 // The snapshot travels only with the process environment, never in saved settings.
 function applyProxyEnvironment(config, env = process.env) {
-  const original = readOriginalEnvSnapshot(env);
-  for (const key of ENV_KEYS) {
+  const windows = process.platform === 'win32' && env === process.env;
+  const keys = windows ? WINDOWS_ENV_KEYS : ENV_KEYS;
+  if (windows && !config?.enabled && env[ORIGINAL_ENV] === undefined) return;
+  const original = readOriginalEnvSnapshot(env, keys);
+  for (const key of keys) {
     if (original[key] === undefined) delete env[key];
     else env[key] = original[key];
   }
@@ -58,13 +65,14 @@ function applyProxyEnvironment(config, env = process.env) {
   if (!config || !config.enabled || !config.url) return;
 
   env[ORIGINAL_ENV] = JSON.stringify(original);
-  for (const key of ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy']) env[key] = config.url;
+  for (const key of keys) if (key.toUpperCase() !== 'NO_PROXY') env[key] = config.url;
   const bypass = [...new Set([
     ...(original.NO_PROXY || '').split(','),
     ...(original.no_proxy || '').split(','),
     'localhost', '127.0.0.1', '::1'
   ].filter(Boolean))].join(',');
-  env.NO_PROXY = env.no_proxy = bypass;
+  env.NO_PROXY = bypass;
+  if (!windows) env.no_proxy = bypass;
 }
 
 function isIsolatedOrRemoteSession(ses, electronMod) {
@@ -81,7 +89,11 @@ function isIsolatedOrRemoteSession(ses, electronMod) {
     if (defaultSes && ses !== defaultSes) {
       return true;
     }
-  } catch {}
+    // Never guess the default partition during early Windows SSH startup.
+    if (!defaultSes && process.platform === 'win32') return true;
+  } catch {
+    if (process.platform === 'win32') return true;
+  }
   return false;
 }
 
