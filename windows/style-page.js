@@ -100,12 +100,24 @@
       }
       await document.fonts.ready;
       await delay(800);
-      // Compare settled states, not two independently sampled transition frames.
-      for (const animation of document.getAnimations()) {
-        if (Number.isFinite(animation.effect?.getComputedTiming().endTime)) animation.finish();
+      // Force layout in each shadow tree. A virtual clock can otherwise take
+      // its screenshot on the first frame of the 280ms quota transition.
+      for (const root of [document,...Array.from(document.querySelectorAll('*'),el=>el.shadowRoot).filter(Boolean)]) {
+        (root.host || document.body).getBoundingClientRect();
+        for (const animation of root.getAnimations?.() || []) {
+          if (Number.isFinite(animation.effect?.getComputedTiming().endTime)) animation.finish();
+        }
       }
+      await delay(120);
       if (scene==='settings' || scene==='palette') {
         const title=top('btn-collapse-cli-unlock').querySelector('[data-i18n="settings.cliUnlock.title"]');
+        if (document.documentElement.dataset.control==='label') {
+          // Only the extra offline control uses identical text. Raw PNGs and
+          // their full deltas remain untouched and are always recorded first.
+          if (title.textContent.trim()!=='⌨️ agy CLI 地区解锁') throw Error('data:reference');
+          title.textContent='⌨️ agy CLI / VS Code';
+          await document.fonts.ready;
+        }
         const range=document.createRange();
         range.selectNodeContents(title);
         const {left,top:y,right,bottom}=range.getBoundingClientRect();
@@ -123,6 +135,13 @@
       } else {
         for (const id of ['progress','5h-progress','display-mode','minimize','shortcuts-btn']) inspect(quota(id));
         const remaining=scene==='remaining';
+        for (const [id,percent] of [['progress',remaining?47:53],['5h-progress',remaining?10:90]]) {
+          const fill=quota(id+'-fill');
+          for (const animation of fill.getAnimations()) animation.finish();
+          inspect(fill);
+          const expected=quota(id).getBoundingClientRect().width*percent/100;
+          if (Math.abs(fill.getBoundingClientRect().width-expected)>.05) throw Error('data:fill');
+        }
         if (+quota('progress').getAttribute('aria-valuenow')!==(remaining?47:53) ||
             +quota('5h-progress').getAttribute('aria-valuenow')!==(remaining?10:90)) throw Error('data:quota');
       }

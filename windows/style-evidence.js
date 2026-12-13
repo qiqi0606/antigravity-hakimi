@@ -17,7 +17,7 @@ const matrix=[1,1.5,2].flatMap(scale=>['dark','light'].flatMap(theme=>
 function expectedParts(scene) {
   const names=['badge','badge-pct-val','badge-speed','badge-cache','badge-tokens','token-amount'];
   if (scene==='minimized') names.push('model-quota-dot');
-  else for (const id of ['progress','5h-progress','display-mode','minimize','shortcuts-btn']) names.push('model-quota-'+id);
+  else for (const id of ['progress','5h-progress','progress-fill','5h-progress-fill','display-mode','minimize','shortcuts-btn']) names.push('model-quota-'+id);
   if (scene==='shortcuts') names.push('model-shortcuts-popover','ms-close');
   else if (scene==='history') names.push('panel-tokens','close-tokens','t-total-val','t-total-sub','h-tab-daily');
   else if (scene!=='remaining' && scene!=='minimized') {

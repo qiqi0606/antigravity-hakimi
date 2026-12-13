@@ -43,11 +43,11 @@ for (const variant of ['upstream','windows']) {
 const input=JSON.parse(fs.readFileSync(path.join(base,'artifacts/verify/ci/commands.json'),'utf8'));
 if (input.commit!==env.GITHUB_SHA || input.rendererBuilt!==true || input.rendererCurrent!==true ||
     input.rendererSha256!==sources.windows['meter-renderer.js'].sha256) throw Error('Unmatched Windows renderer');
-function markup({scene,theme}) {
+function markup({scene,theme,control}) {
   const background=theme==='light'?'#f7f7f8':'#222329';
   const foreground=theme==='light'?'#25262c':'#ebebef';
   const surface=theme==='light'?'#ececf0':'#1b1c22';
-  return '<!doctype html><html lang="zh-CN" data-scene="'+scene+'" data-theme="'+theme+'"><head><meta charset="utf-8">'+
+  return '<!doctype html><html lang="zh-CN" data-scene="'+scene+'" data-theme="'+theme+'" data-control="'+(control||'')+'"><head><meta charset="utf-8">'+
     '<title>哈基米 · 离线界面对照</title><style>body{margin:0;font:14px Segoe UI;background:'+background+';color:'+foreground+'}'+
     'nav{width:248px;height:calc(100vh - 54px);display:flex;flex-direction:column;padding:0 8px;background:'+surface+'}'+
     'button{color:inherit;background:transparent;border:1px solid #85859055;border-radius:5px;padding:7px}'+
@@ -127,6 +127,14 @@ async function main() {
     try {
       const [a,b]=await Promise.all(['upstream','windows'].map(v=>render(item,v)));
       const result=compare(item,a.sample,b.sample,a.bytes,b.bytes);
+      if (result.platformLabel) {
+        const control={...item,base:item.base+'-label-control',control:'label'};
+        const c=await render(control,'upstream');
+        const matched=compare(item,c.sample,b.sample,c.bytes,b.bytes);
+        result.sameLabel={sha256:c.sample.image?.sha256,delta:matched.delta,parts:matched.parts,
+          passed:matched.passed && c.sample.metrics?.cli?.text===b.sample.metrics?.cli?.text};
+        result.platformLabel=result.sameLabel.passed;
+      }
       Object.assign(result,{upstream:a.sample.image?.sha256,windows:b.sample.image?.sha256,
         issues:[a.sample,b.sample].map(x=>x.metrics?.failure||(!x.metrics?'no measurement':null))});
       rows.push(result);
@@ -145,7 +153,7 @@ async function main() {
   const labels=rows.filter(r=>r.platformLabel).length;
   const md=['## 同一 Windows Edge 环境下的上游与 Windows 渲染对照',
     '固定上游 '+pin+'，使用合成数据。相同 DPI、语言、尺寸和数据，逐像素比较整张 PNG，并比较可见控件的位置、尺寸和样式。',
-    '整图和样式完全匹配 '+count+' / '+matrix.length+'。仅 CLI 标题文字不同 '+labels+'，单列为平台差异。此项未验证 macOS 原生字体、真实登录和桌面宿主。','',
+    '整图和样式完全匹配 '+count+' / '+matrix.length+'。仅 CLI 标题文字不同且同文案对照完全匹配 '+labels+'，单列为平台差异。此项未验证 macOS 原生字体、真实登录和桌面宿主。','',
     '| 场景 | 控件可见 | 不同像素 | 样式差异 |','|---|---|---|---|',
     ...rows.map(r=>'| '+r.base+' | '+(r.valid?'是':'未核实')+' | '+(r.delta?.changed??'未比较')+' | '+(r.platformLabel?'仅 CLI 平台文案':r.parts?.join(', ')||'—')+' |'),''];
   fs.writeFileSync(path.join(dest,'comparison.md'),md.join('\n'));
