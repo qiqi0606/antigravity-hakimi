@@ -1193,7 +1193,15 @@
       ? String(plan?.email || '').trim().toLowerCase() : '';
     const changed = state.windowsPlanEmail !== email;
     state.windowsPlanEmail = email;
-    if (!changed && !payload.isAccountSwitched && !payload.forceReset) return false;
+    if (!changed && !payload.isAccountSwitched && !payload.forceReset) {
+      // A manual account read can occur between two identical history polls.
+      // Reconcile the separate read-only display even when totals stay valid.
+      if (canReadWindowsAccount() && accountsState.identity === 'current' &&
+          (!email || String(accountsState.activeEmail || '').trim().toLowerCase() !== email)) {
+        invalidateWindowsAccount();
+      }
+      return false;
+    }
     invalidateWindowsAccount();
     state.windowsHistoryEpoch = (state.windowsHistoryEpoch || 0) + 1;
     state.windowsHistoryRetry = null;
