@@ -436,6 +436,8 @@ function bootQuotaRendererFixture(options = {}) {
     console, Date, Math, JSON, Number, String, Boolean, Array, Object, Map, Set, RegExp, Promise, Error, URL, AbortController,
     document: doc,
     location: { protocol: 'https:', hostname: '127.0.0.1', pathname: '/c/11111111-2222-3333-4444-555555555555' },
+    ...(options.clock ? {Date:options.clock} : {}),
+    ...(options.remote ? {__AGContextMeterRemote:options.remote} : {}),
     navigator: { platform: options.platform || 'MacIntel', language: 'zh-CN' },
     localStorage: { _m: new Map(), getItem(k) { return this._m.get(k) ?? null; }, setItem(k, v) { this._m.set(k, String(v)); } },
     matchMedia: () => ({ matches: true, addEventListener: () => {} }),
@@ -1481,4 +1483,83 @@ test('Windows account refresh cannot consume a route change before tick closes t
       assert.equal(panel.hidden,true);
     } finally {api.dispose();}
   }
+});
+
+test('Windows retries unavailable SSH history only while visible and caps each initial read at three attempts',async()=>{
+  for (const recover of [true,false]) {
+    let now=Date.parse('2026-11-14T12:00:00.000Z');
+    class Clock extends Date { static now(){return now;} }
+    const requests=[];
+    const {api,doc,sandbox}=bootQuotaRendererFixture({clock:Clock,platform:'Win32',
+      remote:{kind:'ssh',hostId:'isolated'},
+      contextMeterAPI:{
+        getTokenHistory:async force=>{
+          requests.push(force);
+          if (requests.length===1) return {ok:false,code:'REMOTE_SESSION_NOT_READY'};
+          if (requests.length===2) throw Error('temporary');
+          if (!recover) return {ok:false,code:'REMOTE_HISTORY_UNAVAILABLE'};
+          return {ok:true,data:{rawPlanStatus:{status:'identified',email:'current@example.invalid',
+            modelQuotaGroups:[{displayName:'Gemini Models',buckets:[{window:'weekly',remainingFraction:.62}]}]}}};
+        },
+        getSessionMetadata:async()=>({ok:true,data:{generatorMetadata:[]}})
+      }});
+    const tick=async ms=>{now+=ms;api.tickForTest();await new Promise(resolve=>setImmediate(resolve));};
+    const quota=()=>api.getModelQuotaStateForTest();
+    try {
+      await tick(0);
+      assert.equal(quota().quotaSynced,false);
+      assert.equal(quota().progressValue,null);
+      await tick(2499);
+      doc.hidden=true;
+      await tick(3000);
+      assert.deepEqual(requests,[false]);
+      doc.hidden=false;
+      await tick(1);
+      assert.equal(quota().quotaSynced,false);
+      await tick(4999);
+      assert.deepEqual(requests,[false,false]);
+      await tick(1);
+      assert.deepEqual(requests,[false,false,false]);
+      assert.equal(quota().quotaSynced,recover);
+      assert.equal(quota().progressValue,recover?38:null);
+      await tick(30000);
+      assert.equal(requests.length,3);
+      if (!recover) {
+        delete sandbox.__AGContextMeterRemote;
+        await tick(1);
+        assert.equal(requests.length,4);
+        await tick(10000);
+        assert.equal(requests.length,4);
+      }
+    } finally {api.dispose();}
+  }
+});
+
+test('Windows rejects a late history error from account A and reads account B again without waiting for idle',async()=>{
+  const pending=[];
+  const {api,doc}=bootQuotaRendererFixture({platform:'Win32',contextMeterAPI:{
+    getTokenHistory:force=>new Promise((resolve,reject)=>pending.push({force,resolve,reject})),
+    getSessionMetadata:async()=>({ok:true,data:{generatorMetadata:[]}})
+  }});
+  const plan=email=>({planStatus:{status:'identified',email}});
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  const account=()=>doc.getElementById('ag-context-meter').shadowRoot.getElementById('p-det-account').textContent;
+  try {
+    pending[0].resolve({ok:true,data:plan('first@example.invalid')});
+    await flush();
+    assert.equal(account(),'first@example.invalid');
+    api.setLastHistorySyncForTest(Date.now()-130000);
+    api.tickForTest();
+    assert.equal(pending.length,2);
+    api.applyTokenHistoryPayload(plan('second@example.invalid'));
+    pending[1].reject(Error('obsolete'));
+    await flush();
+    assert.equal(account(),'second@example.invalid');
+    assert.equal(pending.length,3);
+    assert.equal(pending[2].force,true);
+    pending[2].resolve({ok:true,data:plan('second@example.invalid')});
+    await flush();
+    assert.equal(api.getModelQuotaStateForTest().quotaSynced,true);
+    assert.equal(account(),'second@example.invalid');
+  } finally {api.dispose();}
 });

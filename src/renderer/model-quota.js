@@ -1818,7 +1818,7 @@
     const has5hToggle = Boolean(secondary5hBucket);
     const show5h = Boolean(secondary5hBucket && show5hQuota);
 
-    if (!hasPrimary && !state.quotaSynced) {
+    if (!hasPrimary && !state.quotaSynced && !state.windowsHistoryUnavailable) {
       quotaHost.hidden = true;
       if (shortcutsPopoverOpen) closeModelShortcutsPopover();
       if (typeof syncQuotaCardAccountsButton === 'function') syncQuotaCardAccountsButton();

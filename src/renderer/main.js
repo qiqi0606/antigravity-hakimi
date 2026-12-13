@@ -1195,6 +1195,8 @@
     state.windowsPlanEmail = email;
     if (!changed && !payload.isAccountSwitched && !payload.forceReset) return false;
     state.windowsHistoryEpoch = (state.windowsHistoryEpoch || 0) + 1;
+    state.windowsHistoryRetry = null;
+    state.windowsHistoryUnavailable = false;
     state.modelQuotaGroups = [];
     state.modelQuotaConfigs = [];
     state.cascadeModelConfigs = [];
@@ -1570,6 +1572,7 @@
     } catch {}
   }
 
+  const WINDOWS_HISTORY_RETRY_MS = [2500,5000];
   let historyFlight = null;
   async function syncTokenHistoryFromHost(force = false, opts = {}) {
     if (state.disposed) return;
@@ -1583,7 +1586,10 @@
     // A slow SSH request may outlive its window. Let the new owner refresh
     // immediately, without inheriting the previous owner's queued actions.
     const flight = {host,epoch,force:false,followUp:false};
+    if (windowsCycle) state.windowsHistoryRetry = null;
     historyFlight = flight;
+    let attempted = false;
+    let received = false;
     const staleHistory = () => {
       if (state.disposed || historyFlight !== flight) return true;
       if (!windowsCycle || (host === (getRemoteSshMeta()?.hostId ?? null) &&
@@ -1599,14 +1605,17 @@
         }
       }
       if (typeof window !== 'undefined' && typeof window.contextMeterAPI?.getTokenHistory === 'function') {
+        attempted = true;
         const res = await window.contextMeterAPI.getTokenHistory(Boolean(force));
         if (staleHistory()) return;
         if (res?.ok && res.data) {
           if (!windowsCycle && typeof window !== 'undefined') window.__AGContextMeterHistory = res.data;
           applyTokenHistoryPayload(res.data);
+          received = !res.data.loading;
         }
       } else if (typeof window !== 'undefined' && window.__AGContextMeterLive?.port) {
         const live = window.__AGContextMeterLive;
+        attempted = true;
         const r = await fetch(`http://127.0.0.1:${live.port}/token-history`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-AG-Context-Token': live.token },
@@ -1618,14 +1627,30 @@
           if (j?.ok && j.data) {
             if (!windowsCycle && typeof window !== 'undefined') window.__AGContextMeterHistory = j.data;
             applyTokenHistoryPayload(j.data);
+            received = !j.data.loading;
           }
         }
       }
-    } catch {}
-    finally {
+    } catch {
+      // A rejected IPC promise can also belong to the previous login.
+      staleHistory();
+    } finally {
       if (historyFlight === flight) {
+        const failed = windowsCycle && attempted && !received && !staleHistory();
         historyFlight = null;
-        if (!state.disposed && !state.quotaSynced) {
+        if (!state.disposed && failed) {
+          state.quotaSynced = false;
+          state.windowsHistoryUnavailable = true;
+          renderModelQuota(true);
+          // Use the normal visible tick, never a forced scan or a local fallback.
+          const attempt = opts.retry || 0;
+          if (host !== null && attempt < WINDOWS_HISTORY_RETRY_MS.length) {
+            state.windowsHistoryRetry = {host,epoch,attempt:attempt+1,
+              at:Date.now()+WINDOWS_HISTORY_RETRY_MS[attempt]};
+          }
+        } else if (!state.disposed && (!windowsCycle || received) &&
+            (!state.quotaSynced || state.windowsHistoryUnavailable)) {
+          state.windowsHistoryUnavailable = false;
           state.quotaSynced = true;
           renderModelQuota(true);
         }
@@ -2439,6 +2464,8 @@
         renderSshTokenSyncMeta(ANTIGRAVITY_TOKEN_DATA.rawPayload);
         renderPlanDetail(ANTIGRAVITY_TOKEN_DATA.planStatus);
         state.windowsHistoryEpoch = (state.windowsHistoryEpoch || 0) + 1;
+        state.windowsHistoryRetry = null;
+        state.windowsHistoryUnavailable = false;
         state.modelQuotaGroups = [];
         state.modelQuotaConfigs = [];
         state.cascadeModelConfigs = [];
@@ -2454,6 +2481,13 @@
       }
     }
     if (id && !state.requestBusy && Date.now() >= state.requestNext) void requestPoll(state.generation, id);
+    const retry = state.windowsHistoryRetry;
+    if (!isHidden && retry && Date.now() >= retry.at) {
+      state.windowsHistoryRetry = null;
+      if (retry.host === windowsHost && retry.epoch === state.windowsHistoryEpoch) {
+        void syncTokenHistoryFromHost(false,{retry:retry.attempt});
+      }
+    }
     if (lastHistorySync === 0 || (!isHidden && Date.now() - lastHistorySync >= HISTORY_IDLE_SYNC_INTERVAL_MS)) {
       lastHistorySync = Date.now();
       void syncTokenHistoryFromHost(false);
