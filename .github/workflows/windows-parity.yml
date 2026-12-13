@@ -33,6 +33,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Read the requested verification scope
+        id: scope
+        shell: pwsh
+        run: |
+          $scope = Get-Content -LiteralPath .github/windows-verify-request -TotalCount 1
+          if ($scope -cnotin @('renderer','styles','desktop')) { throw 'Unknown verification scope' }
+          "mode=$scope" | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8NoBOM
       - name: Build renderer and record the exact inputs
         id: renderer
         shell: pwsh
@@ -48,9 +55,22 @@ jobs:
             artifacts/verify/ci/commands.json
           if-no-files-found: error
           retention-days: 7
+      - name: Compare the renderer with upstream in light and dark modes at 100%, 150% and 200%
+        id: styles
+        if: success() && steps.scope.outputs.mode != 'renderer' && steps.renderer.outputs.renderer_changed != 'true'
+        shell: pwsh
+        run: node windows/style-runner.js
+      - name: Preserve both sides of the visual comparison
+        if: always() && (steps.styles.outcome == 'success' || steps.styles.outcome == 'failure')
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-styles-${{ github.sha }}-${{ github.run_attempt }}
+          path: artifacts/verify/styles/
+          if-no-files-found: error
+          retention-days: 7
       - name: Run regressions, native setup and Edge checks against that renderer
         id: suites
-        if: success() && steps.renderer.outcome == 'success' && steps.renderer.outputs.renderer_changed != 'true'
+        if: success() && steps.scope.outputs.mode == 'desktop' && steps.styles.outcome == 'success'
         shell: pwsh
         env:
           HK_RENDERER_RECORD: ${{ steps.renderer.outputs.renderer_record }}
