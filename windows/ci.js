@@ -35,13 +35,15 @@ const report = {
 const rendererPath='payload/dist/meter-renderer.js';
 const originalRenderer=fs.readFileSync(rendererPath);
 const phase=process.argv[2] || 'all';
-if (!['all','renderer','resume'].includes(phase)) throw Error('Unknown verification phase');
-if (phase==='resume') {
+if (!['all','renderer','resume','suites','clients'].includes(phase)) throw Error('Unknown verification phase');
+const boundary=plan.commands.findIndex(task=>task.id==='lifecycle');
+if (boundary<1 || plan.commands[boundary-1].id!=='layout') throw Error('Unknown test ordering');
+if (['resume','suites','clients'].includes(phase)) {
   const file=name=>fs.readFileSync(path.join(output,name));
   Object.assign(report,require('./renderer-stage').resumeRenderer({
     bytes:file('commands.json'),recordSha:env.HK_RENDERER_RECORD,report,task:plan.commands[0],
     renderer:originalRenderer,log:file('renderer.txt'),manifest:require('./toolset').verifyManifest(base),
-  }));
+  },phase==='clients'?plan.commands.slice(0,boundary):undefined));
 }
 function snapshot() {
   const lines = [
@@ -182,7 +184,7 @@ function run(id,args,{timeout=150000,plan,kind='tool',requiresBuild=false}={}) {
   return entry.status==='ok';
 }
 
-for (const task of plan.commands.slice(phase==='resume'?1:0)) {
+for (const task of plan.commands.slice(report.commands.length,phase==='suites'?boundary:undefined)) {
   if (task.reason) {
     report.commands.push({id:task.id,kind:task.kind,executable:'node',args:task.args,
       status:'not_run',exit:null,reason:task.reason});
@@ -230,6 +232,7 @@ for (const task of plan.commands.slice(phase==='resume'?1:0)) {
   // the comparison bytes before the longer suites run on this same VM.
   if (phase==='renderer') return;
 }
+if (phase==='suites') return;
 const desktopEvidence=path.join(output,'lifecycle.json');
 try {report.desktop=JSON.parse(read(desktopEvidence));} catch {report.desktop=null;}
 report.finished=stamp();

@@ -45,13 +45,28 @@ jobs:
             artifacts/verify/ci/commands.json
           if-no-files-found: error
           retention-days: 7
-      - name: Run every regression and desktop check against that renderer
-        id: inspect
+      - name: Run regressions, native setup and Edge checks against that renderer
+        id: suites
         if: "!cancelled() && steps.renderer.outcome == 'success'"
         shell: pwsh
         env:
           HK_RENDERER_RECORD: ${{ steps.renderer.outputs.renderer_record }}
-        run: ./windows/verify.ps1 -Phase resume
+        run: ./windows/verify.ps1 -Phase suites
+      - name: Preserve the partial regression record before installing desktop clients
+        if: "!cancelled() && steps.suites.outcome == 'success'"
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-suites-${{ github.sha }}-${{ github.run_attempt }}
+          path: artifacts/verify/ci/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Run signed client and upgrade checks and evaluate the complete record
+        id: inspect
+        if: "!cancelled() && steps.suites.outcome == 'success'"
+        shell: pwsh
+        env:
+          HK_RENDERER_RECORD: ${{ steps.suites.outputs.suite_record }}
+        run: ./windows/verify.ps1 -Phase clients
       - name: Verify installed Windows meter, quota and restart controls
         shell: pwsh
         run: |

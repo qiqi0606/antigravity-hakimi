@@ -160,10 +160,26 @@ test('Windows early renderer handoff binds the current attempt, command, output 
   const entry={...task,executable:'node',status:'ok',exit:0,logSha256:sha(log)};
   const recorded={...report,started:'2026-11-01T12:00:00.000Z',rendererBuilt:true,rendererCurrent:false,
     commands:[entry],rendererSha256:sha(renderer),ok:true,desktop:{unverified:true}};
-  const read=(change={},overrides={})=>{
+  const read=(change={},overrides={},prefix)=>{
     const bytes=Buffer.from(JSON.stringify({...recorded,...change}));
-    return resumeRenderer({bytes,recordSha:sha(bytes),report,renderer,log,manifest,task,...overrides});
+    return resumeRenderer({bytes,recordSha:sha(bytes),report,renderer,log,manifest,task,...overrides},prefix);
   };
+  const layout={id:'layout',kind:'synthetic-layout',args:['windows/render-smoke.js']};
+  const prefix=[task,layout];
+  const failed={...layout,executable:'node',status:'failed',exit:1};
+  const partial={commands:[entry,failed],nativeSetup:{windowExit:0},layout:[{ok:false}]};
+  const checkpoint=read(partial,{},prefix);
+  assert.deepEqual(checkpoint.commands,[entry,failed]);
+  assert.equal(checkpoint.ok,undefined);
+  assert.equal(checkpoint.desktop,undefined);
+  assert.deepEqual(checkpoint.nativeSetup,partial.nativeSetup);
+  assert.deepEqual(checkpoint.layout,partial.layout);
+  for (const change of [{finished:'2026-11-01T12:00:01.000Z'},{commands:[entry]},
+    {commands:[failed,entry]},{commands:[entry,{...failed,args:['other.js']}]},
+    {commands:[entry,{...failed,status:'pending'}]}]) {
+    assert.throws(()=>read({...partial,...change},{},prefix));
+  }
+  assert.throws(()=>read(partial,{recordSha:'f'.repeat(64)},prefix));
   assert.deepEqual(read(),{started:recorded.started,rendererBuilt:true,rendererCurrent:false,
     commands:[entry],rendererSha256:sha(renderer)});
   for(const change of [{run:'run/attempts/2'},{ref:'main'},{commit:'b'.repeat(40)},{rendererBuilt:false},

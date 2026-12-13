@@ -1,4 +1,4 @@
-param([ValidateSet('all','renderer','resume')][string] $Phase = 'all')
+param([ValidateSet('all','renderer','resume','suites','clients')][string] $Phase = 'all')
 $ErrorActionPreference = 'Stop'
 if (!$IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
     $env:GITHUB_REPOSITORY -ne 'qiqi0606/antigravity-hakimi' -or $env:HK_PUBLIC -ne 'true' -or
@@ -8,7 +8,7 @@ if (!$IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -
 $PSNativeCommandUseErrorActionPreference = $false
 $env:HK_PS_VERSION = $PSVersionTable.PSVersion.ToString()
 $dir = New-Item -ItemType Directory -Path artifacts/verify/ci -Force
-if ($Phase -ne 'resume') {
+if ($Phase -in @('all','renderer')) {
     $checks = foreach ($file in Get-ChildItem -LiteralPath windows -File -Filter '*.ps1') {
         $errorsFound = $null
         [void][Management.Automation.Language.Parser]::ParseFile($file.FullName,[ref]$null,[ref]$errorsFound)
@@ -22,6 +22,16 @@ if ($Phase -ne 'resume') {
 }
 node windows/ci.js $Phase
 $exitCode = $LASTEXITCODE
+if ($Phase -eq 'suites' -and $exitCode -eq 0) {
+    $record = Join-Path $dir.FullName 'commands.json'
+    $partial = Get-Content -Raw -LiteralPath $record | ConvertFrom-Json
+    if ($partial.commands[-1].id -ne 'layout' -or $partial.commit -ne $env:GITHUB_SHA) {
+        throw 'Incomplete regression checkpoint'
+    }
+    $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $record).Hash.ToLowerInvariant()
+    "suite_record=$sha" | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8NoBOM
+    return
+}
 if ($Phase -eq 'renderer' -and $exitCode -eq 0) {
     $record = Join-Path $dir.FullName 'commands.json'
     $first = Get-Content -Raw -LiteralPath $record | ConvertFrom-Json
