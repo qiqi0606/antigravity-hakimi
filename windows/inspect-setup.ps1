@@ -32,6 +32,29 @@ function Find-HakimiSetupElement([string]$Suffix) {
     if ($element.Current.ProcessId -ne $setupProcess.Id) { throw 'Unexpected control owner' }
     return $element
 }
+function Find-HakimiCachedOption($Source) {
+    # An expanded WPF ComboBox also exposes a popup in the window tree.
+    # Use the source's own ListItem peer, not the duplicate popup subtree.
+    $byId = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'HakimiSourceCached')
+    $byType = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)
+    $condition = [System.Windows.Automation.AndCondition]::new($byId,$byType)
+    $options = $Source.FindAll([System.Windows.Automation.TreeScope]::Descendants,$condition)
+    $found = $null
+    foreach ($item in $options) {
+        if ($item.Current.ProcessId -ne $setupProcess.Id) { throw 'Unexpected option owner' }
+        if ($item.Current.IsOffscreen -or !$item.Current.IsEnabled -or
+            $item.Current.BoundingRectangle.Width -le 0 -or $item.Current.BoundingRectangle.Height -le 0) { continue }
+        $selection = $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+        if (![System.Windows.Automation.Automation]::Compare($selection.Current.SelectionContainer,$Source)) { continue }
+        if ($null -ne $found -and ![System.Windows.Automation.Automation]::Compare($found,$item)) {
+            throw 'Ambiguous cache option'
+        }
+        $found = $item
+    }
+    return $found
+}
 function Confirm-HakimiSetupVisible($Element) {
     if ($null -eq $Element -or $Element.Current.IsOffscreen -or !$Element.Current.IsEnabled -or
         $Element.Current.BoundingRectangle.Width -le 0 -or $Element.Current.BoundingRectangle.Height -le 0) {
@@ -94,7 +117,7 @@ try {
     $combo = $source.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
     $combo.Expand()
     Start-Sleep -Milliseconds 450
-    $offline = Find-HakimiSetupElement 'SourceCached'
+    $offline = Find-HakimiCachedOption $source
     Confirm-HakimiSetupVisible $offline
     $offline.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     if ($combo.Current.ExpandCollapseState -ne [System.Windows.Automation.ExpandCollapseState]::Collapsed) { $combo.Collapse() }
