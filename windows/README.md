@@ -2,7 +2,7 @@
 未通过验收。不要在日常机器运行未验证的构建。按任务约定，构建和验证仅在经授权的免费个人 fork Windows Actions 中执行。
 
 ## 入口
-普通提交不会启动工作流。需要批量验收时，在 windows-parity 分支更新 `.github/windows-verify-request` 并推送。工作流调用 windows/verify.ps1 生成渲染文件。如果产物与分支不同，该轮只保留产物，不运行后续验收。同步产物后再请求整批验证。分支中的生成文件取自同一工作流的渲染器制品，后续提交在远端核对逐字节一致性。需要 Node.js 22.4+、Windows PowerShell、7-Zip x64。Windows 远端测试另用 Python 3.12 构造合成 ZIP 与 tar.gz。工作流全部成功且源码中的渲染文件与生成结果逐字节相同时，才会发布运行对应的 windows-build-tools 制品。该制品按验证清单收集构建工具、项目说明和许可信息，不包含 Google 客户端。
+普通提交不会启动工作流。需要批量验收时，在 windows-parity 分支更新 `.github/windows-verify-request` 并推送。第一行填写 `renderer`（只生成）、`styles`（上游视觉对照）或 `desktop`（含视觉、回归与桌面实测），第二行说明目的。工作流调用 windows/verify.ps1 生成渲染文件。如果产物与分支不同，该轮只保留产物，不运行后续验收。同步产物后再请求整批验证。分支中的生成文件取自同一工作流的渲染器制品，后续提交在远端核对逐字节一致性。需要 Node.js 22.4+、Windows PowerShell、7-Zip x64。Windows 远端测试另用 Python 3.12 构造合成 ZIP 与 tar.gz。只有桌面任务成功、源码渲染文件逐字节一致、真实登录与额度刷新也有证据时，才会生成运行对应的 windows-build-tools 制品。该制品按验证清单收集构建工具、项目说明和许可信息，不包含 Google 客户端。
 
 ### 隔离验收包
 
