@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="哈基米 · 安装与维护" Width="644" Height="634" MinWidth="512" MinHeight="434"
+        Title="哈基米 · 隔离验收版 · 安装与维护" Width="644" Height="656" MinWidth="512" MinHeight="434"
         WindowStartupLocation="CenterScreen" Background="#F4F7F7" Foreground="#18333C"
         FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="14" Language="zh-CN"
         UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display">
@@ -132,6 +132,9 @@
         <Button x:Name="Install" AutomationProperties.AutomationId="HakimiInstall" DockPanel.Dock="Right" Content="安装哈基米" Foreground="White" FontWeight="SemiBold"
                 Background="#086F63" BorderBrush="#086F63" Padding="22,11" Margin="18,0,0,0" VerticalAlignment="Center"/>
         <StackPanel VerticalAlignment="Center">
+          <TextBlock x:Name="PreviewNotice" AutomationProperties.AutomationId="HakimiPreviewNotice"
+                     Text="仅供隔离验收，完整功能尚未通过验证" Foreground="#8B460D"
+                     FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,4"/>
           <TextBlock x:Name="Message" AutomationProperties.AutomationId="HakimiMessage" Text="正在检查安装环境…" TextWrapping="Wrap" LineHeight="21"
                      AutomationProperties.LiveSetting="Polite"/>
           <ProgressBar x:Name="Progress" AutomationProperties.AutomationId="HakimiProgress" Height="5" Margin="0,9,0,0" Foreground="#0C8271"

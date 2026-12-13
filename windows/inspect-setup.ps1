@@ -97,6 +97,9 @@ try {
     } while ($timer.Elapsed.TotalSeconds -lt 40)
     Confirm-HakimiSetupVisible $install
     if ($install.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) { throw 'Wrong control type' }
+    $notice = Find-HakimiSetupElement 'PreviewNotice'
+    Confirm-HakimiSetupVisible $notice
+    if ($notice.Current.Name -ne '仅供隔离验收，完整功能尚未通过验证') { throw 'Missing preview notice' }
     $observed.attached = $true
     $active = Find-HakimiSetupElement 'Active'
     $launch = Find-HakimiSetupElement 'Launch'

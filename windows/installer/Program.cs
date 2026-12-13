@@ -55,6 +55,9 @@ namespace Hakimi.Setup {
                 File.AppendAllText(Path.Combine(output, "window.txt"), name + "\n", new UTF8Encoding(false));
             };
             record("native-window", View.IsLoaded && View.IsVisible && !View.ShowActivated && View.ActualWidth >= 500);
+            var notice = Find<TextBlock>("PreviewNotice");
+            record("preview-notice", View.Title.Contains("隔离验收版") && notice.IsVisible &&
+                notice.ActualWidth > 0 && notice.ActualHeight > 0 && notice.Text.Contains("尚未通过验证"));
             record("source-default", source.Items.Count == 4 && Choice() == "online");
             record("autostart-default", autoOpen.IsChecked == true);
             await Execute("status");

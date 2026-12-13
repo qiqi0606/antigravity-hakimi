@@ -7,7 +7,7 @@ const {imageRecord}=require('./layout-evidence');
 const executable='Hakimi-Setup.exe';
 const deliverables=Object.freeze([executable,executable+'.config']);
 const observations=Object.freeze([
-  'native-window','source-default','autostart-default','isolated-status','empty-controls','busy-protection','refresh',
+  'native-window','preview-notice','source-default','autostart-default','isolated-status','empty-controls','busy-protection','refresh',
   'choice-online','choice-cached','choice-local','choice-folder','autostart-opt-out',
   'layout-Install','layout-Refresh','layout-Source','layout-AutoOpen','layout-Message','captured',
 ]);
