@@ -175,7 +175,7 @@ test('Hosted Edge quota panels use real cycle summaries over a single synthetic 
   for (const [name,pct,limit,level,source] of [
     ['start',41,50,'warn','observed'],['saved',41,45,'warn','observed'],
     ['manual',48,45,'danger','calibrated'],['auto',41,45,'warn','observed'],
-    ['single',41,45,'warn','calibrated'],['reset',0,45,'none','calibrated']
+    ['single',41,45,'warn','calibrated'],['reset',0,45,'normal','calibrated']
   ]) {
     const row=sample[name];
     assert.equal(row.groups.length,1);

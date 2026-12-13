@@ -296,7 +296,7 @@
     await settle();
     checks.cycleReset=reset && changes.length===5 && changes[4][0]==='reset' && changes[4][1].groupKey===null &&
       changes.every(([,p])=>p.accountEmail===email) && !top('btn-qc-reset-all').classList.contains('is-confirm') &&
-      snapshot().localShareAlert==='none' && snapshot().localShareText.includes('0%') &&
+      snapshot().localShareAlert==='normal' && snapshot().localShareText.includes('0%') &&
       cycle().summary.groups[0].canCalibrate===false && cycle().summary.groups[0].calibrationDrop===0 &&
       top('qc-groups').querySelectorAll('.qc-group-right button').length===1 && clickId('close-tokens');
     await settle();
