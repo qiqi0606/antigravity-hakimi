@@ -4,16 +4,21 @@
 | 项 | 状态 | 证据与限制 |
 |---|---|---|
 | AC-1 | 未通过 | feature_list.json 和 windows/PARITY.md 已索引 292 项，含逐条核对要点，默认值、交互与错误行为仍需实测。 |
-| AC-2 | 未运行 | 个人 fork 已核实，Windows GitHub CLI 未授权。没有 CI run、远端执行 SHA、退出码或产物。未在本地编译或测试。 |
-| AC-3 | 未运行 | Edge 回环页面为模拟宿主。lifecycle 计划观察托管机窗口响应、可用控件、偏好重启、同版本切换与卸载。独立的 upgrade 任务计划执行 2.39.0 → 2.40.0 → 2.39.0。真实登录、额度刷新、历史、SSH、跨版本升级、回滚及原安装共存未验证。 |
-| AC-4 | 未通过 | 独立子代理完成 65c3116、a52a09b、b36af8f、7e7bace、bcb27af、ffc7e6e、1608ce9、602e2fc、07f39cb、de26d82、1eb0d9d、ce2d702、9271c16、35637f2、c9142bd、3ab335e、4172125、17f9c39、bba6a5d、fa5a535、43a57c5 二十一轮只读评审，见 [发现与修正记录](REVIEW.md)。已补查 9f10652 对首装的修正。06a97b7 尚未独立复查。尚无运行证据。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
-
-远端工作流 .github/workflows/windows-parity.yml 在公开个人 fork 运行。windows/verify.ps1 保存 Windows 镜像、架构、提交、Node 与 PowerShell 版本、命令及退出码到 ci/results.md，逐套件保留 TAP 和模拟页面截图。零退出码不能替代依赖平台的用例审计，特别是原测试内直接 return 的情形。
+| AC-2 | 未通过 | 已在个人公开 fork 的 Windows Actions 运行。失败、未运行和跳过均无通过记录。未在本地编译或测试。 |
+| AC-3 | 未通过 | 安装器窗口已在托管机运行，Edge 回环模拟有截图。尚缺真实安装、登录、实时额度、历史、SSH、跨版升级、回滚及原安装共存的完整证据。 |
+| AC-4 | 未通过 | 前二十二轮独立评审截至 4b6ad35。见 [发现与修正记录](REVIEW.md)。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
 
 ## 当前证据
-2026-12-13 14:40 UTC 两次 git ls-remote 超时后，通过 GitHub 公开接口只读核对个人 fork 和上游 main，仍均为上述基线，fork 的 parent 为 cli117/antigravity-hakimi，未列出 windows-parity 分支。上次 Windows CLI 设备登录进程已经结束。恢复时 gh auth status 退出码仍为 1，未检测到目标个人账号的 Git 写授权。独立审查器进程结束码 0 只表示生成了阻塞说明。没有测试通过的含义。
-当前计数为 274 项开发中、0 项待处理、18 项阻塞、0 项通过。源码入表只代表识别了可复用或修改的位置，套件命令未证明单项覆盖。
-新增更新检查同时读取官方 Windows 清单与个人分支提交。官方版本可尝试暂存和退出后切换，切换前增加助手摘要、目标摘要和签名检查，要求新进程在 45 秒内出现可响应窗口并稳定 5 秒。检查仅判断同路径窗口响应，不能证明主界面功能正确。分支更新要求维护者从已成功的同一分支 push 任务核实 windows/verified-source.json。源提交和候选版本的每个允许文件均需匹配其 SHA-256，打包规则不得改变。清单未独立签名，当前没有合格的 Windows 目标。已读取官方公开清单和两份对象元数据。安装包下载、验签与启动尚未执行。
+
+基线和公开 fork 的 parent 已通过 GitHub 核实，Windows GitHub CLI 已授权。分支 [windows-parity](https://github.com/qiqi0606/antigravity-hakimi/tree/windows-parity) 仅维护在个人仓库。292 项中 275 项开发中，17 项受阻，0 项通过。命令成功不等于对应的行为已经验收。
+
+[首轮 49129869238](https://github.com/qiqi0606/antigravity-hakimi/actions/runs/49129869238/attempts/1) 在 2c34330a606aa3fb71cff8bf15042505fd4c18b4 运行。windows-2022，win22 20261207.389.1，Windows_NT 10.0.20348 x64，Node v22.23.5，PowerShell 7.6.10。97 条命令成功，11 条退出码 1。失败项为 hakimi-updater、icon-manager、windows-deploy、windows-evidence、windows-publication、windows-shell、windows-shortcut、windows-state、layout、lifecycle 和 upgrade。原始记录 [16683060864](https://github.com/qiqi0606/antigravity-hakimi/actions/runs/49129869238/artifacts/16683060864) 含 commands.json 中各命令参数、退出码、TAP、结果摘要及截图。WPF 安装器编译和窗口检查退出码均为 0，未签名。官方客户端安装在 online 返回 integrity，跨版验证止于 download-2.39.0。九张模拟截图不能证明真实应用已启动。
+
+渲染器命令 node scripts/build-renderer.js 在首轮及 [第二轮 49130564574](https://github.com/qiqi0606/antigravity-hakimi/actions/runs/49130564574/attempts/1) 均退出 0。原样接收 ad60e7a、aa44a30，分别核对 SHA-256 512a5c7e63191001411be93b5724546788572c38d9d2e4fae3c9bb85efb58785、8dbe82d95a2c3c8686138e6f375e9af790b3f990b5380eba0710cfede5144830。生成物仅供分支同步，不能作为已验收的工具包。
+
+第二轮 fba1bddb9aaf473a7c171f56c8412d86077f4c89 同镜像，102 条成功，6 条退出码 1。[16683580142](https://github.com/qiqi0606/antigravity-hakimi/actions/runs/49130564574/artifacts/16683580142) 记录 hakimi-updater、icon-manager、windows-shell、windows-shortcut、lifecycle、upgrade 失败。Edge 模拟布局通过，安装停止在 signature，跨版停止在 download-2.39.0。未声明已启动客户端。
+
+分支更新只接受同一分支通过验证的 push 任务产生的 windows/verified-source.json 和对应文件摘要。当前没有已验证的目标。清单未独立签名。
 
 ## 最近实现与待验证证据
 

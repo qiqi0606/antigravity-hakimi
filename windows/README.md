@@ -2,7 +2,7 @@
 未通过验收。不要在日常机器运行未验证的构建。按任务约定，构建和验证仅在经授权的免费个人 fork Windows Actions 中执行。
 
 ## 入口
-工作流调用 windows/verify.ps1，先从 src/renderer 生成 meter-renderer.js，再运行回归。源码检出时的生成文件仍为上游版本。需要 Node.js 22.4+、Windows PowerShell、7-Zip x64。Windows 远端测试另用 Python 3.12 构造合成 ZIP 与 tar.gz。工作流全部成功且源码中的渲染文件与生成结果逐字节相同时，才会发布运行对应的 windows-build-tools 制品。该制品按验证清单收集构建工具、项目说明和许可信息，不包含 Google 客户端。
+工作流调用 windows/verify.ps1，先从 src/renderer 生成 meter-renderer.js，再运行回归。分支中的生成文件取自同一工作流的渲染器制品，后续提交在远端核对逐字节一致性。需要 Node.js 22.4+、Windows PowerShell、7-Zip x64。Windows 远端测试另用 Python 3.12 构造合成 ZIP 与 tar.gz。工作流全部成功且源码中的渲染文件与生成结果逐字节相同时，才会发布运行对应的 windows-build-tools 制品。该制品按验证清单收集构建工具、项目说明和许可信息，不包含 Google 客户端。
 
 ### 图形安装入口
 
