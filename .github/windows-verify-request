@@ -1,2 +1,2 @@
-desktop
-Measure visual controls against upstream and verify real theme restoration, regressions, setup and signed upgrade.
+interface
+Exercise only the standalone synthetic Windows tab and account screens with three DPI settings.
