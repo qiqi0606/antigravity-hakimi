@@ -249,7 +249,16 @@
     const bar = document.createElement('div');
     bar.id = 'hakimi-windows-tabs';
     bar.hidden = true;
-    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:max(32px,env(titlebar-area-height,32px));max-width:min(88vw,960px);z-index:2147482000;-webkit-app-region:no-drag';
+    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:max(40px,env(titlebar-area-height,0px));max-width:min(88vw,960px);z-index:2147482000;-webkit-app-region:no-drag';
+    let lastTitlebarBottom = null;
+    state.positionWindowsTabs = titlebar => {
+      const bottom = titlebar?.getBoundingClientRect?.().bottom;
+      const offset = Number.isFinite(bottom) && bottom > 0 ? Math.max(32,Math.ceil(bottom)) : 40;
+      if (offset === lastTitlebarBottom) return;
+      lastTitlebarBottom = offset;
+      bar.style.top = 'max(' + offset + 'px,env(titlebar-area-height,0px))';
+    };
+    state.positionWindowsTabs(findHostTitlebar());
     const root = bar.attachShadow({mode:'open'});
     const style = document.createElement('style');
     // Match the meter's segmented controls and the host's actual theme, even
@@ -375,7 +384,7 @@
     const dispose = () => {
       sequence++;
       unsubscribe();
-      state.translateWindowsTabs = state.syncWindowsTabTheme = null;
+      state.translateWindowsTabs = state.syncWindowsTabTheme = state.positionWindowsTabs = null;
       window.removeEventListener('keydown',cycle,true);
       bar.remove();
     };

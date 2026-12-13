@@ -317,6 +317,7 @@
     if (state.disposed) return;
     syncWindowControlsOverlay();
     const titlebar = findHostTitlebar();
+    state.positionWindowsTabs?.(titlebar);
     if (titlebar) {
       // 自愈保护：若主对话区（div.flex[style*="min-width"]）的 inline flex-grow 被意外清空，立即恢复为 1，绝不覆写其他分栏属性
       try {
