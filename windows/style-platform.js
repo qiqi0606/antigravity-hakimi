@@ -75,12 +75,48 @@ function platformScenario(planStatus) {
     press(tabs()[1]);
     await delay(250);
     check(selected()===1 && tabs().every((t,i)=>t.tabIndex===(i===1?0:-1)),'pointer-tab');
+    // Open the same palette as the user. A drag previews each color in the
+    // renderer, but should only submit its final value once to the bridge.
+    press(top('badge'));
+    await delay(300);
+    press(top('btn-panel-palette'));
+    await delay(300);
+    const swatch=top('swatch-ringUsed');
+    swatch.scrollIntoView({block:'center',behavior:'instant'});
+    press(swatch);
+    await delay(300);
+    const area=top('cp-sv-area');
+    check(visible(area) && api.getActivePickerSlot()==='ringUsed','picker-open');
+    const rect=area.getBoundingClientRect();
+    const pointer=(type,x,y)=>new MouseEvent(type,{bubbles:true,composed:true,cancelable:true,
+      buttons:type==='mouseup'?0:1,clientX:rect.left+rect.width*x,clientY:rect.top+rect.height*y});
+    const changes=()=>writes.filter(p=>Object.hasOwn(p,'color_ringUsed'));
+    const prior=changes().length;
+    area.dispatchEvent(pointer('mousedown',.2,.7));
+    const preview=api.getCustomColors().ringUsed;
+    for (let n=1;n<=10;n++) window.dispatchEvent(pointer('mousemove',.2+n*.055,.7-n*.05));
+    const last=api.getCustomColors().ringUsed;
+    check(preview!==last && changes().length===prior,'picker-preview');
+    window.dispatchEvent(pointer('mouseup',.75,.2));
+    await delay(100);
+    check(/^#[a-f0-9]{6}$/i.test(last) && changes().length===prior+1 && changes().at(-1).color_ringUsed===last &&
+      getComputedStyle(document.getElementById('ag-context-meter')).getPropertyValue('--ag-custom-ring-used').trim()===last,'picker-commit');
+    press(top('cp-close'));
+    await delay(250);
+    press(top('reset-ringUsed'));
+    check(changes().at(-1).color_ringUsed==='' && api.getCustomColors().ringUsed==='','picker-reset');
+    press(top('close'));
+    await delay(300);
     check(liveReads===0,'no-automatic-read');
     press(quota('accounts-btn'));
     await delay(300);
     check(liveReads===1 && account('acc-current-email').textContent===planStatus.email,'current-account');
-    check(account('acc-btn-add').hidden && account('acc-btn-save-current').hidden &&
-      !visible(account('acc-btn-add')) && !visible(account('acc-btn-save-current')),'status-only');
+    const suppressed=['current-pill','host-pill','agy-warn','btn-save-current','btn-add','saved-section',
+      'saved-heading','saved-count','list','switch-confirm','add-confirm','status'];
+    check(suppressed.every(suffix=>{
+      const control=account('acc-'+suffix);
+      return control?.hidden && getComputedStyle(control).display==='none' && control.getClientRects().length===0;
+    }),'status-only');
     press(account('acc-btn-refresh'));
     await delay(300);
     check(liveReads===2 && account('acc-current-email').textContent===planStatus.email,'manual-read');

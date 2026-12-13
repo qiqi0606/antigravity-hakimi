@@ -110,7 +110,7 @@ async function render(item,variant) {
     await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
     const args=['--headless','--no-first-run','--disable-extensions','--disable-background-networking','--no-default-browser-check',
       '--user-data-dir='+path.join(profile.dir,'edge'),'--window-size=1440,960','--force-device-scale-factor='+item.scale,
-      '--virtual-time-budget=4600','--screenshot='+output,'http://127.0.0.1:'+server.address().port+'/frame/'+key];
+      '--virtual-time-budget='+(platformOnly?8500:4600),'--screenshot='+output,'http://127.0.0.1:'+server.address().port+'/frame/'+key];
     const exit=await new Promise((resolve,reject)=>{
       const child=spawn(edge,args,{cwd:profile.dir,stdio:'ignore',timeout:45000,windowsHide:true,env:{...childEnv,
         USERPROFILE:profile.dir,HOME:profile.dir,TEMP:profile.dir,TMP:profile.dir,LOCALAPPDATA:local,APPDATA:roaming}});

@@ -64,7 +64,7 @@ test('Windows platform text policy cannot hide a change outside the two exact CL
 
 test('The Windows-only strip and current account require every interaction and readable controls',()=>{
   const {platformSteps}=require('../windows/style-evidence');
-  assert.equal(platformSteps.length,15);
+  assert.equal(platformSteps.length,19);
   const item={scene:'platform',theme:'dark',scale:1.5};
   const parts=Object.fromEntries(expectedParts(item.scene).map(id=>[id,{rect:[10,20,30,40],css:Array(16).fill('auto')}]));
   const accepted={exit:0,image:{width:2160,height:1440,sha256:'d'.repeat(64)},

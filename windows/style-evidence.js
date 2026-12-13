@@ -31,7 +31,8 @@ function expectedParts(scene) {
   return names;
 }
 const platformSteps=['tab-strip','title-space','reverse-palette','meter-palette','long-title',
-  'english-actions','chinese-actions','keyboard-focus','ctrl-tab','pointer-tab','no-automatic-read',
+  'english-actions','chinese-actions','keyboard-focus','ctrl-tab','pointer-tab','picker-open','picker-preview',
+  'picker-commit','picker-reset','no-automatic-read',
   'current-account','status-only','manual-read','theme-write-order'];
 function validMeasurement(sample,{scene,theme,scale}) {
   const m=sample?.metrics, image=sample?.image;
