@@ -11,10 +11,12 @@ if ($process.Path -ne $expected -or !$process.Responding -or $process.MainWindow
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 $window = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
-function Find-HakimiVisibleControl([string[]]$Labels, [bool]$ButtonOnly = $false) {
+function Find-HakimiVisibleControl([string[]]$Labels, [bool]$ButtonOnly = $false, $Within = $window, [bool]$GroupOnly = $false) {
+    if ($null -eq $Within) { return $null }
     foreach ($label in $Labels) {
         $condition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $label)
-        foreach ($element in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
+        foreach ($element in $Within.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
+            if ($GroupOnly -and $element.Current.ControlType -ne [System.Windows.Automation.ControlType]::Group) { continue }
             if ($ButtonOnly -and $element.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) { continue }
             if (!$element.Current.IsOffscreen -and $element.Current.BoundingRectangle.Width -gt 0 -and $element.Current.BoundingRectangle.Height -gt 0) {
                 return $element
@@ -113,6 +115,7 @@ $evidence = [ordered]@{
     cumulativeSelected = $false
     dailyReturned = $false
     heatVisible = $false
+    totalCard = $false
     initialTotal = $false
     updatedTotal = $false
     contextCloseVisible = $false
@@ -190,11 +193,19 @@ if ($null -ne $meter -and $env:HK_PROBE_MODE -in @('exercise','restore','tokens'
         if ($evidence.tokenPanel -and $env:HK_PROBE_MODE -in @('history','historyRefresh','historyRestart')) {
             # The only data labels queried are constants from the isolated fixture.
             $expected = if ($env:HK_PROBE_MODE -eq 'history') { '12,345 Tokens' } else { '35,801 Tokens' }
-            $null = Wait-HakimiControl @($expected)
-            $evidence.initialTotal = $null -ne (Find-HakimiVisibleControl @('12,345 Tokens')) -and
-                $null -ne (Find-HakimiVisibleControl @('12.3K'))
-            $evidence.updatedTotal = $null -ne (Find-HakimiVisibleControl @('35,801 Tokens')) -and
-                $null -ne (Find-HakimiVisibleControl @('35.8K'))
+            $card = $null
+            for ($attempt=0; $attempt -lt 12; $attempt++) {
+                $card = Find-HakimiVisibleControl @('累计处理 Token','累計處理 Token','Total Tokens') $false $window $true
+                if ($null -ne $card -and $null -ne (Find-HakimiVisibleControl @($expected) $false $card)) { break }
+                Start-Sleep -Milliseconds 200
+            }
+            $evidence.totalCard = $null -ne $card
+            if ($evidence.totalCard) {
+                $evidence.initialTotal = $null -ne (Find-HakimiVisibleControl @('12,345 Tokens') $false $card) -and
+                    $null -ne (Find-HakimiVisibleControl @('12.3K') $false $card)
+                $evidence.updatedTotal = $null -ne (Find-HakimiVisibleControl @('35,801 Tokens') $false $card) -and
+                    $null -ne (Find-HakimiVisibleControl @('35.8K') $false $card)
+            }
         } elseif ($evidence.tokenPanel) {
             $days = @('每天','Daily')
             $evidence.initialDaily = Select-HakimiTab $heat $days $true

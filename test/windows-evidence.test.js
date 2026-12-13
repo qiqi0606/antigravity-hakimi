@@ -380,6 +380,7 @@ test('Installed history requires exact synthetic totals at first display, live r
   for (const change of [
     row=>{row.source='account';},row=>{row.authenticated=true;},row=>{row.commit='a'.repeat(40);},
     row=>{row.expectedTotals[2]++;},row=>{row.windows.reverse();},row=>{row.windows.pop();},
+    row=>{row.windows[0].refresh.totalCard=false;},row=>{delete row.windows[1].interaction.totalCard;},
     row=>{row.windows[0].interaction.initialTotal=false;},row=>{row.windows[0].refresh.initialTotal=true;},
     row=>{row.windows[0].refresh.updatedTotal=false;},row=>{row.windows[1].interaction.updatedTotal=false;},
     row=>{row.windows[1].interaction.tokenPanelClosed=false;},row=>{row.windows[1].cleanClose=false;},

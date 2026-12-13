@@ -11,7 +11,7 @@ const totals=[12345,35801,35801];
 
 function historyGate(record,revision) {
   const opens=x=>x?.available===true && x.tokenInvoked===true && x.tokenPanel===true && x.tokenPanelClosed===true;
-  const totalsAt=(x,first)=>opens(x) && x.initialTotal===first && x.updatedTotal===!first;
+  const totalsAt=(x,first)=>opens(x) && x.totalCard===true && x.initialTotal===first && x.updatedTotal===!first;
   const windows=record?.windows;
   return record?.source==='synthetic-transcripts' && record.authenticated===false &&
     typeof revision==='string' && /^[a-f0-9]{40}$/.test(revision) && record.commit===revision &&

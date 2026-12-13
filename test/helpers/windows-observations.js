@@ -31,7 +31,7 @@ function desktopFixture(revision='b'.repeat(40)) {
     'markdown','updater','tabs','power','startup'].map(id=>({id,level:'OK'}));
   const actions=[['activate','initial'],['activate','cached'],['rollback','initial'],['uninstall','none']]
     .map(([action,target])=>({action,target,verified:true}));
-  const reading=first=>({available:true,tokenInvoked:true,tokenPanel:true,tokenPanelClosed:true,
+  const reading=first=>({available:true,tokenInvoked:true,tokenPanel:true,tokenPanelClosed:true,totalCard:true,
     initialTotal:first,updatedTotal:!first});
   const history={source:'synthetic-transcripts',authenticated:false,commit:revision,unchanged:true,
     expectedTotals:[12345,35801,35801],defaults:profileFixture(['historyClosed','historyRestartClosed']),
