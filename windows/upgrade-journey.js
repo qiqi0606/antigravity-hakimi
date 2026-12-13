@@ -229,7 +229,7 @@ run().finally(()=>{
 }).catch(error=>{
   // Do not forward exception messages, paths, response bodies or child streams.
   const code=String(error?.code || '');
-  report.reason=/^(?:SIGNATURE_(?:NotSigned|UnknownError|HashMismatch|NotTrusted|NotSupportedFileFormat|Incompatible|UnexpectedPublisher|Indeterminate|MissingFile|CommandNotFoundException|FileNotFoundException|PSArgumentException|CryptographicException|UnauthorizedAccessException|ParameterBindingException|MethodInvocationException|RuntimeException|ProviderInvocationException|InvalidOperationException)|HTTP_[1-5]\d\d|TRANSFER_MISMATCH|SHORT_FILE|EPERM|EBUSY|ENOENT|EACCES|ENOSPC|ETIMEDOUT|ECONNRESET|ENOTFOUND|INCOMPATIBLE_ASAR|ERR_ASSERTION)$/.test(code) ? code : 'UNCLASSIFIED';
+  report.reason=/^(?:SIGNATURE_(?:Start|Exit|Timeout|NotSigned|UnknownError|HashMismatch|NotTrusted|NotSupportedFileFormat|Incompatible|UnexpectedPublisher|Indeterminate|MissingFile|CommandNotFoundException|FileNotFoundException|PSArgumentException|CryptographicException|UnauthorizedAccessException|ParameterBindingException|MethodInvocationException|RuntimeException|ProviderInvocationException|InvalidOperationException)|HTTP_[1-5]\d\d|TRANSFER_MISMATCH|SHORT_FILE|EPERM|EBUSY|ENOENT|EACCES|ENOSPC|ETIMEDOUT|ECONNRESET|ENOTFOUND|INCOMPATIBLE_ASAR|ERR_ASSERTION)$/.test(code) ? code : 'UNCLASSIFIED';
   report.failure=phase;
   save();
   console.error('Cross-version observation incomplete:',phase);

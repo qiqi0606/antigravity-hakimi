@@ -28,7 +28,13 @@ function powershell(script, vars) {
   const result = spawnSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),
     ['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; " + script],
     { windowsHide:true, encoding:'utf8',timeout:60000, env });
-  if (result.status !== 0) throw Error(result.stderr || 'Windows integration failed');
+  if (result.status !== 0 || result.error || result.signal) {
+    if (Object.hasOwn(vars,'HK_BINARY')) {
+      const detail=result.error?.code==='ETIMEDOUT' ? 'Timeout' : result.error ? 'Start' : 'Exit';
+      throw Object.assign(Error('Windows signature provider failed'),{code:'SIGNATURE_'+detail});
+    }
+    throw Error(result.stderr || 'Windows integration failed');
+  }
   return result.stdout.trim();
 }
 function checkSignature(binary) {
