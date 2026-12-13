@@ -76,4 +76,17 @@ test('The Windows desktop and backend inherit only the private home while explic
   assert.equal(restored.EXTRA,'unchanged');
   assert.equal(env.USERPROFILE,home);
   assert.equal(restored.HOMEPATH,undefined);
+  assert.equal(restored.AG_DIR,undefined);
+  assert.equal(restored.AG_METER_STATE_DIR,undefined);
+  assert.equal(env.AG_DIR,path.join(profile,'antigravity-data'));
+  const custom={USERPROFILE:original,LOCALAPPDATA:root,AG_DIR:'prior application data',AG_METER_STATE_DIR:'prior meter'};
+  initialize(app,custom);
+  const tool=platform.userToolEnv(custom);
+  assert.equal(tool.AG_DIR,'prior application data');
+  assert.equal(tool.AG_METER_STATE_DIR,'prior meter');
+  if (process.platform==='win32') {
+    const child=require('../payload/dist/meter-shell-runner').buildCleanChildEnv({env:custom});
+    assert.equal(child.AG_DIR,tool.AG_DIR);
+    assert.equal(child.AG_METER_STATE_DIR,tool.AG_METER_STATE_DIR);
+  }
 });

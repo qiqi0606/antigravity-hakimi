@@ -8,7 +8,7 @@ const {localDirectory,inspectLocal} = require('./windows-local');
 // selected by renderer options, and only the managed profile holds archives.
 let initializedSources=null;
 const originalHomes=new WeakMap();
-const homeKeys=['USERPROFILE','HOME','HOMEDRIVE','HOMEPATH'];
+const homeKeys=['USERPROFILE','HOME','HOMEDRIVE','HOMEPATH','AG_DIR','AG_METER_STATE_DIR'];
 function userHome(env=process.env) {
   return originalHomes.get(env)?.USERPROFILE || env.USERPROFILE || require('node:os').homedir();
 }
@@ -17,9 +17,9 @@ function userHome(env=process.env) {
 function userToolEnv(env=process.env) {
   const restored={...env};
   const original=originalHomes.get(env);
-  if (original) for (const key of homeKeys) {
-    if (original[key]===undefined) delete restored[key];
-    else restored[key]=original[key];
+  if (original) {
+    for (const key of Object.keys(restored)) if (homeKeys.includes(key.toUpperCase())) delete restored[key];
+    for (const key of homeKeys) if (original[key]!==undefined) restored[key]=original[key];
   }
   return restored;
 }
