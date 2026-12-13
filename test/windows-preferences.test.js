@@ -194,3 +194,24 @@ test('Windows appearance IPC keeps only the supported palettes, modes and named 
   }
 });
 
+
+test('The Windows SSH cycle display preference is a separate boolean and cannot select a local account',()=>{
+  const ui={quotaLocalShareEnabled:true,sshQuotaShareEnabled:false,officialOnlyUpgradeNotice:true};
+  const read=()=>({ok:true,uiPreferences:ui});
+  assert.deepEqual(settingsSnapshot(read,true).uiPreferences,{sshQuotaShareEnabled:false});
+  assert.deepEqual(settingsSnapshot(read,false).uiPreferences,{quotaLocalShareEnabled:true,officialOnlyUpgradeNotice:true});
+  const writes=[];
+  const write=({uiPreferences},options)=>{
+    writes.push(uiPreferences);
+    assert.deepEqual(options,{uiOnly:true});
+    Object.assign(ui,uiPreferences);
+    return read();
+  };
+  assert.equal(saveSettings(write,{uiPreferences:{sshQuotaShareEnabled:'false'}},true).ok,false);
+  assert.equal(saveSettings(write,{uiPreferences:{sshQuotaShareEnabled:true}},false).ok,false);
+  const saved=saveSettings(write,{uiPreferences:{sshQuotaShareEnabled:true,quotaLocalShareEnabled:false,
+    officialOnlyUpgradeNotice:false,account:'ignored',groups:{}}},true);
+  assert.deepEqual(saved,{ok:true,uiPreferences:{sshQuotaShareEnabled:true}});
+  assert.deepEqual(writes,[{sshQuotaShareEnabled:true}]);
+  assert.equal(settingsSnapshot(read,false).uiPreferences.quotaLocalShareEnabled,true);
+});

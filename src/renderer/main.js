@@ -1618,7 +1618,7 @@
             quotaDisplayMode,
             hiddenModels: typeof getHiddenModelsList === 'function' ? getHiddenModelsList() : [],
             ...(typeof getConvActionPrefs === 'function' ? getConvActionPrefs() : {}),
-            quotaLocalShareEnabled: typeof isQuotaLocalShareEnabled === 'function' ? isQuotaLocalShareEnabled() : false
+            [qcPrefKey()]: typeof isQuotaLocalShareEnabled === 'function' ? isQuotaLocalShareEnabled() : false
           }
         };
       }

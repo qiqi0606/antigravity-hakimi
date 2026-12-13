@@ -1256,6 +1256,8 @@
       'settings.quotaShare.title': { 'zh-CN': '🚗 拼车本机占比', 'zh-TW': '🚗 拼車本機佔比', en: '🚗 Shared-Account Local Share' },
       'settings.quotaShare.badgeOff': { 'zh-CN': '已关闭', 'zh-TW': '已關閉', en: 'Off' },
       'settings.quotaShare.badgeOn': { 'zh-CN': '已开启', 'zh-TW': '已開啟', en: 'On' },
+      'settings.quotaShare.saving': { 'zh-CN': '保存中', 'zh-TW': '儲存中', en: 'Saving' },
+      'settings.quotaShare.failed': { 'zh-CN': '保存失败，已恢复', 'zh-TW': '儲存失敗，已還原', en: 'Save failed, reverted' },
       'settings.quotaShare.toggleTitle': { 'zh-CN': '显示本轮本机占比与预警', 'zh-TW': '顯示本輪本機佔比與預警', en: 'Show Local Cycle Share & Alerts' },
       'settings.quotaShare.toggleSub': { 'zh-CN': '默认关闭；多人拼车时开启，可在左下角额度卡片与 Token 面板查看本机占比（含从本机发起的同账号 Remote SSH 用量）、设置预警并一键复制', 'zh-TW': '預設關閉；多人拼車時開啟，可在左下角額度卡片與 Token 面板檢視本機佔比（含從本機發起的同帳號 Remote SSH 用量）、設定預警並一鍵複製', en: 'Off by default. Enable when sharing an account to track this machine\'s cycle share (including same-account Remote SSH usage from this machine), alerts, and quick copy.' },
 

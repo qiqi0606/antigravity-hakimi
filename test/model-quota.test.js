@@ -1984,3 +1984,50 @@ test('Windows remembers the context tabs on another origin and never saves a res
   } finally {next.api.dispose();}
 });
 
+
+test('Windows local and SSH cycle switches wait for a matching durable preference and roll back failed saves',async()=>{
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  for (const remote of [null,{kind:'ssh',hostId:'synthetic-host'}]) {
+    const key=remote?'sshQuotaShareEnabled':'quotaLocalShareEnabled';
+    const other=remote?'quotaLocalShareEnabled':'sshQuotaShareEnabled';
+    const storage=remote?'ag_ssh_quota_share_enabled_v1':'ag_quota_local_share_enabled_v1';
+    const calls=[];
+    const bootSettings={ok:true,uiPreferences:{[other]:true}};
+    const view=bootQuotaRendererFixture({platform:'Win32',remote,bootSettings,contextMeterAPI:{
+      saveSettings:input=>new Promise((resolve,reject)=>calls.push({input,resolve,reject})),
+    }});
+    const top=id=>view.doc.getElementById('ag-context-meter').shadowRoot.getElementById(id);
+    const toggle=top('btn-toggle-quota-local-share');
+    const enabled=()=>view.api.getQuotaCycleSnapshotForTest().enabled;
+    try {
+      await flush();
+      assert.equal(enabled(),false);
+      toggle.click();
+      assert.equal(enabled(),true);
+      assert.equal(toggle.disabled,true);
+      assert.equal(view.sandbox.localStorage.getItem(storage),null);
+      assert.deepEqual(JSON.parse(JSON.stringify(calls[0].input)),{uiPreferences:{[key]:true}});
+      calls[0].reject(Error('unavailable'));
+      await flush();
+      assert.equal(enabled(),false);
+      assert.equal(toggle.disabled,false);
+      assert.equal(top('quota-share-settings-badge').textContent,'保存失败，已恢复');
+      toggle.click();
+      calls[1].resolve({ok:true,uiPreferences:{[other]:true}});
+      await flush();
+      assert.equal(enabled(),false);
+      toggle.click();
+      calls[2].resolve({ok:true,uiPreferences:{[key]:true}});
+      await flush();
+      assert.equal(enabled(),true);
+      assert.equal(view.sandbox.localStorage.getItem(storage),'true');
+      const next=bootQuotaRendererFixture({platform:'Win32',remote,bootSettings:view.sandbox.__AGContextMeterSettings});
+      try {assert.equal(next.api.getQuotaCycleSnapshotForTest().enabled,true);} finally {next.api.dispose();}
+      toggle.click();
+      calls[3].resolve({ok:false});
+      await flush();
+      assert.equal(enabled(),true);
+      assert.equal(view.sandbox.localStorage.getItem(storage),'true');
+    } finally {view.api.dispose();}
+  }
+});

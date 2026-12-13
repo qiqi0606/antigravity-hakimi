@@ -15,7 +15,10 @@ function uiProjection(raw, remote = false) {
   const ui = {};
   if (!record(raw)) return ui;
   const bools = ['quotaShow5h','quotaMinimized','showArchiveButton','showPinButton'];
-  if (!remote) bools.push('quotaLocalShareEnabled','officialOnlyUpgradeNotice');
+  // The SSH display choice is an independent boolean. A remote view cannot
+  // read or change a local window's visibility flag, account or calibration.
+  if (remote) bools.push('sshQuotaShareEnabled');
+  else bools.push('quotaLocalShareEnabled','officialOnlyUpgradeNotice');
   for (const key of bools) if (typeof raw[key] === 'boolean') ui[key] = raw[key];
   for (const [key, values] of Object.entries({
     panelLanguage:['zh-CN','zh-TW','en'],
