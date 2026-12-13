@@ -33,4 +33,23 @@ function inventory(root,phase) {
   return {phase,active,previous,staged,unexpected,versions:versions.sort(),receipts:receipts.sort()};
 }
 
-module.exports={inventory};
+// Track the helper before the handshake. Keep the deadline separate from the
+// time allowed for checking the old window and closing it normally.
+function observeWorker(worker) {
+  const finished=new Promise(resolve=>{
+    worker.once('error',()=>resolve(null));
+    worker.once('exit',(code,signal)=>resolve(signal?null:code));
+  });
+  // Never keep a failed observation alive or terminate the updater to finish CI.
+  worker.unref();
+  worker.channel?.unref();
+  return async (timeout=330000)=>{
+    let timer;
+    try {
+      return await Promise.race([finished,new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(Object.assign(Error('Switch helper still running'),{code:'HELPER_TIMEOUT'})),timeout);
+      })]);
+    } finally {clearTimeout(timer);}
+  };
+}
+module.exports={inventory,observeWorker};

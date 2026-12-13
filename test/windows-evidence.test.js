@@ -325,3 +325,30 @@ test('Windows cross-version inventory counts every receipt, version and unrecogn
   fs.unlinkSync(receiptPath(root,id));
   assert.throws(()=>inventory(root,'removed'));
 });
+
+test('Hosted upgrade helper preserves early exit and bounds observation without closing the worker',async()=>{
+  const {observeWorker}=require('../windows/upgrade-observation');
+  const {EventEmitter}=require('node:events');
+  const child=()=>{
+    const emitter=new EventEmitter();
+    emitter.refs=2;
+    emitter.unref=()=>emitter.refs--;
+    emitter.channel={unref:()=>emitter.refs--};
+    return emitter;
+  };
+  const quick=child();
+  const read=observeWorker(quick);
+  quick.emit('exit',0,null);
+  assert.equal(await read(),0);
+  assert.equal(quick.refs,0);
+  const stopped=child();
+  const interrupted=observeWorker(stopped);
+  stopped.emit('exit',null,'SIGTERM');
+  assert.equal(await interrupted(),null);
+  const delayed=child();
+  const pending=observeWorker(delayed);
+  await assert.rejects(pending(10),{code:'HELPER_TIMEOUT'});
+  assert.equal(delayed.refs,0);
+  delayed.emit('exit',1,null);
+  assert.equal(await pending(),1);
+});

@@ -7,7 +7,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {spawn}=require('node:child_process');
 const {randomUUID}=require('node:crypto');
-const {inventory}=require('./upgrade-observation');
+const {inventory,observeWorker}=require('./upgrade-observation');
 const {readState,readJson,guard,uuid,marker,regular}=require('../payload/dist/windows-state');
 const {treeDigest,digest,buildIdentity,verifyWorker}=require('../payload/dist/windows-integrity');
 const {builtinAsar}=require('../payload/dist/asar-engine');
@@ -170,16 +170,13 @@ async function run() {
     const worker=spawn(node,[file,previous.id,updated.id,String(pid),from,to],{
       cwd:dir,env,windowsHide:true,shell:false,detached:true,stdio:['ignore','ignore','ignore','ipc'],
     });
-    finished=new Promise(resolve=>{
-      worker.once('error',()=>resolve(null));
-      worker.once('exit',(code,signal)=>resolve(signal?null:code));
-    });
+    finished=observeWorker(worker);
     await prepared(worker);
     report.switch.prepared=true;
     step('close-initial');
   }});
   step('wait-helper');
-  report.switch.exit=await finished;
+  report.switch.exit=await finished();
   save();
   assert.equal(report.switch.exit,0);
   const result=readJson(path.join(root,'switch-result.json'));
@@ -229,7 +226,7 @@ run().finally(()=>{
 }).catch(error=>{
   // Do not forward exception messages, paths, response bodies or child streams.
   const code=String(error?.code || '');
-  report.reason=/^(?:SIGNATURE_(?:Start|Exit|Timeout|NotSigned|UnknownError|HashMismatch|NotTrusted|NotSupportedFileFormat|Incompatible|UnexpectedPublisher|Indeterminate|MissingFile|CommandNotFoundException|FileNotFoundException|PSArgumentException|CryptographicException|UnauthorizedAccessException|ParameterBindingException|MethodInvocationException|RuntimeException|ProviderInvocationException|InvalidOperationException)|HTTP_[1-5]\d\d|TRANSFER_MISMATCH|SHORT_FILE|EPERM|EBUSY|ENOENT|EACCES|ENOSPC|ETIMEDOUT|ECONNRESET|ENOTFOUND|INCOMPATIBLE_ASAR|ERR_ASSERTION)$/.test(code) ? code : 'UNCLASSIFIED';
+  report.reason=/^(?:SIGNATURE_(?:Start|Exit|Timeout|NotSigned|UnknownError|HashMismatch|NotTrusted|NotSupportedFileFormat|Incompatible|UnexpectedPublisher|Indeterminate|MissingFile|CommandNotFoundException|FileNotFoundException|PSArgumentException|CryptographicException|UnauthorizedAccessException|ParameterBindingException|MethodInvocationException|RuntimeException|ProviderInvocationException|InvalidOperationException)|HTTP_[1-5]\d\d|HELPER_TIMEOUT|TRANSFER_MISMATCH|SHORT_FILE|EPERM|EBUSY|ENOENT|EACCES|ENOSPC|ETIMEDOUT|ECONNRESET|ENOTFOUND|INCOMPATIBLE_ASAR|ERR_ASSERTION)$/.test(code) ? code : 'UNCLASSIFIED';
   report.failure=phase;
   save();
   console.error('Cross-version observation incomplete:',phase);
