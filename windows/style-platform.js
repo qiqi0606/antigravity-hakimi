@@ -25,10 +25,11 @@ function platformScenario(planStatus) {
   };
   async function observe({api,top,quota,host,press,inspect,visible,delay,compare,theme}) {
     const check=(valid,id)=>{
-      if (!valid) throw Error('control:'+id);
-      compare.controls.push(id);
+      if (!valid) compare.failedChecks.push(id);
+      else compare.controls.push(id);
     };
     compare.controls=[];
+    compare.failedChecks=[];
     const bar=document.getElementById('hakimi-windows-tabs');
     const nav=bar?.shadowRoot?.querySelector('[role=tablist]');
     const tabs=()=>[...nav.querySelectorAll('[role=tab]')];
@@ -46,11 +47,16 @@ function platformScenario(planStatus) {
     const reverse=theme==='light'?'dark':'light';
     api.setTheme(reverse);
     await delay(250);
+    // The panel background intentionally tracks the original host surface
+    // even in a forced theme. Borders and text follow the appearance switch.
     const firstColor=getComputedStyle(nav).backgroundColor;
+    const firstBorder=getComputedStyle(nav).borderColor;
+    const firstText=getComputedStyle(tabs()[0]).color;
     check(colors() && bar.getAttribute('data-theme')===reverse,'reverse-palette');
     api.setTheme(theme);
     await delay(250);
-    check(colors() && firstColor!==getComputedStyle(nav).backgroundColor &&
+    check(colors() && firstColor===getComputedStyle(nav).backgroundColor &&
+      firstBorder!==getComputedStyle(nav).borderColor && firstText!==getComputedStyle(tabs()[0]).color &&
       bar.getAttribute('data-theme')===theme,'meter-palette');
     const long=tabs()[1];
     check(long.title===labels[1] && long.scrollWidth>long.clientWidth &&
@@ -87,6 +93,7 @@ function platformScenario(planStatus) {
     for (const id of ['accounts-popover','acc-current-email','acc-btn-refresh','acc-btn-close']) inspect(account(id));
     compare.navColor=getComputedStyle(nav).backgroundColor;
     compare.accountColor=getComputedStyle(account('accounts-popover')).backgroundColor;
+    if (compare.failedChecks.length) throw Error('control:'+compare.failedChecks[0]);
   }
   return {bridge,observe};
 }

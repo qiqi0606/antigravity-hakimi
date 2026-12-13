@@ -131,7 +131,7 @@ async function platformChecks() {
       const {sample}=await render(item,'windows');
       const m=sample.metrics;
       rows.push({...item,passed:validMeasurement(sample,item),sha256:sample.image?.sha256,
-        controls:m?.controls,navColor:m?.navColor,accountColor:m?.accountColor,failure:m?.failure});
+        controls:m?.controls,failedChecks:m?.failedChecks,navColor:m?.navColor,accountColor:m?.accountColor,failure:m?.failure});
     } catch(error) {
       rows.push({...item,passed:false,failure:error.code||error.name});
     }
