@@ -22,7 +22,9 @@ test('Windows visual comparison finds a single changed pixel independently of PN
     assert.deepEqual(difference(plain,alternate),{changed:0,bounds:null});
   }
   const slight=fixturePng([0,10,12,14,12,14,16, 0,14,16,18,16,19,20]);
-  assert.deepEqual(difference(plain,slight),{changed:1,bounds:[1,1,1,1]});
+  const detail={examples:[]};
+  assert.deepEqual(difference(plain,slight,detail),{changed:1,bounds:[1,1,1,1]});
+  assert.deepEqual(detail,{examples:[[1,1,1]],maxChannel:1});
   assert.throws(()=>difference(plain,Buffer.from('not an image')));
 });
 test('Windows reference views require each visible control, 16 computed properties and the correct scale',()=>{

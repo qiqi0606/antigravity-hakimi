@@ -62,6 +62,9 @@ function markup({scene,theme,control}) {
     ['localization.js','meter-core.js',...(platformOnly?['style-platform.js']:[]),'style-page.js','meter-renderer.js'].map(name=>'<script src="/'+name+'"></script>').join('')+
     '</body></html>';
 }
+// Avoid GPU and compositor scheduling differences between independent,
+// disposable Edge processes. Both sources use the same rendering path.
+const rasterFlags=['--disable-gpu','--run-all-compositor-stages-before-draw','--force-color-profile=srgb'];
 const childEnv={};
 const allowed=new Set(('PATH PATHEXT SYSTEMROOT SYSTEMDRIVE WINDIR COMSPEC PROGRAMFILES PROGRAMFILES(X86) PROGRAMW6432 '+
   'COMMONPROGRAMFILES COMMONPROGRAMFILES(X86) COMMONPROGRAMW6432 PROGRAMDATA USERNAME PROCESSOR_ARCHITECTURE NUMBER_OF_PROCESSORS PUBLIC').split(' '));
@@ -108,7 +111,7 @@ async function render(item,variant) {
   });
   try {
     await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
-    const args=['--headless','--no-first-run','--disable-extensions','--disable-background-networking','--no-default-browser-check',
+    const args=['--headless',...rasterFlags,'--no-first-run','--disable-extensions','--disable-background-networking','--no-default-browser-check',
       '--user-data-dir='+path.join(profile.dir,'edge'),'--window-size=1440,960','--force-device-scale-factor='+item.scale,
       '--virtual-time-budget='+(platformOnly?8500:4600),'--screenshot='+output,'http://127.0.0.1:'+server.address().port+'/frame/'+key];
     const exit=await new Promise((resolve,reject)=>{
@@ -140,7 +143,7 @@ async function platformChecks() {
   const distinct=[1,1.5,2].every(scale=>['navColor','accountColor'].every(key=>
     new Set(rows.filter(row=>row.scale===scale && row.passed).map(row=>row[key])).size===2));
   const passed=rows.filter(row=>row.passed).length;
-  const report={synthetic:true,host:'Windows Edge',revision:env.GITHUB_SHA,sources:sources.windows,
+  const report={synthetic:true,host:'Windows Edge',revision:env.GITHUB_SHA,rasterFlags,sources:sources.windows,
     expected:6,passed,distinct,rows};
   fs.writeFileSync(path.join(dest,'platform.json'),JSON.stringify(report,null,2));
   if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY,
@@ -162,6 +165,17 @@ async function main() {
           passed:matched.passed && c.sample.metrics?.cli?.text===b.sample.metrics?.cli?.text};
         result.platformLabel=result.sameLabel.passed;
       }
+      if (result.valid && !result.platformLabel && !result.passed && !result.parts.length) {
+        // Diagnose repeatability with identical code. Keep the first mismatch
+        // as a failure even if a subsequent render happens to agree.
+        const replay={...item,base:item.base+'-repeat'};
+        const [c,d]=await Promise.all(['upstream','windows'].map(v=>render(replay,v)));
+        result.repeat={
+          upstream:compare(item,a.sample,c.sample,a.bytes,c.bytes).delta,
+          windows:compare(item,b.sample,d.sample,b.bytes,d.bytes).delta,
+          pair:compare(item,c.sample,d.sample,c.bytes,d.bytes).delta
+        };
+      }
       Object.assign(result,{upstream:a.sample.image?.sha256,windows:b.sample.image?.sha256,
         issues:[a.sample,b.sample].map(x=>x.metrics?.failure||(!x.metrics?'no measurement':null))});
       rows.push(result);
@@ -172,7 +186,7 @@ async function main() {
     }
     const passed=rows.filter(row=>row.passed).length;
     const observed=rows.filter(row=>row.valid).length;
-    const report={baseline:pin,revision:env.GITHUB_SHA,synthetic:true,host:'Windows Edge',sources,
+    const report={baseline:pin,revision:env.GITHUB_SHA,synthetic:true,host:'Windows Edge',rasterFlags,sources,
       expected:matrix.length,observed,passed,platformLabels:rows.filter(r=>r.platformLabel).length,rows};
     fs.writeFileSync(path.join(dest,'comparison.json'),JSON.stringify(report,null,2));
   }

@@ -91,7 +91,7 @@ function pixels(bytes) {
   }
   return {width:meta.width,height:meta.height,channels,dest};
 }
-function difference(one,two) {
+function difference(one,two,detail) {
   if (one.equals(two) && imageRecord(one)) return {changed:0,bounds:null};
   const a=pixels(one),b=pixels(two);
   if (a.width!==b.width || a.height!==b.height || a.channels!==b.channels) throw Error('Inconsistent PNG format');
@@ -101,6 +101,12 @@ function difference(one,two) {
         (a.channels===3 || a.dest[i+3]===b.dest[i+3])) continue;
     changed++;
     const x=n%a.width,y=Math.floor(n/a.width);
+    if (detail) {
+      let delta=0;
+      for (let j=0;j<a.channels;j++) delta=Math.max(delta,Math.abs(a.dest[i+j]-b.dest[i+j]));
+      detail.maxChannel=Math.max(detail.maxChannel||0,delta);
+      if (detail.examples.length<8) detail.examples.push([x,y,delta]);
+    }
     x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);
   }
   return {changed,bounds:changed?[x0,y0,x1,y1]:null};
@@ -126,7 +132,9 @@ function compare(item,upstream,windows,a,b) {
   const valid=[upstream,windows].every(v=>validMeasurement(v,item)) &&
     equal(imageRecord(a),upstream.image) && equal(imageRecord(b),windows.image);
   const parts=expectedParts(item.scene).filter(name=>!equal(upstream?.metrics?.parts?.[name],windows?.metrics?.parts?.[name]));
-  const delta=valid?difference(a,b):null;
+  const detail={examples:[],maxChannel:0};
+  const delta=valid?difference(a,b,detail):null;
+  if (delta?.changed) delta.detail=detail;
   if (!equal(upstream?.metrics?.themeColors,windows?.metrics?.themeColors)) parts.push('auto-theme');
   const platformLabel=valid && !parts.length && labelDifference(item,upstream.metrics.cli,windows.metrics.cli,delta);
   return {...item,valid,delta,parts,platformLabel,passed:valid && delta.changed===0 && !parts.length};
