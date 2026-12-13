@@ -38,6 +38,63 @@ function getTrackedInstance(binding = activeBinding) {
   return null;
 }
 
+// Track requested state separately from the handles Electron still owns.
+// On Windows an interrupted mode change can leave the stronger display
+// blocker active. Keep its ID until a later stop or a confirmed expiration.
+const windowsRetiring = new WeakMap();
+function windowsStarted(psb, id) {
+  if (!Number.isInteger(id)) return false;
+  if (typeof psb.isStarted !== 'function') return true;
+  try { return Boolean(psb.isStarted(id)); } catch { return null; }
+}
+function windowsActiveType(instance, psb) {
+  if (!instance || !psb) return null;
+  let active = null;
+  if (windowsStarted(psb, instance.currentBlockerId)) {
+    active = instance._hakimiBlockerType || BLOCKER_DISPLAY_SLEEP;
+  }
+  for (const [id, mode] of windowsRetiring.get(instance) || []) {
+    if (windowsStarted(psb, id) && (!active || mode === BLOCKER_DISPLAY_SLEEP)) active = mode;
+  }
+  return active;
+}
+function applyWindowsBlocker(instance, psb, keep, desired) {
+  const retiring = windowsRetiring.get(instance) || new Map();
+  const previous = instance.currentBlockerId;
+  const live = windowsStarted(psb, previous);
+  const before = instance._hakimiBlockerType || BLOCKER_DISPLAY_SLEEP;
+  if (!keep || live === false) {
+    if (live !== false) retiring.set(previous, before);
+    instance.currentBlockerId = null;
+    instance._hakimiBlockerType = null;
+  }
+  // An unavailable status query is not evidence that we need a second handle.
+  if (keep && (live === false || (live === true && before !== desired))) {
+    let next;
+    try { next = psb.start(desired); } catch {}
+    if (Number.isInteger(next)) {
+      const started = windowsStarted(psb, next);
+      if (started === true) {
+        if (live && previous !== next) retiring.set(previous, before);
+        retiring.delete(next);
+        instance.currentBlockerId = next;
+        instance._hakimiBlockerType = desired;
+      } else if (started === null && next !== previous) retiring.set(next, desired);
+    }
+  }
+  for (const id of retiring.keys()) {
+    if (windowsStarted(psb, id) === false) {
+      retiring.delete(id);
+      continue;
+    }
+    try {
+      if (psb.stop(id) !== false) retiring.delete(id);
+    } catch {}
+  }
+  if (retiring.size) windowsRetiring.set(instance, retiring);
+  else windowsRetiring.delete(instance);
+}
+
 function isBlockerActive(instance, powerSaveBlocker) {
   if (!instance) return false;
   if (instance._hakimiWantAwake === true) return true;
@@ -58,6 +115,10 @@ function applyBlockerState(instance, powerSaveBlocker, keep, config) {
   }
   const wantAwake = Boolean(keep);
   instance._hakimiWantAwake = wantAwake;
+  if (process.platform === 'win32') {
+    applyWindowsBlocker(instance, powerSaveBlocker, wantAwake, resolveBlockerType(config || readStoredConfigSafe()));
+    return;
+  }
 
   if (wantAwake) {
     const desiredType = resolveBlockerType(config || readStoredConfigSafe());
@@ -141,6 +202,11 @@ function syncActiveSleepBlocker(config = readStoredConfigSafe()) {
   if (!activeBinding) return false;
   const instance = getTrackedInstance(activeBinding);
   if (!instance) return false;
+  if (process.platform === 'win32') {
+    if (typeof instance._hakimiWantAwake !== 'boolean') return false;
+    applyBlockerState(instance, activeBinding.powerSaveBlocker, instance._hakimiWantAwake, config);
+    return windowsActiveType(instance, activeBinding.powerSaveBlocker) !== null;
+  }
   if (!isBlockerActive(instance, activeBinding.powerSaveBlocker)) return false;
   applyBlockerState(instance, activeBinding.powerSaveBlocker, true, config);
   return true;
@@ -151,16 +217,19 @@ function getSleepBlockerSettings() {
   const mode = resolveBlockerType(stored);
   const patched = Boolean(activeBinding);
   const instance = getTrackedInstance(activeBinding);
-  const nativeKeepAwakeActive = patched && isBlockerActive(instance, activeBinding?.powerSaveBlocker);
-  const activeBlockerType = nativeKeepAwakeActive
-    ? (instance._hakimiBlockerType || mode)
-    : null;
+  const activeBlockerType = process.platform === 'win32'
+    ? windowsActiveType(instance, activeBinding?.powerSaveBlocker)
+    : (patched && isBlockerActive(instance, activeBinding?.powerSaveBlocker)
+      ? (instance._hakimiBlockerType || mode) : null);
+  const nativeKeepAwakeActive = activeBlockerType !== null;
   return {
     keepDisplayAwake: stored.keepDisplayAwake,
     mode,
     nativeKeepAwakeActive,
     activeBlockerType,
     patched,
+    ...(process.platform === 'win32' && !nativeKeepAwakeActive &&
+      (instance?._hakimiWantAwake === true || windowsRetiring.has(instance)) ? {powerStateUnconfirmed:true} : {}),
   };
 }
 

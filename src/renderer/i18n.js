@@ -331,6 +331,7 @@
     'sleepBlocker.keepDisplayAwakeSub': { 'zh-CN': '默认关闭（允许自动熄屏，仅防系统休眠）；开启后恢复官方常亮模式', 'zh-TW': '預設關閉（允許自動熄屏，僅防系統休眠）；開啟後恢復官方常亮模式', en: 'Off by default (allows display sleep, prevents system sleep); turn on to restore display-awake mode' },
     'sleepBlocker.badgeAllowSleep': { 'zh-CN': '允许熄屏', 'zh-TW': '允許熄屏', en: 'Allow display sleep' },
     'sleepBlocker.badgeKeepAwake': { 'zh-CN': '保持常亮', 'zh-TW': '保持常亮', en: 'Keep display awake' },
+    'sleepBlocker.statusUnknown': { 'zh-CN': 'Windows 暂时无法确认防休眠是否生效。', 'zh-TW': 'Windows 暫時無法確認防止休眠是否生效。', en: 'Windows could not confirm whether sleep prevention is active.' },
     'sleepBlocker.statusActiveAllow': { 'zh-CN': '当前生效：原生防休眠已开启，正在以「允许熄屏」模式运行（prevent-app-suspension）。', 'zh-TW': '目前生效：原生防休眠已開啟，正以「允許熄屏」模式運行（prevent-app-suspension）。', en: 'Active: Native Keep computer awake is ON, running in allow-display-sleep mode (prevent-app-suspension).' },
     'sleepBlocker.statusActiveKeep': { 'zh-CN': '当前生效：原生防休眠已开启，正在以「保持常亮」模式运行（prevent-display-sleep）。', 'zh-TW': '目前生效：原生防休眠已開啟，正以「保持常亮」模式運行（prevent-display-sleep）。', en: 'Active: Native Keep computer awake is ON, running in keep-display-awake mode (prevent-display-sleep).' },
     'sleepBlocker.statusNativeOff': { 'zh-CN': '原生「保持电脑处于唤醒状态」当前未开启；开启后将自动按此策略生效。', 'zh-TW': '原生「保持電腦處於喚醒狀態」目前未開啟；開啟後將自動按此策略生效。', en: 'Native "Keep computer awake" is currently off; this policy will apply automatically once enabled.' },

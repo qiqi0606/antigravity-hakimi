@@ -1256,8 +1256,14 @@ try {
       try {
         const pm = powerMonitor || require('electron')?.powerMonitor;
         if (pm && typeof pm.on === 'function') {
-          pm.on('resume', () => triggerLocalQuotaBaselineRefresh());
-          pm.on('unlock-screen', () => triggerLocalQuotaBaselineRefresh());
+          const onWake = () => {
+            if (process.platform === 'win32' && !isAppQuitting) {
+              try { require('./hakimi-power-save').syncActiveSleepBlocker(); } catch {}
+            }
+            triggerLocalQuotaBaselineRefresh();
+          };
+          pm.on('resume', onWake);
+          pm.on('unlock-screen', onWake);
         }
       } catch {}
     };

@@ -761,3 +761,75 @@ test('Windows update settings retain actionable recovery messages in each panel 
     }
   } finally {local.meter.dispose();}
 });
+
+test('Windows resumes a lost power request only while wanted and retries a failed release without stacking', {
+  skip:process.platform!=='win32',
+},()=>{
+  withTempStateDir(()=>{
+    const psb=createFakePowerSaveBlocker();
+    const Host=createOfficialStyleSleepBlocker(psb);
+    powerSave.patchSleepBlocker(Host,psb);
+    const blocker=Host.getInstance();
+    powerSave.syncActiveSleepBlocker();
+    assert.equal(psb.events.length,0);
+    blocker.shouldKeepComputerAwake(true);
+    psb.started.clear();
+    const missing=powerSave.getSleepBlockerSettings();
+    assert.equal(missing.nativeKeepAwakeActive,false);
+    assert.equal(missing.powerStateUnconfirmed,true);
+    assert.equal(powerSave.syncActiveSleepBlocker(),true);
+    powerSave.syncActiveSleepBlocker();
+    blocker.shouldKeepComputerAwake(true);
+    assert.equal(psb.events.length,2);
+    assert.deepEqual([...psb.started],[[1,'prevent-app-suspension']]);
+    const query=psb.isStarted;
+    psb.isStarted=()=>{throw Error('unavailable');};
+    blocker.shouldKeepComputerAwake(true);
+    assert.equal(psb.events.length,2);
+    psb.isStarted=query;
+    powerSave.saveSleepBlockerSettings({keepDisplayAwake:true});
+    assert.deepEqual([...psb.started],[[2,'prevent-display-sleep']]);
+    const release=psb.stop;
+    psb.stop=()=>false;
+    const pending=powerSave.saveSleepBlockerSettings({keepDisplayAwake:false});
+    assert.equal(pending.keepDisplayAwake,false);
+    assert.equal(pending.activeBlockerType,'prevent-display-sleep');
+    assert.equal(psb.started.size,2);
+    psb.stop=release;
+    powerSave.syncActiveSleepBlocker();
+    assert.deepEqual([...psb.started],[[3,'prevent-app-suspension']]);
+    psb.stop=()=>{throw Error('busy');};
+    blocker.shouldKeepComputerAwake(false);
+    assert.equal(powerSave.getSleepBlockerSettings().nativeKeepAwakeActive,true);
+    psb.stop=release;
+    powerSave.syncActiveSleepBlocker();
+    powerSave.syncActiveSleepBlocker();
+    assert.equal(psb.started.size,0);
+    assert.equal(powerSave.getSleepBlockerSettings().nativeKeepAwakeActive,false);
+    const start=psb.start;
+    psb.start=()=>{throw Error('start denied');};
+    blocker.shouldKeepComputerAwake(true);
+    assert.equal(powerSave.getSleepBlockerSettings().powerStateUnconfirmed,true);
+    blocker.shouldKeepComputerAwake(false);
+    psb.start=start;
+    powerSave.syncActiveSleepBlocker();
+    assert.equal(psb.started.size,0);
+  });
+});
+
+test('Power settings distinguish the effective Windows mode from the saved choice and lost requests',async()=>{
+  const local=mountRendererForSettings({isRemote:false,sleepBlockerImpl:async input=>({ok:true,data:input
+    ? {patched:true,keepDisplayAwake:true,nativeKeepAwakeActive:false,powerStateUnconfirmed:true}
+    : {patched:true,keepDisplayAwake:false,nativeKeepAwakeActive:true,activeBlockerType:'prevent-display-sleep'}})});
+  try {
+    await new Promise(setImmediate);
+    const toggle=local.shadow.getElementById('btn-toggle-keep-display-awake');
+    const note=local.shadow.getElementById('sleep-blocker-status-note');
+    assert.equal(toggle.getAttribute('aria-checked'),'false');
+    assert.match(note.textContent,/prevent-display-sleep/);
+    await toggle.click();
+    assert.match(note.textContent,/Windows.*无法确认/);
+    await local.meter.setPanelLanguage('en',{persist:false});
+    assert.match(note.textContent,/Windows could not confirm/);
+  } finally {local.meter.dispose();}
+});

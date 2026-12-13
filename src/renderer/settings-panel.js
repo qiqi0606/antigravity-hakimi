@@ -156,8 +156,14 @@
         sleepBlockerStatusNote.textContent = t('settings.common.reading');
       } else if (sleepBlockerState.patched === false) {
         sleepBlockerStatusNote.textContent = t('sleepBlocker.statusUnpatched');
+      } else if (sleepBlockerState.powerStateUnconfirmed) {
+        sleepBlockerStatusNote.textContent = t('sleepBlocker.statusUnknown');
       } else if (sleepBlockerState.nativeKeepAwakeActive) {
-        sleepBlockerStatusNote.textContent = keepDisplayAwake
+        // The switch shows the saved choice. The note describes the actual
+        // Electron request, including a previous mode still being released.
+        const displayActive = sleepBlockerState.activeBlockerType
+          ? sleepBlockerState.activeBlockerType === 'prevent-display-sleep' : keepDisplayAwake;
+        sleepBlockerStatusNote.textContent = displayActive
           ? t('sleepBlocker.statusActiveKeep')
           : t('sleepBlocker.statusActiveAllow');
       } else {
@@ -187,6 +193,7 @@
         mode: res.data.mode || (res.data.keepDisplayAwake ? 'prevent-display-sleep' : 'prevent-app-suspension'),
         nativeKeepAwakeActive: res.data.nativeKeepAwakeActive === true,
         activeBlockerType: res.data.activeBlockerType || null,
+        powerStateUnconfirmed: res.data.powerStateUnconfirmed === true,
         patched: res.data.patched !== false,
       };
       sleepBlockerLoaded = true;
@@ -218,6 +225,7 @@
         mode: res.data.mode || (res.data.keepDisplayAwake ? 'prevent-display-sleep' : 'prevent-app-suspension'),
         nativeKeepAwakeActive: res.data.nativeKeepAwakeActive === true,
         activeBlockerType: res.data.activeBlockerType || null,
+        powerStateUnconfirmed: res.data.powerStateUnconfirmed === true,
         patched: res.data.patched !== false,
       };
       sleepBlockerLoaded = true;
