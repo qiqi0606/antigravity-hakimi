@@ -6,7 +6,7 @@
 | AC-1 | 未通过 | feature_list.json 和 windows/PARITY.md 已索引 292 项，含逐条核对要点，默认值、交互与错误行为仍需实测。 |
 | AC-2 | 未通过 | 已在个人公开 fork 的 Windows Actions 运行。失败、未运行和跳过均无通过记录。未在本地编译或测试。 |
 | AC-3 | 未通过 | 安装器窗口已在托管机运行，Edge 回环模拟有截图。尚缺真实安装、登录、实时额度、历史、SSH、跨版升级、回滚及原安装共存的完整证据。 |
-| AC-4 | 未通过 | 前二十二轮独立评审截至 4b6ad35。见 [发现与修正记录](REVIEW.md)。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
+| AC-4 | 未通过 | 前二十三轮独立评审截至 4c8d73b。见 [发现与修正记录](REVIEW.md)。此前独立进程无法读工作区，自动审批拒绝把未公开差异外发，没有发送。 |
 
 ## 当前证据
 
@@ -17,6 +17,8 @@
 渲染器命令 node scripts/build-renderer.js 在首轮及 [第二轮 49130564574](https://github.com/qiqi0606/antigravity-hakimi/actions/runs/49130564574/attempts/1) 均退出 0。原样接收 ad60e7a、aa44a30，分别核对 SHA-256 512a5c7e63191001411be93b5724546788572c38d9d2e4fae3c9bb85efb58785、8dbe82d95a2c3c8686138e6f375e9af790b3f990b5380eba0710cfede5144830。生成物仅供分支同步，不能作为已验收的工具包。
 
 第二轮 fba1bddb9aaf473a7c171f56c8412d86077f4c89 同镜像，102 条成功，6 条退出码 1。[16683580142](https://github.com/qiqi0606/antigravity-hakimi/actions/runs/49130564574/artifacts/16683580142) 记录 hakimi-updater、icon-manager、windows-shell、windows-shortcut、lifecycle、upgrade 失败。Edge 模拟布局通过，安装停止在 signature，跨版停止在 download-2.39.0。未声明已启动客户端。
+
+[首轮命令记录](runs/49129869238-1.json) 和 [第二轮命令记录](runs/49130564574-1.json) 按实际证据保留每条命令、退出码、原始日志摘要、回归计数与排除项。首轮 420 例，401 通过、16 失败、3 取消。第二轮 421 例，415 通过、6 失败。均有 44 项排除，其中 17 项依赖 macOS 原生资源、3 项为其他平台操作、24 项涉及未启用的服务限制修改或远端账号替换。排除项无 Windows 通过记录。
 
 分支更新只接受同一分支通过验证的 push 任务产生的 windows/verified-source.json 和对应文件摘要。当前没有已验证的目标。清单未独立签名。
 
