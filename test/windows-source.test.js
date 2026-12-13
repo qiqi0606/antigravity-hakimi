@@ -200,3 +200,48 @@ test('native package copies only the two tested files and rejects any subsequent
   assert.equal(fs.existsSync(path.join(target,'extra.exe')),false);
   for (const name of deliverables) assert.equal(digest(path.join(target,name)),row.files[name]);
 });
+
+test('Isolated installer requires a clean signed upgrade and rollback with the only missing observations at sign-in',t=>{
+  const {isolatedCandidate}=require('../windows/isolated-build');
+  const {verificationPlan}=require('../windows/qualification');
+  const {profile,report,env}=fixture(t);
+  const plan=verificationPlan(profile);
+  const fail=report.commands.find(c=>c.id==='lifecycle');
+  Object.assign(fail,{status:'failed',exit:1});
+  const gate={observed:false,missing:['quota','defaultUsed','preferenceSurvivesRestart']};
+  Object.assign(report,{rendererGate:gate,commandGate:{complete:false,issues:['lifecycle']},verifiedFeatures:[],ok:false});
+  Object.assign(report.desktop,{authenticated:false,lifecycleComplete:false,rendererGate:gate});
+  Object.assign(report.desktop.interactions,{quota:false,defaultUsed:false,preferenceSurvivesRestart:false,liveQuotaRefresh:false});
+  report.desktop.windows[1].mode='tokens';
+  for (const w of report.desktop.windows) {
+    Object.assign(w,{missingControls:['quota'],preferenceWritten:false});
+    Object.assign(w.interaction,{googleContinueVisible:true,quota:false,quotaDotVisible:false,
+      defaultUsed:false,remainingSelected:false,toggled:false,restored:false});
+  }
+  env.GITHUB_ACTIONS='true';
+  const eligible=(r=report,e=env)=>isolatedCandidate(plan,r,e);
+  assert.equal(eligible(),true);
+  assert.throws(()=>buildRecord(profile,report,env),/Missing Windows verification evidence/);
+  for (const patch of [{GITHUB_REPOSITORY:'other/repo'},{GITHUB_EVENT_NAME:'pull_request'},
+      {GITHUB_RUN_ID:'99'},{HK_PUBLIC:'false'},{RUNNER_ENVIRONMENT:'self-hosted'}]) {
+    assert.equal(eligible(report,{...env,...patch}),false);
+  }
+  for (const mutate of [
+    row=>{row.ok=true;},
+    row=>{row.rendererCurrent=false;},
+    row=>{row.desktop.windows[1].interaction.googleContinueVisible=false;},
+    row=>{row.desktop.windows[0].interaction.tokenPanel=false;},
+    row=>{row.desktop.windows[0].interaction.panel=false;},
+    row=>{row.desktop.authenticated=true;},
+    row=>{row.runnerDefaults[1].desktopAbsent=false;},
+    row=>{row.desktop.installClick.observerExit=1;},
+    row=>{row.upgrade.rollbackVerified=false;},
+    row=>{row.commands[0].status='not_run';},
+    row=>{row.commands.find(c=>c.id==='lifecycle').signal='SIGTERM';},
+    row=>{row.commands.find(c=>c.id==='lifecycle').args=['other.js'];},
+  ]) {
+    const changed=structuredClone(report);
+    mutate(changed);
+    assert.equal(eligible(changed),false);
+  }
+});

@@ -4,6 +4,10 @@
 ## 入口
 工作流调用 windows/verify.ps1，先从 src/renderer 生成 meter-renderer.js，再运行回归。分支中的生成文件取自同一工作流的渲染器制品，后续提交在远端核对逐字节一致性。需要 Node.js 22.4+、Windows PowerShell、7-Zip x64。Windows 远端测试另用 Python 3.12 构造合成 ZIP 与 tar.gz。工作流全部成功且源码中的渲染文件与生成结果逐字节相同时，才会发布运行对应的 windows-build-tools 制品。该制品按验证清单收集构建工具、项目说明和许可信息，不包含 Google 客户端。
 
+### 隔离验收包
+
+若本轮适用回归、安装器实操、两次真实窗口、上下文和 Token 弹层、资料隔离、升级回滚及原始证据复核都成功，且唯一缺项是未登录时的额度卡、默认显示及偏好跨重启保留，工作流可以单独保存七天的 `windows-isolated-check-<SHA>-<次数>`。它只供获准的隔离环境进一步验证，入口和依赖见下文。请先阅读包内 START-HERE.txt。此时完整工作流仍为失败，不能生成更新来源清单或已验收工具。该包未签名，不含 Google 客户端和用户资料。
+
 ### 图形安装入口
 
 工作流在个人公开 fork 的标准 Windows runner 使用 .NET Framework 4.8 编译安装窗口。通过后，完整解压与目标提交对应的 `windows-build-tools-<SHA>`。在获准的隔离环境双击根目录下的 `Hakimi-Setup.exe`。程序未签名，需保留同目录配置文件和完整工具。遇到系统安全警告时请先核实来源，不要关闭系统保护。

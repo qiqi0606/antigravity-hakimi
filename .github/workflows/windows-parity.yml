@@ -93,6 +93,18 @@ jobs:
           path: artifacts/verify/ci/
           if-no-files-found: error
           retention-days: 14
+      - name: Check eligibility for a temporary isolated acceptance package
+        if: "!cancelled() && steps.inspect.outcome == 'failure' && github.event_name == 'push'"
+        id: isolated
+        shell: pwsh
+        run: node windows/isolated-build.js
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled() && steps.isolated.outputs.isolated == 'true'"
+        with:
+          name: windows-isolated-check-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: artifacts/windows-isolated-check/
+          retention-days: 7
       - name: Assemble the verified Windows toolset
         if: success() && steps.inspect.outputs.renderer_current == 'true'
         shell: pwsh
