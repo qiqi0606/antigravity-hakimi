@@ -1,2 +1,2 @@
 interface
-Exercise only the standalone synthetic Windows tab and account screens with three DPI settings.
+Check unchanged host background alongside switched tab foreground, focus, and account controls.
