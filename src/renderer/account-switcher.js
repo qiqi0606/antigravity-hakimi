@@ -411,11 +411,25 @@
       invalidateWindowsAccount();
       return null;
     }
+    const nextOwner = current ? res.activeEmail.trim().toLowerCase() : '';
+    const changed = readLiveStatus && observation === state.windowsPlanObservation &&
+      nextOwner !== (state.windowsPlanEmail || '');
+    if (changed) {
+      // Withdraw the prior owner's balance, tier and editable cycle before the
+      // next scan. Keep the totals, even if this scan is delayed or fails.
+      const planStatus = current ? {email:res.activeEmail.trim(),tierName:res.activeTierName || '',
+        status:res.activeTierName ? 'identified' : 'unidentified'} : null;
+      applyTokenHistoryPayload({planStatus,rawPlanStatus:planStatus,cascadeModelConfigs:[],
+        speedRecords:[],quotaCycleSummary:null});
+    }
     accountsState = {ok:available,supported:false,statusOnly:available,profiles:[],
       identity:current ? 'current' : readLiveStatus ? 'unknown' : 'idle',
       activeEmail:current ? res.activeEmail : '',remoteHostId:host,
       activeTierName:current && typeof res.activeTierName === 'string' ? res.activeTierName : ''};
     renderAccountsUI();
+    if (changed && typeof api.getTokenHistory === 'function') {
+      void syncTokenHistoryFromHost(true,{expectedOwner:nextOwner});
+    }
     return accountsState;
   }
 

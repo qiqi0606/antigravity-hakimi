@@ -1823,3 +1823,45 @@ test('Windows tab strip follows the meter theme and language and rejects late ta
   assert.equal(removed,true);
   assert.equal(doc.getElementById('hakimi-windows-tabs'),null);
 });
+
+test('A live Windows identity change withdraws the previous balance before a delayed history refresh',async()=>{
+  const old='before@example.invalid',active='now@example.invalid';
+  const pending=[];
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  let email=active;
+  const {api,doc}=bootQuotaRendererFixture({platform:'Win32',contextMeterAPI:{
+    getAccountsStatus:async({readLiveStatus})=>({ok:true,statusOnly:true,supported:false,remoteHostId:null,
+      scope:'local',identity:readLiveStatus?(email?'current':'unknown'):'idle',activeEmail:readLiveStatus?email:''}),
+    getTokenHistory:async force=>force ? new Promise(resolve=>pending.push(resolve)) : null,
+  }});
+  const data=owner=>({planStatus:{email:owner,status:'identified'},rawPlanStatus:{email:owner,status:'identified',
+    modelQuotaGroups:[{displayName:'Gemini Models',buckets:[{window:'weekly',remainingFraction:.62}]}]},
+    dailyMap:{'2026-11-24':{total:3000,input:2500,cache:200,output:300,steps:1}},summary:{grandTotalTokens:3000}});
+  const top=id=>doc.getElementById('ag-context-meter').shadowRoot.getElementById(id).textContent;
+  const groups=()=>api.getModelQuotaStateForTest().groupsCount;
+  const refresh=()=>api.refreshAccountsStatusForTest({refreshLiveIdentity:true});
+  try {
+    await flush();
+    api.applyTokenHistoryPayload(data(old));
+    assert.equal(groups(),1);
+    await refresh();
+    assert.equal(top('p-det-account'),active);
+    assert.equal(groups(),0);
+    assert.equal(pending.length,1);
+    pending.shift()({ok:true,data:data(old)});
+    await flush();
+    assert.equal(groups(),0);
+    assert.notEqual(top('p-det-account'),old);
+    assert.equal(top('t-total-val'),'3.0K');
+    api.applyTokenHistoryPayload(data(active));
+    assert.equal(groups(),1);
+    email='';
+    await refresh();
+    assert.notEqual(top('p-det-account'),active);
+    assert.equal(groups(),0);
+    pending.shift()({ok:true,data:data(active)});
+    await flush();
+    assert.equal(groups(),0);
+    assert.equal(top('t-total-val'),'3.0K');
+  } finally {api.dispose();}
+});

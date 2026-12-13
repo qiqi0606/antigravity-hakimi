@@ -1627,6 +1627,16 @@
       flight.force = true;
       return true;
     };
+    const applyHistory = data => {
+      if (windowsCycle && typeof opts.expectedOwner === 'string') {
+        const projected = globalThis.__AGContextMeterCore.windowsHistoryForDisplay(data);
+        const plan = projected?.planStatus || projected?.rawPlanStatus;
+        const owner = String(plan?.email || '').trim().toLowerCase();
+        if (owner !== opts.expectedOwner) return;
+      }
+      applyTokenHistoryPayload(data);
+      received = !data.loading;
+    };
     lastHistorySync = Date.now();
     try {
       if (!windowsCycle && typeof window !== 'undefined' && window.__AGContextMeterHistory) {
@@ -1640,8 +1650,7 @@
         if (staleHistory()) return;
         if (res?.ok && res.data) {
           if (!windowsCycle && typeof window !== 'undefined') window.__AGContextMeterHistory = res.data;
-          applyTokenHistoryPayload(res.data);
-          received = !res.data.loading;
+          applyHistory(res.data);
         }
       } else if (typeof window !== 'undefined' && window.__AGContextMeterLive?.port) {
         const live = window.__AGContextMeterLive;
@@ -1656,8 +1665,7 @@
           if (staleHistory()) return;
           if (j?.ok && j.data) {
             if (!windowsCycle && typeof window !== 'undefined') window.__AGContextMeterHistory = j.data;
-            applyTokenHistoryPayload(j.data);
-            received = !j.data.loading;
+            applyHistory(j.data);
           }
         }
       }

@@ -1101,6 +1101,27 @@ function consumePendingQuotaForceRefresh(hostKey = 'local', now = Date.now()) {
   return isQuotaForceRefreshDue(key, now);
 }
 
+// A read-only account lookup can finish before the next history refresh.
+// Expire only the identity-bearing snapshot. Keep disk archives and local
+// totals intact, and let an old in-flight scan finish without repopulating it.
+function reconcileWindowsHistoryOwner(next,previous) {
+  if (process.platform !== 'win32') return;
+  const key = normalizeEmailKey(next?.email);
+  const before = normalizeEmailKey(previous?.email);
+  const cached = normalizeEmailKey(cachedTokenHistory?.planStatus?.email);
+  if (key && (!cached || cached === key) && (!before || before === key)) return;
+  cachedTokenHistoryAt = 0;
+  if (cachedTokenHistory) {
+    cachedTokenHistory = require('./meter-core').windowsHistoryForDisplay({
+      ...cachedTokenHistory,planStatus:null,rawPlanStatus:null
+    });
+  }
+  if (activeScanPromise) {
+    currentScanSequence++;
+    activeScanPromise = null;
+  }
+}
+
 function invalidateLocalAccountCaches() {
   cachedHostUserStatus = null;
   cachedHostUserStatusAt = 0;
@@ -1238,6 +1259,10 @@ async function fetchUserStatusFromHost(options = {}) {
     }
     try {
       const parsed = await fetchLiveUserStatus(options.requestFn, cached?.data || null, { forceRefreshQuota: shouldForceQuota });
+      if (process.platform === 'win32' && !options.requireLive && remoteHostUserStatusCache.get(cacheKey) !== cached) {
+        const owner = normalizeEmailKey(remoteHostUserStatusCache.get(cacheKey)?.data?.email);
+        if (!owner || owner !== normalizeEmailKey(parsed?.email)) return null;
+      }
       if (shouldForceQuota) {
         setBoundedMap(lastQuotaForceRefreshAtByHost, cacheKey, now, MAX_REMOTE_HOST_STATUS_CACHE);
       }
@@ -1269,6 +1294,11 @@ async function fetchUserStatusFromHost(options = {}) {
       setBoundedMap(lastQuotaForceRefreshAtByHost, 'local', now, MAX_REMOTE_HOST_STATUS_CACHE);
     }
     if (parsed && !options.agDir) {
+      if (process.platform === 'win32' && !options.requireLive && cachedHostUserStatus !== previous) {
+        const owner = normalizeEmailKey(cachedHostUserStatus?.email);
+        if (!owner || owner !== normalizeEmailKey(parsed.email)) return null;
+      }
+      if (options.requireLive) reconcileWindowsHistoryOwner(parsed,previous);
       if (parsed.email || parsed.status === 'identified') {
         cachedHostUserStatus = parsed;
         cachedHostUserStatusAt = now;
@@ -1281,6 +1311,7 @@ async function fetchUserStatusFromHost(options = {}) {
   } catch {
     if (process.platform === 'win32') {
       if (!options.agDir && cachedHostUserStatus === previous) {
+        if (options.requireLive) reconcileWindowsHistoryOwner(null,previous);
         cachedHostUserStatus = null;
         cachedHostUserStatusAt = cachedTokenHistoryAt = 0;
       }
