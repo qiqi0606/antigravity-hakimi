@@ -1509,19 +1509,29 @@ test('Windows retries unavailable SSH history only while visible and caps each i
       await tick(0);
       assert.equal(quota().quotaSynced,false);
       assert.equal(quota().progressValue,null);
+      const visibility=hidden=>{
+        doc.hidden=hidden;
+        doc._dispatch('visibilitychange',{});
+      };
       await tick(2499);
-      doc.hidden=true;
+      visibility(true);
       await tick(3000);
       assert.deepEqual(requests,[false]);
-      doc.hidden=false;
+      visibility(false);
       await tick(1);
       assert.equal(quota().quotaSynced,false);
+      visibility(true);
+      visibility(false);
+      sandbox.location.pathname='/';
       await tick(4999);
       assert.deepEqual(requests,[false,false]);
       await tick(1);
       assert.deepEqual(requests,[false,false,false]);
       assert.equal(quota().quotaSynced,recover);
       assert.equal(quota().progressValue,recover?38:null);
+      visibility(true);
+      visibility(false);
+      sandbox.location.pathname='/c/77777777-3333-4444-5555-666666666666';
       await tick(30000);
       assert.equal(requests.length,3);
       if (!recover) {

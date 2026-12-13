@@ -2432,6 +2432,14 @@
     });
   }
 
+  function historyNeedsCatchUp() {
+    // The visible tick owns pending SSH retries. Resuming or changing chats
+    // must not reset the retry delay or reopen an exhausted retry window.
+    if (state.windowsHistoryRetry) return false;
+    return (!state.quotaSynced && !state.windowsHistoryUnavailable) ||
+      Date.now() - lastHistorySync >= HISTORY_RESUME_STALE_MS;
+  }
+
   function tick() {
     if (!state.disposed && !host.isConnected) {
       ensureHostDocked();
@@ -2476,7 +2484,7 @@
       resetSessionObservations(id);
       toggle(false); hideContextTooltip(); hideTopbarActionTooltip(true); render();
       if (typeof notifySideQuestionRouteChange === 'function') notifySideQuestionRouteChange();
-      if (!state.quotaSynced || Date.now() - lastHistorySync >= HISTORY_RESUME_STALE_MS) {
+      if (historyNeedsCatchUp()) {
         void syncTokenHistoryFromHost(false);
       }
     }
@@ -2497,7 +2505,7 @@
   const onVisibilityChange = () => {
     if (state.disposed || typeof document === 'undefined' || document.hidden) return;
     state.requestNext = 0;
-    if (!state.quotaSynced || Date.now() - lastHistorySync >= HISTORY_RESUME_STALE_MS) {
+    if (historyNeedsCatchUp()) {
       void syncTokenHistoryFromHost(false);
     }
     renderModelQuota();
