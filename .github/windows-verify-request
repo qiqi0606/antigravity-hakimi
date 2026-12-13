@@ -1,2 +1,2 @@
 renderer
-Prepare live appearance and account handoff fixes (db872ce).
+Match upstream shortcut window border and size at all DPIs.
