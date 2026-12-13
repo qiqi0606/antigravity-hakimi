@@ -21,16 +21,33 @@ function separate(a,b) {
 }
 const {digest,treeDigest,sourceMatches,sealTools,readBuild} = require('../payload/dist/windows-integrity');
 function powershell(script, vars) {
+  const env={...process.env,...vars};
+  // PowerShell 7 or an IDE can export an incompatible module search path to
+  // Windows PowerShell 5.1. Use its system modules for native integration.
+  for (const key of Object.keys(env)) if (key.toUpperCase()==='PSMODULEPATH') delete env[key];
   const result = spawnSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),
     ['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; " + script],
-    { windowsHide:true, encoding:'utf8',timeout:60000, env:{...process.env,...vars} });
+    { windowsHide:true, encoding:'utf8',timeout:60000, env });
   if (result.status !== 0) throw Error(result.stderr || 'Windows integration failed');
   return result.stdout.trim();
 }
 function checkSignature(binary) {
-  const status=powershell("$s=Get-AuthenticodeSignature -LiteralPath $env:HK_BINARY; if ($s.Status -ne 'Valid') { [string]$s.Status } elseif ($s.SignerCertificate.GetNameInfo('SimpleName',$false) -cne 'Google LLC') { 'UnexpectedPublisher' } else { 'Valid' }", {HK_BINARY:binary});
+  const status=powershell(`
+    try {
+      if (![IO.File]::Exists($env:HK_BINARY)) { 'MissingFile'; return }
+      $s=Microsoft.PowerShell.Security\\Get-AuthenticodeSignature -LiteralPath $env:HK_BINARY
+      if (!$s) { 'Indeterminate'; return }
+      if ($s.Status -ne 'Valid') { [string]$s.Status; return }
+      $publisher=$s.SignerCertificate.GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::SimpleName,$false)
+      if ($publisher -cne 'Google LLC') { 'UnexpectedPublisher'; return }
+      'Valid'
+    } catch { $_.Exception.GetType().Name }
+  `, {HK_BINARY:binary});
   if (status!=='Valid') {
-    const code=['NotSigned','UnknownError','HashMismatch','NotTrusted','NotSupportedFileFormat','Incompatible','UnexpectedPublisher'].includes(status)
+    const code=['NotSigned','UnknownError','HashMismatch','NotTrusted','NotSupportedFileFormat','Incompatible','UnexpectedPublisher',
+      'MissingFile','CommandNotFoundException','FileNotFoundException','PSArgumentException',
+      'CryptographicException','UnauthorizedAccessException','ParameterBindingException','MethodInvocationException',
+      'RuntimeException','ProviderInvocationException','InvalidOperationException'].includes(status)
       ? status : 'Indeterminate';
     throw Object.assign(Error('Expected valid Google LLC signature'),{code:'SIGNATURE_'+code});
   }
