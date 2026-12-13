@@ -348,9 +348,18 @@ test('Windows mirrored desktop usage chooses one corrected measurement and keeps
       assert.ok(!JSON.stringify(ledger).includes(root));
     };
     await check(20);
+    // On coarse clocks a same-size V2 replacement can share an mtime with
+    // the old index while V1 is new. Do not count the first correction twice.
+    const v1=path.join(agDir,'token_usage_archive_v1.json');
+    const v2=path.join(agDir,'token_usage_archive_v2.json');
+    const fixed=new Date('2026-01-01T00:00:00Z');
+    fs.utimesSync(v2,fixed,fixed);
     await check(20);
+    fs.utimesSync(v2,fixed,fixed);
     fs.appendFileSync(managed,line(24,'correction'));
     await check(24);
+    fs.utimesSync(v2,fixed,fixed);
+    fs.utimesSync(v1,new Date('2026-01-02T00:00:00Z'),new Date('2026-01-02T00:00:00Z'));
     fs.appendFileSync(desktop,line(28,'correction'));
     await check(28);
     await check(28);

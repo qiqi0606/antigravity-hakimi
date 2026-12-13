@@ -225,6 +225,13 @@ const archiveFileCache = new Map();
 const activeRemoteTokenSyncTasks = new Map();
 const lastRemoteTokenSyncMetaByHost = new Map();
 
+// An atomic replacement may have the same size and millisecond timestamp as
+// its predecessor. In particular, V1 and V2 must not mix two corrections.
+function unchangedUsageFile(cached, stat) {
+  return cached && cached.size === stat.size && cached.mtimeMs === stat.mtimeMs &&
+    (process.platform !== 'win32' || (stat.ino && cached.ino === stat.ino && cached.dev === stat.dev));
+}
+
 function readArchiveJsonCached(filePath, backupPath) {
   try {
     if (!storageFileExists(filePath)) {
@@ -233,12 +240,12 @@ function readArchiveJsonCached(filePath, backupPath) {
     }
     const st = fs.statSync(filePath);
     const cached = archiveFileCache.get(filePath);
-    if (cached && cached.size === st.size && cached.mtimeMs === st.mtimeMs) {
+    if (unchangedUsageFile(cached, st)) {
       return { exists: true, ok: true, data: cached.data };
     }
     const res = safeReadJsonSync(filePath, null, { backupPath });
     if (res.exists && res.ok && res.data && typeof res.data === 'object') {
-      setBoundedMap(archiveFileCache, filePath, { size: st.size, mtimeMs: st.mtimeMs, data: res.data }, 16);
+      setBoundedMap(archiveFileCache, filePath, { size: st.size, mtimeMs: st.mtimeMs, ino: st.ino, dev: st.dev, data: res.data }, 16);
     }
     return res;
   } catch {
@@ -1032,6 +1039,7 @@ function savePluginSettings(payload = {}, options = {}) {
         v2Raw.planStatus = effectivePlanStatus;
         v2Raw.customPlanSettings = activeCustom;
         const writeArch = safeWriteJsonSync(archivePathV2, v2Raw);
+        if (process.platform === 'win32') archiveFileCache.delete(archivePathV2);
         if (!writeArch.ok) {
           archiveSyncWarning = writeArch.error || '写入 v2 归档文件失败';
         } else {
@@ -2397,7 +2405,7 @@ async function collectTokenHistoryAsync(options = {}) {
       let fileRecords = null;
       let isFreshlyParsed = false;
 
-      if (cachedFile && cachedFile.size === st.size && cachedFile.mtimeMs === st.mtimeMs) {
+      if (unchangedUsageFile(cachedFile, st)) {
         fileRecords = cachedFile.records;
       } else {
         isFreshlyParsed = true;
@@ -2504,7 +2512,7 @@ async function collectTokenHistoryAsync(options = {}) {
           const oldestKey = transcriptFileCache.keys().next().value;
           if (oldestKey) transcriptFileCache.delete(oldestKey);
         }
-        transcriptFileCache.set(job.path, { size: st.size, mtimeMs: st.mtimeMs, records: fileRecords });
+        transcriptFileCache.set(job.path, { size: st.size, mtimeMs: st.mtimeMs, ino: st.ino, dev: st.dev, records: fileRecords });
       }
 
       for (let rIdx = 0; rIdx < fileRecords.length; rIdx++) {
@@ -2828,6 +2836,7 @@ async function collectTokenHistoryAsync(options = {}) {
         }
       };
       const v2Write = safeWriteJsonSync(archivePathV2, v2Payload);
+      if (windowsArchive) archiveFileCache.delete(archivePathV2);
 
       // 同时写回 v1 格式以保持向下完全兼容（仅包含本机用量）
       const v1Payload = {
@@ -2838,6 +2847,7 @@ async function collectTokenHistoryAsync(options = {}) {
       };
       if (!windowsArchive || v2Write.ok) {
         const v1Write = safeWriteJsonSync(archivePathV1, v1Payload);
+        if (windowsArchive) archiveFileCache.delete(archivePathV1);
         if (!windowsArchive || v1Write.ok) collectTokenHistoryAsync._lastArchiveSig = archiveSig;
       }
     }
