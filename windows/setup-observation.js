@@ -58,6 +58,8 @@ function runAction(rows,action) {
       const code=/^HKSETUP\|error\|(running|locked|network|seven|incompatible|integrity|source|changed|runtime|tools|cache|disk|shortcut|failed)$/m
         .exec(result.stdout || '')?.[1];
       if (code) entry.reason=code;
+      const phases=[...(result.stdout || '').matchAll(/^HKSETUP\|phase\|(manifest|cache|download|signature|extract|pack|promote|complete|activate|doctor|rollback|uninstall)\|(?:-1|\d{1,3})$/gm)];
+      if (phases.length) entry.lastPhase=phases.at(-1)[1];
       throw Error('Installer command failed: '+name);
     }
     return parse(result.stdout);

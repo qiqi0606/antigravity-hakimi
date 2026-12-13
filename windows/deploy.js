@@ -28,7 +28,12 @@ function powershell(script, vars) {
   return result.stdout.trim();
 }
 function checkSignature(binary) {
-  powershell("$s=Get-AuthenticodeSignature -LiteralPath $env:HK_BINARY; if ($s.Status -ne 'Valid' -or $s.SignerCertificate.GetNameInfo('SimpleName',$false) -ne 'Google LLC') {throw 'Expected valid Google LLC signature'}", {HK_BINARY:binary});
+  const status=powershell("$s=Get-AuthenticodeSignature -LiteralPath $env:HK_BINARY; if ($s.Status -ne 'Valid') { [string]$s.Status } elseif ($s.SignerCertificate.GetNameInfo('SimpleName',$false) -cne 'Google LLC') { 'UnexpectedPublisher' } else { 'Valid' }", {HK_BINARY:binary});
+  if (status!=='Valid') {
+    const code=['NotSigned','UnknownError','HashMismatch','NotTrusted','NotSupportedFileFormat','Incompatible','UnexpectedPublisher'].includes(status)
+      ? status : 'Indeterminate';
+    throw Object.assign(Error('Expected valid Google LLC signature'),{code:'SIGNATURE_'+code});
+  }
 }
 
 function checkVendor(binary) {

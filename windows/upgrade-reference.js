@@ -56,7 +56,7 @@ function validateTransfer(ref,response,checksum) {
       response.headers?.['x-goog-generation']!==ref.generation || checksum!==ref.crc32c ||
       typeof hash!=='string' || !/^[A-Za-z0-9+/]{86}==$/.test(hash) ||
       Buffer.from(hash,'base64').toString('base64')!==hash || (ref.sha512 && ref.sha512!==hash)) {
-    throw Error('Changed official release');
+    throw Object.assign(Error('Changed official release'),{code:'TRANSFER_MISMATCH'});
   }
   return {version:ref.version,sha512:hash,size:ref.size};
 }
@@ -69,7 +69,11 @@ async function downloadReference(ref,folder) {
     destFilePath:file,computeSha512:true,maxDownloadBytes:ref.size,timeoutMs:180000,
     allowUrlFn:value=>value===url,maxRedirects:0,
   });
-  if (regular(file)?.size!==ref.size) throw Error('Missing or truncated installer');
+  if (response?.status!==200) {
+    const status=Number.isInteger(response?.status) && response.status>=100 && response.status<600 ? response.status : 0;
+    throw Object.assign(Error('Official download rejected'),{code:'HTTP_'+status});
+  }
+  if (regular(file)?.size!==ref.size) throw Object.assign(Error('Missing or truncated installer'),{code:'SHORT_FILE'});
   const asset=validateTransfer(ref,response,await crc32c(file));
   verifyInstaller(file,asset,checkSignature);
   return {file,asset};
