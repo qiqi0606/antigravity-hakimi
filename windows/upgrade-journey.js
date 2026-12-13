@@ -142,16 +142,24 @@ async function inspect(phaseName,info,previous,options={}) {
   save();
   let expectedPid;
   if (phaseName!=='updated') {
+    row.progress='verify-launch';
+    save();
     await launchVerified(root,info.id,identity,{expectedRecord:record,start(file,args,launchOptions) {
       assert.equal(file,path.join(versionPath(root,info.id),'Antigravity.exe'));
       assert.deepEqual(args,['--user-data-dir='+profile]);
       const child=spawn(file,args,{...launchOptions,env});
       expectedPid=child.pid;
+      row.progress='wait-window';
+      save();
       return child;
     }});
     assert.ok(Number.isSafeInteger(expectedPid) && expectedPid>0);
   }
+  row.progress='confirm-owner';
+  save();
   await inspectClient(root,record,env,row,save,{expectedPid,...options});
+  row.progress='closed';
+  save();
 }
 
 async function run() {
@@ -234,8 +242,9 @@ run().finally(()=>{
   for (const {work} of originals) work.remove();
 }).catch(error=>{
   // Do not forward exception messages, paths, response bodies or child streams.
-  const code=String(error?.code || '');
-  report.reason=/^(?:SIGNATURE_(?:Start|Exit|Timeout|NotSigned|UnknownError|HashMismatch|NotTrusted|NotSupportedFileFormat|Incompatible|UnexpectedPublisher|Indeterminate|MissingFile|CommandNotFoundException|FileNotFoundException|PSArgumentException|CryptographicException|UnauthorizedAccessException|ParameterBindingException|MethodInvocationException|RuntimeException|ProviderInvocationException|InvalidOperationException)|HTTP_[1-5]\d\d|HELPER_TIMEOUT|TRANSFER_MISMATCH|SHORT_FILE|EPERM|EBUSY|ENOENT|EACCES|ENOSPC|ETIMEDOUT|ECONNRESET|ENOTFOUND|INCOMPATIBLE_ASAR|ERR_ASSERTION)$/.test(code) ? code : 'UNCLASSIFIED';
+  const timing=['early_exit','no_window','exit_timeout'].includes(error?.message) ? error.message : '';
+  const code=String(error?.code || timing);
+  report.reason=/^(?:SIGNATURE_(?:Start|Exit|Timeout|NotSigned|UnknownError|HashMismatch|NotTrusted|NotSupportedFileFormat|Incompatible|UnexpectedPublisher|Indeterminate|MissingFile|CommandNotFoundException|FileNotFoundException|PSArgumentException|CryptographicException|UnauthorizedAccessException|ParameterBindingException|MethodInvocationException|RuntimeException|ProviderInvocationException|InvalidOperationException)|HTTP_[1-5]\d\d|HELPER_TIMEOUT|TRANSFER_MISMATCH|SHORT_FILE|EPERM|EBUSY|ENOENT|EACCES|ENOSPC|ETIMEDOUT|ECONNRESET|ENOTFOUND|INCOMPATIBLE_ASAR|ERR_ASSERTION|early_exit|no_window|exit_timeout|setup_client_(?:owner|changed|close|exit)|setup_record_changed|PROCESS_OBSERVATION)$/.test(code) ? code : 'UNCLASSIFIED';
   report.failure=phase;
   save();
   console.error('Cross-version observation incomplete:',phase);

@@ -102,7 +102,7 @@ const findClient=[
   '    if ($candidate.MainModule.FileName -eq $env:HK_CLIENT_EXE -and $candidate.Responding) {',
   '      $matchesFound += $candidate.Id',
   '    }',
-  '  } finally { $candidate.Dispose() }',
+  '  } catch { if (!$candidate.HasExited) { throw } } finally { $candidate.Dispose() }',
   '}',
   'if ($matchesFound.Count -ne 1) { throw "Missing or ambiguous managed window" }',
   '$matchesFound[0]',
@@ -127,6 +127,7 @@ async function inspectClient(root,record,env,row,save,{expectedPid,beforeClose}=
   requireResult(owner.status===0 && !owner.error && /^[1-9]\d{0,9}$/.test(owner.stdout.trim()),'setup_client_owner');
   const pid=Number(owner.stdout.trim());
   if (expectedPid!==undefined) requireResult(expectedPid===pid,'setup_client_changed');
+  if (row.progress) { row.progress='confirm-response'; save(); }
   await waitForWindow(()=>{
     const observed=observe(dir,pid);
     return {running:observed.count>0,responding:observed.responding};

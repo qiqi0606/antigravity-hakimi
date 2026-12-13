@@ -60,7 +60,7 @@ function observe(dir,pid=0) {
       HK_INSPECT_EXE:path.join(dir,'Antigravity.exe'),HK_INSPECT_PID:String(pid)},
   });
   const match=result.status===0 && /^(\d+),([01])$/.exec(result.stdout.trim());
-  if (!match) throw Error('Cannot confirm installed process or application window status');
+  if (!match) throw Object.assign(Error('Cannot confirm installed process or application window status'),{code:'PROCESS_OBSERVATION'});
   return {count:Number(match[1]),responding:match[2]==='1'};
 }
 // Every managed version points at the same isolated user data. A failed
