@@ -1,2 +1,2 @@
-interface
-Verify the fixed panel has no count artifacts and exercise the color picker in both themes at every test DPI.
+renderer
+Generate Windows renderer with accessible heatmap preset selection before the signed app checks.
