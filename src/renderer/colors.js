@@ -77,7 +77,31 @@
     if (savedPreset && HEAT_PRESETS[savedPreset]) heatPreset = savedPreset;
   } catch {}
 
-  function saveCustomColors() {
+  // The desktop origin may change on every launch. Keep the normal per-origin
+  // fallback, and merge only the swatches the user touched into Windows settings.
+  const windowsAppearance = typeof navigator !== 'undefined' && /^Win/i.test(navigator.platform);
+  const heatSlots = Object.keys(COLOR_SLOTS).filter(key => key.startsWith('heat'));
+  const appearanceEdits = new Map();
+  let appearanceRevision = 0;
+  function saveWindowsAppearance(patch) {
+    if (!windowsAppearance) return;
+    const revision = ++appearanceRevision;
+    for (const key of Object.keys(patch)) appearanceEdits.set(key, revision);
+    try {
+      const boot = window.__AGContextMeterSettings;
+      if (boot?.ok) boot.uiPreferences = { ...boot.uiPreferences, ...patch };
+    } catch {}
+    if (window.contextMeterAPI?.saveSettings) {
+      void saveSettingsPayloadBridge({ uiPreferences: patch }).catch(() => {});
+    }
+  }
+
+  function saveCustomColors(slots, includePreset = false) {
+    if (windowsAppearance) {
+      const patch = includePreset ? { heatPreset } : {};
+      for (const key of slots) patch['color_' + key] = customColors[key];
+      saveWindowsAppearance(patch);
+    }
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem(COLOR_STORAGE_KEY, JSON.stringify({ ...customColors, heatPreset }));
@@ -208,6 +232,41 @@
   try {
     currentThemeMode = (typeof localStorage !== 'undefined' && localStorage.getItem('ag_theme_mode')) || 'auto';
   } catch {}
+
+  function newerAppearanceSettings(revision) {
+    const patch = {};
+    for (const [key, editedAt] of appearanceEdits) {
+      if (editedAt > revision) {
+        patch[key] = key === 'themeMode' ? currentThemeMode : key === 'heatPreset' ? heatPreset : customColors[key.slice(6)];
+      }
+    }
+    return patch;
+  }
+  function hydrateWindowsAppearance(prefs, revision, repaint = true) {
+    if (!windowsAppearance || !prefs || typeof prefs !== 'object') return;
+    const canApply = key => (appearanceEdits.get(key) || 0) <= revision;
+    if (canApply('themeMode') && ['light','dark','auto'].includes(prefs.themeMode)) {
+      currentThemeMode = prefs.themeMode;
+    }
+    if (canApply('heatPreset') && typeof prefs.heatPreset === 'string' &&
+        Object.prototype.hasOwnProperty.call(HEAT_PRESETS, prefs.heatPreset)) {
+      heatPreset = prefs.heatPreset;
+    }
+    for (const key of Object.keys(COLOR_SLOTS)) {
+      const field = 'color_' + key;
+      const value = prefs[field];
+      if (canApply(field) && (value === '' || (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)))) {
+        customColors[key] = value;
+      }
+    }
+    if (repaint) {
+      applyTheme();
+      applyCustomColors();
+    }
+  }
+  if (windowsAppearance && window.__AGContextMeterSettings?.ok) {
+    hydrateWindowsAppearance(window.__AGContextMeterSettings.uiPreferences, 0, false);
+  }
 
   function parseRgbLuminance(colorStr) {
     if (!colorStr || typeof colorStr !== 'string') return null;
@@ -437,9 +496,10 @@
     const raw = value ? String(value).trim() : '';
     const norm = raw ? (normalizeHex(raw) || raw) : '';
     customColors[key] = norm;
-    if (key === 'heatLow' && norm) customColors.heatLvl0 = '';
-    if (key === 'heatHigh' && norm) customColors.heatLvl4 = '';
-    saveCustomColors();
+    const touched = [key];
+    if (key === 'heatLow' && norm) { customColors.heatLvl0 = ''; touched.push('heatLvl0'); }
+    if (key === 'heatHigh' && norm) { customColors.heatLvl4 = ''; touched.push('heatLvl4'); }
+    saveCustomColors(touched);
     applyCustomColors();
   }
 
@@ -451,7 +511,7 @@
     for (let i = 0; i < 5; i++) {
       customColors[`heatLvl${i}`] = '';
     }
-    saveCustomColors();
+    saveCustomColors(heatSlots, true);
     applyCustomColors();
   }
 
@@ -461,14 +521,14 @@
     for (let i = 0; i < 5; i++) {
       customColors[`heatLvl${i}`] = '';
     }
-    saveCustomColors();
+    saveCustomColors(heatSlots);
     applyCustomColors();
   }
 
   function resetCustomColors() {
     for (const key of Object.keys(COLOR_SLOTS)) customColors[key] = '';
     heatPreset = 'purple';
-    saveCustomColors();
+    saveCustomColors(Object.keys(COLOR_SLOTS), true);
     applyCustomColors();
   }
 
@@ -527,6 +587,12 @@
     if (currentThemeMode === 'auto') currentThemeMode = 'light';
     else if (currentThemeMode === 'light') currentThemeMode = 'dark';
     else currentThemeMode = 'auto';
+    saveThemeMode(currentThemeMode);
+  }
+
+  function saveThemeMode(mode) {
+    currentThemeMode = mode;
+    saveWindowsAppearance({ themeMode: currentThemeMode });
     try {
       if (typeof localStorage !== 'undefined') localStorage.setItem('ag_theme_mode', currentThemeMode);
     } catch {}

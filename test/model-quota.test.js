@@ -1865,3 +1865,60 @@ test('A live Windows identity change withdraws the previous balance before a del
     assert.equal(top('t-total-val'),'3.0K');
   } finally {api.dispose();}
 });
+
+test('Windows restores theme and independent swatches on a fresh origin without undoing a newer edit',async()=>{
+  const writes=[];
+  let pending;
+  const old={ok:true,uiPreferences:{themeMode:'dark',heatPreset:'blue',color_ringUsed:'#755533'}};
+  const {api}=bootQuotaRendererFixture({platform:'Win32',bootSettings:structuredClone(old),contextMeterAPI:{
+    getSettings:()=>new Promise(resolve=>{pending=resolve;}),
+    saveSettings:async({uiPreferences})=>{writes.push({...uiPreferences});return {ok:true};}
+  }});
+  try {
+    assert.equal(api.theme(),'dark');
+    assert.equal(api.getHeatPreset(),'blue');
+    assert.equal(api.getCustomColors().ringUsed,'#755533');
+    assert.equal(writes.length,0);
+    api.setTheme('light');
+    api.setCustomColor('panelBg','#abc');
+    pending({ok:true,uiPreferences:{themeMode:'auto',heatPreset:'green',color_ringUsed:'#aaaaaa',
+      color_panelBg:'#000000',color_speedText:'url(file:///x)'}});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(api.theme(),'light');
+    assert.equal(api.getHeatPreset(),'green');
+    assert.equal(api.getCustomColors().panelBg,'#aabbcc');
+    assert.equal(api.getCustomColors().ringUsed,'#aaaaaa');
+    assert.equal(api.getCustomColors().speedText,'');
+    assert.deepEqual(writes,[{themeMode:'light'},{color_panelBg:'#aabbcc'}]);
+    api.setCustomColor('heatLow','#345');
+    assert.deepEqual(writes.at(-1),{color_heatLow:'#334455',color_heatLvl0:''});
+    api.setHeatPreset('red');
+    assert.equal(writes.at(-1).heatPreset,'red');
+    assert.equal(writes.at(-1).color_heatLow,'');
+    assert.equal(writes.at(-1).color_panelBg,undefined);
+    const bootSettings={ok:true,uiPreferences:Object.assign({},...writes)};
+    const fresh=bootQuotaRendererFixture({platform:'Win32',bootSettings});
+    try {
+      assert.equal(fresh.sandbox.localStorage.getItem('ag_theme_mode'),null);
+      assert.equal(fresh.api.theme(),'light');
+      assert.equal(fresh.api.getHeatPreset(),'red');
+      assert.equal(fresh.api.getCustomColors().panelBg,'#aabbcc');
+      assert.equal(fresh.api.getCustomColors().heatLow,'');
+    } finally {fresh.api.dispose();}
+    api.resetCustomColors();
+    assert.equal(writes.at(-1).color_panelBg,'');
+    assert.equal(writes.at(-1).heatPreset,'purple');
+    assert.equal(writes.at(-1).themeMode,undefined);
+    const mac=bootQuotaRendererFixture({platform:'MacIntel',bootSettings,contextMeterAPI:{
+      saveSettings:async p=>{writes.push(p);}
+    }});
+    try {
+      const count=writes.length;
+      assert.equal(mac.api.getHeatPreset(),'purple');
+      mac.api.setTheme('dark');
+      mac.api.setCustomColor('panelBg','#123');
+      assert.equal(writes.length,count);
+    } finally {mac.api.dispose();}
+  } finally {api.dispose();}
+});
+

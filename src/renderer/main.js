@@ -1525,6 +1525,7 @@
     if (state.disposed) return;
     const thisSeq = ++restoreRequestSeq;
     const startActionSeq = userActionSeq;
+    const startAppearance = appearanceRevision;
     try {
       let settingsRes = null;
       const currentEmail = ANTIGRAVITY_TOKEN_DATA.planStatus?.email || 'default';
@@ -1545,7 +1546,9 @@
       }
 
       // 若在网络等待期间有更新的恢复请求完成或用户发生了最新主动修改，丢弃旧回包！
-      if (thisSeq < restoreRequestSeq || userActionSeq > startActionSeq) {
+      if (state.disposed || thisSeq < restoreRequestSeq) return;
+      if (settingsRes?.ok) hydrateWindowsAppearance(settingsRes.uiPreferences, startAppearance);
+      if (userActionSeq > startActionSeq) {
         return;
       }
 
@@ -1590,6 +1593,7 @@
           ok: true,
           uiPreferences: {
             ...(settingsRes.uiPreferences || {}),
+            ...newerAppearanceSettings(startAppearance),
             quotaShow5h: show5hQuota,
             quotaMinimized: userMinimized,
             quotaDisplayMode,
@@ -2564,7 +2568,7 @@
       return true;
     },
     theme: () => resolveTheme(),
-    setTheme: mode => { currentThemeMode = mode; try { localStorage.setItem('ag_theme_mode', mode); } catch {}; applyTheme(); },
+    setTheme: saveThemeMode,
     getCustomColors: () => ({ ...customColors }),
     setCustomColor,
     resetCustomColors,

@@ -20,8 +20,18 @@ function uiProjection(raw, remote = false) {
   for (const [key, values] of Object.entries({
     panelLanguage:['zh-CN','zh-TW','en'],
     savedHeatView:['daily','weekly','monthly','yearly','cum'],
-    quotaDisplayMode:['used','remaining']
+    quotaDisplayMode:['used','remaining'],
+    themeMode:['auto','light','dark'],
+    heatPreset:['purple','yellow','green','blue','red']
   })) if (values.includes(raw[key])) ui[key] = raw[key];
+  // A flat setting per swatch lets the collector merge edits across windows.
+  // An empty string explicitly restores the default for that one swatch.
+  for (const key of ['panelBg','ringUsed','ringTrack','contextText','speedText','cacheText',
+    'tokenTotal','tokenAccent','heatLow','heatHigh','heatLvl0','heatLvl1','heatLvl2','heatLvl3','heatLvl4']) {
+    const name = 'color_' + key;
+    const value = raw[name];
+    if (value === '' || (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value))) ui[name] = value;
+  }
   if (Array.isArray(raw.hiddenModels) && raw.hiddenModels.every(text)) {
     ui.hiddenModels = [...new Set(raw.hiddenModels)];
   }
