@@ -1658,6 +1658,11 @@ test('Windows account controls refresh only the current plan and clear it across
     assert.equal(ui().popoverOpen,true);
     assert.equal(ui().saveBtnHidden,true);
     assert.equal(ui().addBtnHidden,true);
+    const acc=doc.getElementById('ag-accounts-host');
+    assert.equal(acc.getAttribute('data-windows-status'),'true');
+    for (const name of ['saved-section','saved-heading','saved-count','current-pill','list','host-pill']) {
+      assert.equal(acc.shadowRoot.getElementById('acc-'+name).hidden,true,name);
+    }
     pending.shift()(result('first@example.invalid'));
     await flush();
     assert.equal(ui().currentEmailText,'first@example.invalid');

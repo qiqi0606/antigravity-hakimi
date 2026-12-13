@@ -89,6 +89,9 @@
       font:11.5px/1.35 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;
     }
     #accounts-popover[hidden]{display:none!important}
+    /* Author display rules on pills and lists can override the HTML hidden
+       attribute. The Windows status panel has no saved-account section. */
+    :host([data-windows-status]) #accounts-popover [hidden]{display:none!important}
     .acc-header{
       display:flex;align-items:center;justify-content:space-between;gap:8px;
       padding:9px 11px 8px;border-bottom:1px solid var(--ag-acc-border-subtle);
@@ -272,7 +275,7 @@
         <div id="acc-agy-warn-text" class="acc-agy-warn-text"></div>
       </div>
 
-      <div class="acc-section-head">
+      <div id="acc-saved-section" class="acc-section-head">
         <span id="acc-saved-heading" class="acc-section-title" data-i18n="accounts.savedHeading">已保存账号（系统钥匙串）</span>
         <span id="acc-saved-count" class="acc-pill">0</span>
       </div>
@@ -322,6 +325,7 @@
     autoAgyChk: accEl('acc-chk-auto-agy'),
     agyToggleLabel: accEl('acc-agy-toggle-label'),
     agyWarnText: accEl('acc-agy-warn-text'),
+    savedSection: accEl('acc-saved-section'),
     savedHeading: accEl('acc-saved-heading'),
     savedCount: accEl('acc-saved-count'),
     list: accEl('acc-list'),
@@ -637,6 +641,7 @@
     const statusText = el('accounts-settings-result-text');
 
     if (canReadWindowsAccount()) {
+      card.setAttribute('data-windows-status','true');
       const title = t('accounts.windows.title') + (isRemote ? ' · '+remoteLabel : '');
       if (titleEl) titleEl.textContent = title;
       if (descEl) descEl.textContent = t('accounts.windows.note');
@@ -874,6 +879,7 @@
     const remoteLabel = remoteMeta?.label || 'SSH';
     const st = accountsState;
     if (canReadWindowsAccount()) {
+      accountsHost.setAttribute('data-windows-status','true');
       const title = t('accounts.windows.title');
       const email = windowsAccountText();
       const tier = !accountsBusy && email === st.activeEmail && st.activeTierName;
@@ -899,7 +905,7 @@
       }
       if (accDom.footerNote) accDom.footerNote.textContent = t('accounts.windows.note');
       for (const control of [accDom.currentPill,accDom.agyWarn,accDom.saveCurrentBtn,accDom.addBtn,
-        accDom.savedHeading,accDom.savedCount,accDom.list,accDom.switchConfirm,accDom.addConfirm,accDom.statusBox]) {
+        accDom.savedSection,accDom.savedHeading,accDom.savedCount,accDom.list,accDom.switchConfirm,accDom.addConfirm,accDom.statusBox]) {
         if (control) control.hidden = true;
       }
       return;
